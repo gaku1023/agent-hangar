@@ -16,8 +16,8 @@ import {
 } from '../launchDefaults.ts';
 import { clearLastLaunch } from '../lastLaunch.ts';
 import { usePresence, useSheetPhase } from '../presence.ts';
-import { pushQuiet, readPushStatus, setPushQuiet, turnOffPush, turnOnPush, type PushStatus, type Quiet } from '../push.ts';
-import { clearPairing, type Pairing } from '../store.ts';
+import { checkNoticeClose, pushQuiet, readPushStatus, setPushQuiet, turnOffPush, turnOnPush, type PushStatus, type Quiet } from '../push.ts';
+import { clearPairing, loadNoticeLog, type NoticeLogEntry, type Pairing } from '../store.ts';
 import { BottomSheet } from './BottomSheet.tsx';
 import { Fold } from './Fold.tsx';
 import { InfoButton, InfoPanel, useInfo } from './Info.tsx';
@@ -430,6 +430,54 @@ type NotifProps = {
   onTime: (k: 'start' | 'end', v: string) => void;
 };
 
+const EV_LABEL: Record<NoticeLogEntry['ev'], string> = { push: '受信', click: 'タップ', open: '会話を表示', check: '確認' };
+
+/** 記録の 1 行。例：「12:03 受信 2 件 → 1 件」。 */
+function logLine(e: NoticeLogEntry): string {
+  const d = new Date(e.at);
+  const t = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (!e.get) return `${t} ${EV_LABEL[e.ev]} 数えられない`;
+  return `${t} ${EV_LABEL[e.ev]} ${e.same} 件 → ${e.left ?? '?'} 件`;
+}
+
+/**
+ * 通知の動作の確認。同じ会話の通知を閉じて 1 件にする処理（sw.js）が、この端末で効くかを確かめる。
+ * iOS の版によって getNotifications と close が効かないという報告があるため、実機で結果と記録を見られるようにする。
+ */
+function NoticeCheck(): ReactNode {
+  const [result, setResult] = useState<string | null>(null);
+  const [log, setLog] = useState<NoticeLogEntry[]>([]);
+  const [running, setRunning] = useState(false);
+  useEffect(() => {
+    void loadNoticeLog().then(setLog);
+  }, []);
+  const run = (): void => {
+    setRunning(true);
+    void checkNoticeClose()
+      .then((r) => setResult(r === null ? '確認できませんでした' : !r.get ? '通知を数えられません' : r.left === 0 ? `${r.shown} 件を閉じられました` : `${r.shown} 件のうち ${r.left ?? '?'} 件を閉じられませんでした`))
+      .catch(() => setResult('確認できませんでした'))
+      .then(() => loadNoticeLog().then(setLog))
+      .finally(() => setRunning(false));
+  };
+  return (
+    <div className="set-grp set-gap">
+      <button type="button" className="set-it act" disabled={running} onClick={run}>
+        通知の動作を確認
+      </button>
+      {result && (
+        <div className="set-it" role="status">
+          <span className="set-k">{result}</span>
+        </div>
+      )}
+      {log.slice(-5).reverse().map((e) => (
+        <div className="set-it" key={`${e.at}-${e.ev}`}>
+          <span className="set-k">{logLine(e)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** 通知のページ。オンのときだけ「夜は鳴らさない」を開き、それがオンのときだけ開始と終了を開く。 */
 function NotifBody({ status, busy, failed, mute, times, saved, onTogglePush, onToggleMute, onTime }: NotifProps): ReactNode {
   const isOn = status?.kind === 'on';
@@ -478,6 +526,7 @@ function NotifBody({ status, busy, failed, mute, times, saved, onTogglePush, onT
           {saved.text}
         </span>
       </div>
+      {isOn && <NoticeCheck />}
       {status?.kind === 'denied' && !failed && <p className="set-foot">通知が許可されていません。設定で hangar の通知を許可してから、もう一度タップしてください。</p>}
       {failed && (
         <p className="set-foot warn" role="alert">

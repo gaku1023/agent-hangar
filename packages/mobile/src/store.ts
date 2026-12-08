@@ -204,3 +204,40 @@ export function currentKey(ring: Keyring): PhoneKey | null {
   const key = ring.get(epoch);
   return key ? { epoch, key } : null;
 }
+
+/**
+ * 通知を閉じる処理の記録（public/sw.js と push.ts の clearSessionNotices が書く）。
+ * iOS で getNotifications と close が効くかを実機で確かめるためのもので、会話の ID や文は持たない。
+ * ev は届いた（push）、押した（click）、アプリで会話を開いた（open）、確かめの試し（check）。
+ * same はその会話の前の通知の数、left は閉じた後に残った数（数えられなければ null）、get は getNotifications を使えたか。
+ */
+export type NoticeLogEntry = { at: number; ev: 'push' | 'click' | 'open' | 'check'; same: number; left: number | null; get: boolean };
+/** 記録の鍵と、持つ件数。sw.js と同じ値にする。 */
+const NOTICE_LOG_ID = 'notice-log';
+export const NOTICE_LOG_MAX = 20;
+
+export async function loadNoticeLog(): Promise<NoticeLogEntry[]> {
+  try {
+    const v = await withStore('readonly', (s) => s.get(NOTICE_LOG_ID));
+    return Array.isArray(v) ? (v as NoticeLogEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 記録に 1 件足す。古いものから捨てて NOTICE_LOG_MAX 件に保つ。失敗は捨てる。 */
+export async function addNoticeLog(e: NoticeLogEntry): Promise<void> {
+  try {
+    const list = await loadNoticeLog();
+    await withStore('readwrite', (s) => s.put([...list, e].slice(-NOTICE_LOG_MAX), NOTICE_LOG_ID));
+  } catch {
+    // 記録は確かめのためだけのものなので、書けなくても通知の処理は止めない。
+  }
+}
+
+export function clearNoticeLog(): Promise<void> {
+  return withStore('readwrite', (s) => s.delete(NOTICE_LOG_ID)).then(
+    () => undefined,
+    () => undefined,
+  );
+}

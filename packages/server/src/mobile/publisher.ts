@@ -39,6 +39,11 @@ export type MobileFeedPublisherDeps = {
    * 偽のあいだは、要対応に新しく入った会話があってもスマホへの通知（POST /notices）を送らない。
    */
   hasPhones: () => boolean;
+  /**
+   * その会話をいま開いているか（スマホの会話のページ、どちらかの PC の画面）。真の会話にはスマホへの通知を送らない。
+   * 開いている間は返答がその場で見えているからである。判定は送る時点で行う。省くと、どの会話も開いていない扱い。
+   */
+  viewing?: (sessionId: string) => boolean;
   /** 今の時刻。既定は Date.now。 */
   now?: () => number;
   /** 書き込みの失敗の受け手。既定はログに 1 行。 */
@@ -147,6 +152,7 @@ export class MobileFeedPublisher {
       if (!key) return;
       for (const [sessionId, u] of batch) {
         if (this.stopped) return;
+        if (sessionId && this.deps.viewing?.(sessionId)) continue;
         const sealed = await sealPhoneNotice(key.key, key.epoch, { title: u.title, pcName: this.pcName, sessionId, count: u.n, kind: 'unread', body: u.text, deviceId: this.deps.deviceId });
         await post(sealed, key.epoch);
       }
@@ -268,7 +274,8 @@ export class MobileFeedPublisher {
     const prev = this.lastWaiting;
     this.lastWaiting = new Set(waiting.map((l) => l.sessionId));
     if (prev === null) return;
-    const fresh = waiting.filter((l) => !prev.has(l.sessionId)).sort((a, b) => a.statusAt - b.statusAt || a.sessionId.localeCompare(b.sessionId));
+    // 開いている会話は、入ったことを覚えたうえで（閉じた後に同じ待ちで鳴らさない）知らせから外す。
+    const fresh = waiting.filter((l) => !prev.has(l.sessionId) && !this.deps.viewing?.(l.sessionId)).sort((a, b) => a.statusAt - b.statusAt || a.sessionId.localeCompare(b.sessionId));
     const first = fresh[0];
     if (!first || this.stopped) return;
     try {

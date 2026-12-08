@@ -29,6 +29,8 @@ import type { PhoneKeySource } from '../sync/phoneKeys.ts';
 import type { UsageTracker } from '../usage/statusline.ts';
 import type { SyncParts } from './sync.ts';
 import { createPhoneChatEntry, type PhoneChatHost } from '../mobile/chatHost.ts';
+import { PhoneViewing } from '../mobile/phoneViewing.ts';
+import { isViewing } from '../live/viewing.ts';
 
 /**
  * 変わったら受信箱の素を再構成するきっかけにする表。
@@ -198,6 +200,10 @@ export function bootMobile(p: {
   let checking = false;
   /** 読めた一覧（名簿）のスマホの名前。ID から引く。右下の通知「〈スマホの名前〉から起動」に使う（試作 F1）。 */
   let phoneNames = new Map<string, string>();
+  /** スマホがいま開いている会話（会話のページの tail の間）。つなぎ先が替わっても持ち越す。 */
+  const phoneViewing = new PhoneViewing();
+  /** スマホの通知を送らない会話：スマホで開いているか、どちらかの PC の画面で見ている会話。 */
+  const openSomewhere = (sessionId: string): boolean => phoneViewing.has(sessionId) || isViewing(sessionId);
   /** 知らないスマホの ID で一覧を最後に読み直した時刻。ID ごとに読み直しを間引く。 */
   const phoneRereadAt = new Map<string, number>();
 
@@ -247,7 +253,7 @@ export function bootMobile(p: {
     cur?.bell.stop();
     cur = null;
     if (!link) return null;
-    const pub = new MobileFeedPublisher({ build, client: link.client, phoneKeys: link.phoneKeys, deviceId, timers, now, canWrite: () => phones === true && p.sync.canCarryMobile(), hasPhones: () => phones === true });
+    const pub = new MobileFeedPublisher({ build, client: link.client, phoneKeys: link.phoneKeys, deviceId, timers, now, canWrite: () => phones === true && p.sync.canCarryMobile(), hasPhones: () => phones === true, viewing: openSomewhere });
     const inbox = new MobileLaunchInbox({
       db, client: link.client, phoneKeys: link.phoneKeys, deviceId,
       dropsDir: path.join(p.home.home, 'drops'),
@@ -270,6 +276,7 @@ export function bootMobile(p: {
       phoneKeys: link.phoneKeys,
       host: () => p.chat?.host ?? null,
       phoneName: (id) => phoneNames.get(id) ?? null,
+      viewing: phoneViewing,
       // スマホの会話の送信の画像の置き場（版 14 の Worker の口）。古い Worker なら付けず、宿主は画像の付いた頼みを断る。
       blobs: () => {
         const get = client.getMobileBlob?.bind(client);

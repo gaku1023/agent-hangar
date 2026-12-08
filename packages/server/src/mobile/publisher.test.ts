@@ -22,7 +22,7 @@ const feedOf = (title: string): MobileFeed => ({
   done: [{ sessionId: 's1', projectName: 'project-a', title, oneLiner: null, doneAt: 1 }],
 });
 
-function setup(o: { canWrite?: () => boolean; minWorkerCompat?: number; phoneKeys?: Pick<PhoneKeySource, 'current'>; hasPhones?: () => boolean } = {}) {
+function setup(o: { canWrite?: () => boolean; minWorkerCompat?: number; phoneKeys?: Pick<PhoneKeySource, 'current'>; hasPhones?: () => boolean; viewing?: (sessionId: string) => boolean } = {}) {
   const timers = new FakeTimers();
   const client = new FakeCloudClient({ deviceId: 'pc-a', now: () => timers.now, ...(o.minWorkerCompat !== undefined ? { minWorkerCompat: o.minWorkerCompat } : {}) });
   let feed = feedOf('会話 1');
@@ -36,6 +36,7 @@ function setup(o: { canWrite?: () => boolean; minWorkerCompat?: number; phoneKey
     now: () => timers.now,
     canWrite: o.canWrite ?? (() => true),
     hasPhones: o.hasPhones ?? (() => true),
+    ...(o.viewing ? { viewing: o.viewing } : {}),
     onError: (e) => errors.push(e),
   });
   const writes = (): number => client.calls.filter((c) => c.method === 'putMobileFeed').length;
@@ -467,6 +468,40 @@ describe('MobileFeedPublisher の未読の通知（notify_user）', () => {
     expect(await sent(s)).toMatchObject([{ sessionId: 's2', count: 1 }]);
     s.pub.stop();
     await s.timers.advance(UNREAD_COALESCE_MS);
+    expect(s.client.notices).toHaveLength(1);
+  });
+});
+
+describe('MobileFeedPublisher は開いている会話に通知を送らない', () => {
+  const sent = async (s: ReturnType<typeof setup>) => Promise.all(s.client.notices.map(async (n) => openPhoneNotice(await mKey(), n.sealed)));
+
+  it('未読は、まとめの待ちが明けた時点で開いている会話の分を送らない（知らせた時点ではなく送る時点で見る）', async () => {
+    const open = new Set<string>();
+    const s = setup({ viewing: (id) => open.has(id) });
+    s.pub.noticeUnread({ sessionId: 's1', title: 'A', text: 'x' });
+    s.pub.noticeUnread({ sessionId: 's2', title: 'B', text: 'y' });
+    open.add('s1');
+    await s.timers.advance(UNREAD_COALESCE_MS);
+    await settle(() => s.client.notices.length === 1);
+    expect((await sent(s)).map((n) => n.sessionId)).toEqual(['s2']);
+  });
+
+  it('入力待ちは、開いている会話を除いて数え、題は残りの先頭の会話。全部開いていれば送らない。開いている会話も覚え直す', async () => {
+    const open = new Set<string>(['s3']);
+    const s = setup({ viewing: (id) => open.has(id) });
+    s.setFeed(withLive([]));
+    await s.pub.flushNow();
+    s.setFeed(withLive([liveOf('s2', 'waiting', { statusAt: 30 }), liveOf('s3', 'waiting', { statusAt: 20 }), liveOf('s4', 'waiting', { statusAt: 40 })], 1));
+    await s.pub.flushNow();
+    expect(await sent(s)).toMatchObject([{ sessionId: 's2', count: 2 }]);
+    // s3 は開いている間に要対応に入ったので、閉じた後も同じ待ちでは鳴らさない。
+    open.clear();
+    s.setFeed(withLive([liveOf('s2', 'waiting', { statusAt: 30 }), liveOf('s3', 'waiting', { statusAt: 20 }), liveOf('s4', 'waiting', { statusAt: 40 })], 2));
+    await s.pub.flushNow();
+    expect(s.client.notices).toHaveLength(1);
+    open.add('s5');
+    s.setFeed(withLive([liveOf('s5', 'waiting')], 3));
+    await s.pub.flushNow();
     expect(s.client.notices).toHaveLength(1);
   });
 });

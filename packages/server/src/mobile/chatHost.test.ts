@@ -127,3 +127,41 @@ describe('スマホの会話の頼みの入口', () => {
     expect(await entry.handle(await frame('c-1'))).toBeNull();
   });
 });
+
+describe('スマホが開いている会話（tail の間）', () => {
+  /** 答えを待たせる宿主。release を呼ぶまで答えない。 */
+  function heldHost() {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    const host: PhoneChatHost = {
+      async handleRequest(_sender, _id, openFn, sealFn) {
+        const req = await openFn().catch(() => null);
+        if (!req) return null;
+        await gate;
+        return sealFn({ ok: true });
+      },
+    };
+    return { host, release: () => release() };
+  }
+
+  it('tail を受けてから答えるまで viewing.begin の印を持ち、答えたら外す', async () => {
+    const h = heldHost();
+    const marks: string[] = [];
+    const entry = createPhoneChatEntry({ deviceId: 'pc-a', phoneKeys: fixedPhoneKeys({ 1: PHONE_KEY_1 }), host: () => h.host, phoneName: () => null, viewing: { begin: (sid) => { marks.push(`+${sid}`); return () => { marks.push(`-${sid}`); }; } } });
+    const run = entry.handle(await frame('c-1', { body: request('c-1', { sessionId: 's9', op: { t: 'tail', after: null, waitMs: 20_000 } }) }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(marks).toEqual(['+s9']);
+    h.release();
+    await run;
+    expect(marks).toEqual(['+s9', '-s9']);
+  });
+
+  it('tail 以外の頼みと、開けない頼みでは印を付けない', async () => {
+    const marks: string[] = [];
+    const host = fakeHost();
+    const entry = createPhoneChatEntry({ deviceId: 'pc-a', phoneKeys: fixedPhoneKeys({ 1: PHONE_KEY_1 }), host: () => host, phoneName: () => null, viewing: { begin: (sid) => { marks.push(sid); return () => {}; } } });
+    await entry.handle(await frame('c-1', { body: request('c-1', { op: { t: 'turns' } }) }));
+    await entry.handle(await frame('c-2', { to: 'pc-b' }));
+    expect(marks).toEqual([]);
+  });
+});

@@ -58,6 +58,70 @@ async function phoneKey(epoch) {
   }
 }
 
+// 通知を閉じる処理の記録。store.ts の NoticeLogEntry と同じ形と鍵と件数にする（画面の「通知の動作の確認」が読む）。
+const NOTICE_LOG_ID = 'notice-log';
+const NOTICE_LOG_MAX = 20;
+
+/** 記録に 1 件足す。失敗は捨てる（記録は確かめのためだけのもの）。 */
+async function addNoticeLog(entry) {
+  try {
+    const db = await openDb();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        const st = tx.objectStore(DB_STORE);
+        const req = st.get(NOTICE_LOG_ID);
+        req.onsuccess = () => {
+          const list = Array.isArray(req.result) ? req.result : [];
+          st.put([...list, entry].slice(-NOTICE_LOG_MAX), NOTICE_LOG_ID);
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  } catch {
+    // 書けなくても通知の処理は止めない。
+  }
+}
+
+/** 出ている通知のうち、その会話のもの。getNotifications が無いか倒れたら null。 */
+async function sessionNotices(sessionId) {
+  try {
+    if (typeof self.registration.getNotifications !== 'function') return null;
+    const list = await self.registration.getNotifications();
+    return list.filter((n) => n && n.data && n.data.sessionId === sessionId);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * その会話の通知を閉じ、記録を残す。keep に渡した通知は閉じない。
+ * iOS は tag で前の通知を置き換えないので、同じ会話の通知はここで閉じて 1 件にする。
+ * 閉じた後にもう一度数え、残った数を記録する（iOS の版によって close が効かないという報告があり、実機で確かめるため）。
+ */
+async function closeSession(ev, sessionId, before) {
+  if (!sessionId) return;
+  const list = before === undefined ? await sessionNotices(sessionId) : before;
+  if (list === null) {
+    await addNoticeLog({ at: Date.now(), ev, same: 0, left: null, get: false });
+    return;
+  }
+  for (const n of list) {
+    try {
+      n.close();
+    } catch {
+      // 閉じられなくても次へ進む。
+    }
+  }
+  const after = await sessionNotices(sessionId);
+  const left = after === null ? null : after.filter((n) => list.includes(n)).length;
+  await addNoticeLog({ at: Date.now(), ev, same: list.length, left, get: true });
+}
+
 /** 封じた通知を開く。開けなければ null。 */
 async function openNotice(sealed) {
   try {
@@ -108,7 +172,10 @@ self.addEventListener('push', (event) => {
       const options = { body: t.body, icon: `${SCOPE}icon-192.png`, data: { sessionId: t.sessionId, ...(t.deviceId ? { deviceId: t.deviceId } : {}), ...(t.pcName ? { pcName: t.pcName } : {}) } };
       // 同じ会話の知らせは重ねて 1 つにし、また要対応に入ったら鳴らし直す。
       if (t.sessionId) Object.assign(options, { tag: `session:${t.sessionId}`, renotify: true });
+      // 前の通知は、新しい通知を出す前に数えておき、出した後に閉じる（iOS は push ごとに通知を出さないと購読を取り消すので、出すほうを先にする）。
+      const before = t.sessionId ? await sessionNotices(t.sessionId) : null;
       await self.registration.showNotification(t.title, options);
+      if (t.sessionId) await closeSession('push', t.sessionId, before);
     })(),
   );
 });
@@ -126,6 +193,8 @@ self.addEventListener('notificationclick', (event) => {
   const url = new URL(`${SCOPE}${frag}`, self.location.origin).href;
   event.waitUntil(
     (async () => {
+      // 押した通知の会話のほかの通知も閉じる（会話を開けば全部読める）。
+      if (id) await closeSession('click', id);
       const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const c of list) {
         if (!new URL(c.url).pathname.startsWith(SCOPE)) continue;

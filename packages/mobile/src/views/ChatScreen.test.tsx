@@ -367,7 +367,8 @@ describe('ChatScreen', () => {
 
     it('入力すると止めた待ちを再開する', async () => {
       const f = fake(state([as('a1', 'x')]));
-      await show(f, target(), { deps: { call: (op) => f.call(op), gapMs: 5, idleMs: 60 } });
+      // 再開の後、次に止まるまでの間に「続きを読む」が消えたことを見るので、止めるまでの時間を waitFor の間隔より十分長くする。
+      await show(f, target(), { deps: { call: (op) => f.call(op), gapMs: 5, idleMs: 300 } });
       await screen.findByRole('button', { name: '続きを読む' }, { timeout: 2000 });
       const n = tails(f);
       fireEvent.change(screen.getByRole('textbox', { name: 'メッセージ' }), { target: { value: 'あ' } });

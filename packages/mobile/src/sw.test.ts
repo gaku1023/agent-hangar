@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { PhoneNotice } from '@agent-hangar/shared/src/mobile.ts';
 import { openPhoneNotice, sealPhoneNotice } from '@agent-hangar/shared/src/mobileCrypto.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { clearPhoneKeys, savePhoneKey } from './store.ts';
+import { clearNoticeLog, clearPhoneKeys, loadNoticeLog, savePhoneKey } from './store.ts';
 import { makeKey, randomKeyBytes } from './test/fixtures.ts';
 
 // public/sw.js は素の JS で、shared の TS を読めない。
@@ -15,10 +15,19 @@ const GENERIC = 'hangar に新しい知らせがあります';
 type Shown = { title: string; options: NotificationOptions & { data?: unknown } };
 type Win = { url: string; focused: boolean; messages: unknown[]; focus: () => Promise<Win>; postMessage: (m: unknown) => void };
 
-function boot(windows: Win[] = []) {
+/** 出ている通知（getNotifications が返すもの）。close で外れる。 */
+type Live = { title: string; data: unknown; close: () => void };
+
+function boot(windows: Win[] = [], o: { noGet?: boolean; closeIgnored?: boolean } = {}) {
   const handlers: Record<string, (e: unknown) => void> = {};
   const shown: Shown[] = [];
   const opened: string[] = [];
+  const live: Live[] = [];
+  const add = (title: string, data: unknown): Live => {
+    const n: Live = { title, data, close: () => { if (!o.closeIgnored) live.splice(live.indexOf(n), 1); } };
+    live.push(n);
+    return n;
+  };
   const self = {
     location: { href: `${ORIGIN}/app/sw.js`, origin: ORIGIN },
     addEventListener: (type: string, f: (e: unknown) => void) => {
@@ -30,7 +39,9 @@ function boot(windows: Win[] = []) {
     registration: {
       showNotification: async (title: string, options: NotificationOptions) => {
         shown.push({ title, options });
+        add(title, options.data);
       },
+      ...(o.noGet ? {} : { getNotifications: async () => [...live] }),
     },
     clients: {
       claim: async () => undefined,
@@ -42,7 +53,7 @@ function boot(windows: Win[] = []) {
     },
   };
   new Function('self', code)(self);
-  return { handlers, shown, opened };
+  return { handlers, shown, opened, live, add };
 }
 
 /** push の出来事を渡して、waitUntil に渡された仕事が終わるまで待つ。 */
@@ -56,6 +67,7 @@ const notice = (p: Partial<PhoneNotice> = {}): PhoneNotice => ({ title: '会話 
 
 beforeEach(async () => {
   await clearPhoneKeys();
+  await clearNoticeLog();
 });
 
 afterEach(async () => {
@@ -238,5 +250,61 @@ describe('sw.js の notificationclick', () => {
     expect(win.focused).toBe(true);
     expect(win.messages).toEqual([{ type: 'hangar-open', sessionId: 's-2' }]);
     expect(h.opened).toEqual([]);
+  });
+
+  it('押したら、同じ会話のほかの通知も閉じる。別の会話と汎用の知らせは残す。記録に件数を残す', async () => {
+    const h = boot();
+    h.add('a1', { sessionId: 's-1' });
+    h.add('a2', { sessionId: 's-1' });
+    h.add('b', { sessionId: 's-2' });
+    h.add('g', { sessionId: null });
+    await click(h, { sessionId: 's-1' });
+    expect(h.live.map((n) => n.title)).toEqual(['b', 'g']);
+    expect((await loadNoticeLog()).at(-1)).toMatchObject({ ev: 'click', same: 2, left: 0, get: true });
+  });
+});
+
+describe('sw.js の同じ会話の通知の束ね（iOS は tag で置き換えないので、閉じて 1 件にする）', () => {
+  it('届いたら、同じ会話の前の通知を閉じ、新しい 1 件だけ残す。別の会話は残す', async () => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot();
+    await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'unread', body: '1 回目' })));
+    await push(h, await sealPhoneNotice(key, 1, notice({ sessionId: 's-2', kind: 'unread', body: '別' })));
+    await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'unread', body: '2 回目' })));
+    expect(h.shown).toHaveLength(3);
+    expect(h.live.map((n) => n.title)).toEqual(['会話 a', '会話 a']);
+    expect(h.live.map((n) => (n.data as { sessionId: string }).sessionId)).toEqual(['s-2', 's-1']);
+    expect((await loadNoticeLog()).at(-1)).toMatchObject({ ev: 'push', same: 1, left: 0, get: true });
+  });
+
+  it('汎用の知らせ（会話が分からない）は閉じない', async () => {
+    const h = boot();
+    await push(h, null);
+    await push(h, null);
+    expect(h.live).toHaveLength(2);
+  });
+
+  it('getNotifications が無い、または close が効かない端末でも、通知は必ず出し、効かなかったことを記録する', async () => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const none = boot([], { noGet: true });
+    await push(none, await sealPhoneNotice(key, 1, notice()));
+    expect(none.shown).toHaveLength(1);
+    expect((await loadNoticeLog()).at(-1)).toMatchObject({ ev: 'push', get: false });
+    const stuck = boot([], { closeIgnored: true });
+    await push(stuck, await sealPhoneNotice(key, 1, notice()));
+    await push(stuck, await sealPhoneNotice(key, 1, notice()));
+    expect(stuck.shown).toHaveLength(2);
+    expect((await loadNoticeLog()).at(-1)).toMatchObject({ ev: 'push', same: 1, left: 1, get: true });
+  });
+
+  it('記録は新しい 20 件だけ持つ', async () => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot();
+    const sealed = await sealPhoneNotice(key, 1, notice());
+    for (let i = 0; i < 25; i++) await push(h, sealed);
+    expect(await loadNoticeLog()).toHaveLength(20);
   });
 });

@@ -2,6 +2,7 @@ import { peerChatJa } from '@agent-hangar/shared/src/i18n/ja/peerChat.ts';
 import { isRemoteControlUrl } from '@agent-hangar/shared/src/mobileCrypto.ts';
 import { PEER_CHAT_TEXT_MAX_BYTES, askTextValid, type PeerChatAsk, type PeerChatItem, type PeerChatOp, type PeerChatReply } from '@agent-hangar/shared/src/peerChat.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { clearNoticesWhileOpen } from '../push.ts';
 import { CHAT_TAIL_WAIT_MS, applyChatState, applyOlder, chatCall, ChatError, emptyChat, trimChat, type ChatFailure, type ChatState } from '../chat.ts';
 import { splitSentImages } from '../chatImages.ts';
 import { useAttachments, type PutImage, type Shrink } from '../images.ts';
@@ -215,6 +216,9 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   const canAttach = target.input && target.images === true;
   const gapMs = deps?.gapMs ?? CHAT_GAP_MS;
   const idleMs = deps?.idleMs ?? CHAT_IDLE_MS;
+
+  // 会話を開いている間は、この会話の通知を閉じる（開いたときと、画面に戻ったとき）。
+  useEffect(() => clearNoticesWhileOpen(target.sessionId), [target.sessionId]);
 
   // 監視：tail を長く待ち、返ったらすぐ次を頼む（見えている間だけ）。
   useEffect(() => {

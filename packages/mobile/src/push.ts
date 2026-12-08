@@ -12,7 +12,7 @@ import { fromBase64Url } from '@agent-hangar/shared/src/e2e/bytes.ts';
 import { PUSH_QUIET_DEFAULT, type PushKeyOut, type PushSubscriptionPut } from '@agent-hangar/shared/src/mobile.ts';
 import { mobileHeaders, originOf } from './api.ts';
 import { isIos } from './platform.ts';
-import type { Pairing } from './store.ts';
+import { addNoticeLog, type Pairing } from './store.ts';
 
 /**
  * 通知の状態。
@@ -235,6 +235,84 @@ export async function turnOffPush(p: Pairing): Promise<PushStatus> {
   clearRecord();
   await send(p, 'DELETE').catch(() => undefined);
   return pushSupported() && Notification.permission === 'denied' ? { kind: 'denied' } : { kind: 'off' };
+}
+
+type NoticeReg = { getNotifications?: () => Promise<Notification[]>; showNotification?: (title: string, options?: NotificationOptions) => Promise<void> };
+
+/** その会話の、出ている通知。getNotifications が無いか倒れたら null。 */
+async function sessionNotices(reg: NoticeReg, sessionId: string): Promise<Notification[] | null> {
+  try {
+    if (typeof reg.getNotifications !== 'function') return null;
+    return (await reg.getNotifications()).filter((n) => (n.data as { sessionId?: unknown } | null)?.sessionId === sessionId);
+  } catch {
+    return null;
+  }
+}
+
+/** 通知を閉じ、閉じた後に残った数を返す（数えられなければ null）。 */
+async function closeAll(reg: NoticeReg, sessionId: string, list: Notification[]): Promise<number | null> {
+  for (const n of list) {
+    try {
+      n.close();
+    } catch {
+      // 閉じられなくても次へ進む。
+    }
+  }
+  const after = await sessionNotices(reg, sessionId);
+  return after === null ? null : after.filter((n) => list.includes(n)).length;
+}
+
+/**
+ * アプリで会話を開いたら、その会話の通知を閉じる（通知を押して開いたときは public/sw.js が閉じる）。
+ * 会話の返答は画面で読めるので、通知を残す理由が無い。閉じた数を記録に残す（iOS で効くかを確かめるため）。投げない。
+ */
+export async function clearSessionNotices(sessionId: string): Promise<void> {
+  try {
+    const reg = (await registration()) as NoticeReg | null;
+    if (!reg) return;
+    const list = await sessionNotices(reg, sessionId);
+    if (!list || list.length === 0) return;
+    const left = await closeAll(reg, sessionId, list);
+    await addNoticeLog({ at: Date.now(), ev: 'open', same: list.length, left, get: true });
+  } catch {
+    // 閉じられなくても会話の画面は開ける。
+  }
+}
+
+/**
+ * 会話の画面を開いている間、その会話の通知を閉じる。開いたときと、画面が見えるようになったときに閉じる。
+ * 戻り値で見張りを外す（useEffect の後始末に渡す）。
+ */
+export function clearNoticesWhileOpen(sessionId: string): () => void {
+  void clearSessionNotices(sessionId);
+  const on = (): void => {
+    if (document.visibilityState === 'visible') void clearSessionNotices(sessionId);
+  };
+  document.addEventListener('visibilitychange', on);
+  return () => document.removeEventListener('visibilitychange', on);
+}
+
+/** 通知の動作の確認で出す通知の会話の ID。実在の会話とは重ならない。 */
+export const CHECK_SESSION = 'hangar-notice-check';
+
+/**
+ * 通知の動作の確認（設定の通知のページ）。
+ * 試しの通知を 2 件出し、getNotifications で数え、close で閉じ、もう一度数える。
+ * iOS の版によって getNotifications と close が効かないという報告があり、同じ会話の通知を 1 件にする処理（sw.js）が効くかを実機で確かめるためのもの。
+ * サービスワーカーが無ければ null。get が false なら getNotifications が使えない。
+ */
+export async function checkNoticeClose(): Promise<{ get: boolean; shown: number; left: number | null } | null> {
+  const reg = (await registration()) as NoticeReg | null;
+  if (!reg || typeof reg.showNotification !== 'function') return null;
+  for (const i of [1, 2]) await reg.showNotification('hangar', { body: `通知の動作の確認 ${i}/2`, tag: `${CHECK_SESSION}:${i}`, data: { sessionId: CHECK_SESSION } });
+  const list = await sessionNotices(reg, CHECK_SESSION);
+  if (list === null) {
+    await addNoticeLog({ at: Date.now(), ev: 'check', same: 0, left: null, get: false });
+    return { get: false, shown: 0, left: null };
+  }
+  const left = await closeAll(reg, CHECK_SESSION, list);
+  await addNoticeLog({ at: Date.now(), ev: 'check', same: list.length, left, get: true });
+  return { get: true, shown: list.length, left };
 }
 
 const OPEN = '#open=';

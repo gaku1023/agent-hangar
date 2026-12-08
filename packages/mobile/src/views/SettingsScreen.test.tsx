@@ -113,6 +113,20 @@ describe('SettingsScreen の一覧', () => {
 });
 
 describe('SettingsScreen の通知', () => {
+  it('オンなら「通知の動作を確認」で試しを走らせ、結果を出す', async () => {
+    const check = vi.spyOn(push, 'checkNoticeClose').mockResolvedValue({ get: true, shown: 2, left: 1 });
+    try {
+      await setup();
+      openPage(/^通知/);
+      await waitFor(() => expect(sw('通知を受け取る')).toHaveAttribute('aria-checked', 'true'));
+      fireEvent.click(screen.getByRole('button', { name: '通知の動作を確認' }));
+      expect(await screen.findByText('2 件のうち 1 件を閉じられませんでした')).toBeInTheDocument();
+      expect(check).toHaveBeenCalledTimes(1);
+    } finally {
+      check.mockRestore();
+    }
+  });
+
   it('オンなら「通知を受け取る」と「夜は鳴らさない」がオンで、開始と終了を出す', async () => {
     await setup();
     openPage(/^通知/);
