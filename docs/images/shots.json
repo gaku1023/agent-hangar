@@ -1,86 +1,86 @@
 {
   "agents": {
-    "commit": "536468caa021591edc2ebffdf0e63ded3453cfca",
-    "shotAt": "2026-12-02T12:51:29.952Z",
+    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
+    "shotAt": "2026-12-08T16:08:19.647Z",
     "file": "docs/images/agents.webp",
-    "bytes": 777356
+    "bytes": 778160
   },
   "attention": {
-    "commit": "cbd2d6e56dcdb9a8dc4467a5559e176db6bdd34c",
-    "shotAt": "2026-12-02T13:16:38.177Z",
+    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
+    "shotAt": "2026-12-08T16:08:44.006Z",
     "file": "docs/images/attention.webp",
-    "bytes": 1782440
+    "bytes": 1775070
   },
   "away": {
-    "commit": "536468caa021591edc2ebffdf0e63ded3453cfca",
-    "shotAt": "2026-12-02T12:57:20.436Z",
+    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
+    "shotAt": "2026-12-08T16:09:08.933Z",
     "file": "docs/images/away.webp",
-    "bytes": 871284
+    "bytes": 1125182
   },
   "drop": {
-    "commit": "536468caa021591edc2ebffdf0e63ded3453cfca",
-    "shotAt": "2026-12-02T12:51:29.964Z",
+    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
+    "shotAt": "2026-12-08T16:09:30.193Z",
     "file": "docs/images/drop.webp",
-    "bytes": 618958
+    "bytes": 624020
   },
   "hero": {
-    "commit": "536468caa021591edc2ebffdf0e63ded3453cfca",
-    "shotAt": "2026-12-02T12:51:29.967Z",
+    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
+    "shotAt": "2026-12-08T16:09:49.843Z",
     "file": "docs/images/hero.webp",
-    "bytes": 904280
+    "bytes": 868398
   },
   "mobile": {
-    "commit": "f427ba1ff05b7288432eab15dbcfd3a307a298de",
-    "shotAt": "2026-12-03T09:35:00.899Z",
+    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
+    "shotAt": "2026-12-08T16:10:17.291Z",
     "file": "docs/images/mobile.webp",
-    "bytes": 1057544
+    "bytes": 1179920
   },
   "new-session": {
-    "commit": "536468caa021591edc2ebffdf0e63ded3453cfca",
-    "shotAt": "2026-12-02T12:51:29.973Z",
+    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
+    "shotAt": "2026-12-08T16:10:52.636Z",
     "file": "docs/images/new-session.webp",
-    "bytes": 1238724
+    "bytes": 1327616
   },
   "orchestrator": {
-    "commit": "cbd2d6e56dcdb9a8dc4467a5559e176db6bdd34c",
-    "shotAt": "2026-12-02T13:18:10.737Z",
+    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
+    "shotAt": "2026-12-08T16:11:09.244Z",
     "file": "docs/images/orchestrator.webp",
-    "bytes": 525266
+    "bytes": 562116
   },
   "projects": {
-    "commit": "cbd2d6e56dcdb9a8dc4467a5559e176db6bdd34c",
-    "shotAt": "2026-12-02T13:16:38.196Z",
+    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
+    "shotAt": "2026-12-08T16:11:15.325Z",
     "file": "docs/images/projects.png",
-    "bytes": 565499
+    "bytes": 565371
   },
   "schedules": {
-    "commit": "536468caa021591edc2ebffdf0e63ded3453cfca",
-    "shotAt": "2026-12-02T12:51:29.979Z",
+    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
+    "shotAt": "2026-12-08T16:11:34.039Z",
     "file": "docs/images/schedules.webp",
-    "bytes": 469264
+    "bytes": 481582
   },
   "search": {
-    "commit": "cbd2d6e56dcdb9a8dc4467a5559e176db6bdd34c",
-    "shotAt": "2026-12-02T13:16:38.200Z",
+    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
+    "shotAt": "2026-12-08T16:11:49.507Z",
     "file": "docs/images/search.webp",
-    "bytes": 897988
+    "bytes": 961842
   },
   "todo": {
-    "commit": "536468caa021591edc2ebffdf0e63ded3453cfca",
-    "shotAt": "2026-12-02T12:51:29.989Z",
+    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
+    "shotAt": "2026-12-08T16:12:07.654Z",
     "file": "docs/images/todo.webp",
-    "bytes": 411164
+    "bytes": 419766
   },
   "usage": {
-    "commit": "536468caa021591edc2ebffdf0e63ded3453cfca",
-    "shotAt": "2026-12-02T12:51:29.993Z",
+    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
+    "shotAt": "2026-12-08T16:12:18.051Z",
     "file": "docs/images/usage.webp",
-    "bytes": 436816
+    "bytes": 418404
   },
   "wrap-up": {
-    "commit": "cbd2d6e56dcdb9a8dc4467a5559e176db6bdd34c",
-    "shotAt": "2026-12-02T13:16:38.208Z",
+    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
+    "shotAt": "2026-12-08T16:12:40.769Z",
     "file": "docs/images/wrap-up.webp",
-    "bytes": 737708
+    "bytes": 703286
   }
 }
