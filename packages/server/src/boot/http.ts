@@ -364,13 +364,8 @@ export function bootHttp(p: {
     // 「今すぐ試す」を、その会話が最後に動いた PC で起動する（peer/screenWake.ts）。
     ...(p.peer ? { wakeOwner: { ownerOf: (id: string) => ownerOf(home.db, home.device.id, id), wake: (id: string) => wakeOnOwner({ db: home.db, deviceId: home.device.id, peer: peerCallOf(), language: home.language, sync: () => p.peer!.syncNow() }, id) } } : {}),
     ...(p.peer ? { peerSync: () => p.peer!.syncNow(), callerText: p.peer.callerText, peerApproval: p.peer.peerApproval } : {}),
-    peerCall: {
-      link: () => (sync.canCarryPeer() ? sync.peerLink() : null),
-      workerOk: () => sync.canCarryPeer(),
-      workerCompat: () => sync.workerCompat(),
-      creator: () => sync.creator(),
-      version: VERSION,
-    },
+    // 画面からの起動・停止・ログインの口。添付の画像の口（images）も持つ peerCallOf と同じものを使う（別に組むと画像の口が抜ける）。
+    peerCall: peerCallOf(),
     ...(p.peerChat ? { peerQueued: () => p.peerChat!.host.queued(), peerRush: (id: string) => p.peerChat!.host.rush(id) } : {}),
     limitResumes: runs.limitResume,
     // 統括がこの PC の会話の質問に答える口。ほかの PC の答えと同じ答え手と記録を通す（同じ確認に 2 度打たない）。
