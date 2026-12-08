@@ -15,8 +15,8 @@ export type Row = {
   accountName: string | null;
   /** アカウントの色。#rgb〜#rrggbbaa の形だけを通し、それ以外は null（PC から来た値も信じない）。 */
   accountColor: string | null;
-  /** live の状態。PC を 3 分見ていなければ unknown。戻る、終わったは returning、done。 */
-  status: LiveStatus | 'unknown' | 'returning' | 'done';
+  /** live の状態。戻る、終わったは returning、done。オフラインの PC の live は行にしない。 */
+  status: LiveStatus | 'returning' | 'done';
   /** live なら statusAt、done なら doneAt。 */
   at: number | null;
   startedAt: number | null;
@@ -36,7 +36,10 @@ export type Row = {
   usage: MobileUsage | null;
 };
 
-export type ApprovalRow = MobileApproval & { deviceId: string; alive: boolean };
+/** 実行中に出す行か（作業中）。アイドル（idle）は畳む。 */
+export const isWorking = (r: Row): boolean => r.status === 'busy';
+
+export type ApprovalRow =MobileApproval & { deviceId: string; alive: boolean };
 
 /** PC から来た値も信じない。形の合う依頼だけを行にする。 */
 export function approvalRowsOf(v: unknown, deviceId: string, alive: boolean): ApprovalRow[] {
@@ -85,6 +88,10 @@ export type DeviceAlive = { id: string; name: string; lastSeenAt: number | null;
 
 export type InboxView = {
   waiting: Row[];
+  /**
+   * オンラインの PC の、待っていない live。作業中（busy）を先に、アイドル（idle）を後に、それぞれ開始の古い順。
+   * ホームの「実行中」は busy だけを出し、idle は「アイドル N 件」に畳む（isWorking）。会話のページの宛先探しは両方から引く。
+   */
   running: Row[];
   returning: Row[];
   doneToday: Row[];
@@ -170,7 +177,8 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
  * - 開けない PC の分は unreadable に PC 名を入れ、ほかの PC は続ける。
  * - PC の名前は、開けた feed の deviceName から取る（Worker は名前を持たず、name に ID を入れて返す）。
  *   feed を開けない PC や名前が空の PC は、ID をそのまま出さず shortPcName の表記にする。行の deviceName も devices の name も同じ。
- * - Worker が最後に見てから PEER_STALE_MS を過ぎた PC の live は、状態を unknown にして running の末尾へ置く（waiting に出さない）。
+ * - Worker が最後に見てから PEER_STALE_MS を過ぎた PC（オフライン）の live は、waiting にも running にも出さない。
+ *   最後の素は PC が落ちる前のもので、いま動いているかは分からないからである。オフラインであることは devices の alive で示す。
  *   見ていない時間は Worker の時刻（res.now）で測る。lastSeenAt も Worker の時刻なので、スマホの時計のずれに左右されない。
  * - 「今日」はスマホの日付。returns は returnOn が今日か、過ぎた日のもの（戻り忘れも出す）。done は doneAt が今日のもの。
  * - skewMs に Worker とスマホの時計の差を持つ。PC の時刻（statusAt、startedAt）との差は、これで直したスマホの時刻で測る。
@@ -236,6 +244,8 @@ export async function openInbox(res: MobileInboxResponse & { workerCompat?: numb
     const empty = { waiting: null, intent: null, oneLiner: null, returnOn: null, returnTime: null, rcUrl: null, startedAt: null, usage: null };
 
     for (const l of arr(feed.live)) {
+      // オフラインの PC の会話は出さない。最後の素は PC が落ちる前のもので、いま動いているかは分からない（PC の行がオフラインを示す）。
+      if (!alive) break;
       if (!l || !str(l.sessionId)) continue;
       const statusAt = num(l.statusAt);
       const waiting = l.waiting && typeof l.waiting === 'object' ? { kind: l.waiting.kind, text: str(l.waiting.text) } : null;
@@ -245,7 +255,7 @@ export async function openInbox(res: MobileInboxResponse & { workerCompat?: numb
         row: {
           ...base(l, l.accountId),
           ...empty,
-          status: alive ? l.status : 'unknown',
+          status: l.status,
           at: statusAt,
           startedAt: num(l.startedAt),
           waiting,
@@ -272,8 +282,8 @@ export async function openInbox(res: MobileInboxResponse & { workerCompat?: numb
   const waiting = rows.filter((r) => r.status === 'waiting').sort((a, b) => (a.at ?? 0) - (b.at ?? 0) || a.sessionId.localeCompare(b.sessionId));
   const byStart = (a: Row, b: Row): number => (a.startedAt ?? 0) - (b.startedAt ?? 0) || a.sessionId.localeCompare(b.sessionId);
   const running = [
-    ...rows.filter((r) => r.status === 'busy' || r.status === 'idle').sort(byStart),
-    ...rows.filter((r) => r.status === 'unknown').sort(byStart),
+    ...rows.filter((r) => r.status === 'busy').sort(byStart),
+    ...rows.filter((r) => r.status === 'idle').sort(byStart),
   ];
   // 過ぎた日のもの（戻り忘れ）を先に、同じ日の中は時刻の順（時刻の無いものは後ろ）。
   const returning = rows
