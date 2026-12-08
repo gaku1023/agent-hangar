@@ -545,7 +545,7 @@ button.set-it:active { background: var(--surface-2); }
 /* 会話のページを指で払って戻る・進む（views/SwipeNav.tsx）。
    包みはページと同じ大きさで、払う間だけ transform で動かす（ふだんは transform を持たず、中の fixed の基準を変えない）。
    受信箱は会話の裏で 28% 左へずれ、戻るときに左から追ってくる（SWIPE.parallax と同じ値）。 */
-.swipe-page { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+.swipe-page { position: fixed; inset: 0; z-index: 20; pointer-events: none; touch-action: pan-y; }
 .swipe-page > * { pointer-events: auto; }
 .swipe-page.drag > .chat:not(.leaving) { animation: none; }
 .under { transition: transform calc(var(--dur-exit) + var(--dur-fast)) var(--ease-in); }

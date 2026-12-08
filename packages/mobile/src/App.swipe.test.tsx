@@ -138,6 +138,80 @@ describe('App の会話のページを指で払う', () => {
     expect(screen.queryByRole('dialog', { name: '会話の題' })).toBeNull();
   });
 
+  const wrapEl = (): HTMLElement => document.querySelector<HTMLElement>('.swipe-page')!;
+  const underEl = (): HTMLElement => document.querySelector<HTMLElement>('.under')!;
+  const touch = (x: number, y: number): { clientX: number; clientY: number } => ({ clientX: x, clientY: y });
+
+  it('払う途中で 2 本目の指が触れたら、ページと受信箱を元の位置へ戻し、離しても戻らない', async () => {
+    const body = await openChat();
+    fireEvent.touchStart(body, { touches: [touch(200, 300)] });
+    now += 100;
+    fireEvent.touchMove(body, { touches: [touch(230, 302)] });
+    now += 100;
+    fireEvent.touchMove(body, { touches: [touch(200 + W() * 0.5, 305)] });
+    expect(wrapEl().style.transform).toContain(`translateX(${W() * 0.5}px)`);
+    fireEvent.touchStart(body, { touches: [touch(200 + W() * 0.5, 305), touch(500, 500)] });
+    expect(wrapEl().style.transform).toBe('');
+    expect(underEl().style.transform).toBe('');
+    now += 100;
+    fireEvent.touchMove(body, { touches: [touch(200 + W() * 0.8, 305), touch(500, 500)] });
+    expect(wrapEl().style.transform).toBe('');
+    fireEvent.touchEnd(body, { touches: [] });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole('dialog', { name: '会話の題' })).toBeTruthy();
+  });
+
+  it('touchcancel は、大きく動いていても元へ戻す', async () => {
+    const body = await openChat();
+    fireEvent.touchStart(body, { touches: [touch(200, 300)] });
+    now += 100;
+    fireEvent.touchMove(body, { touches: [touch(230, 302)] });
+    now += 100;
+    fireEvent.touchMove(body, { touches: [touch(200 + W() * 0.6, 305)] });
+    fireEvent.touchCancel(body, { touches: [] });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole('dialog', { name: '会話の題' })).toBeTruthy();
+    expect(wrapEl().style.transform).toBe('');
+    expect(underEl().style.transform).toBe('');
+  });
+
+  it('進むの途中で touchcancel が来たら、会話は開かないまま', async () => {
+    const body = await openChat();
+    drag(body, [[200, 300], [230, 302], [200 + W() * 0.5, 306]]);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '会話の題' })).toBeNull());
+    fireEvent.touchStart(document.body, { touches: [touch(W() - 4, 300)] });
+    now += 100;
+    fireEvent.touchMove(document.body, { touches: [touch(W() - 30, 302)] });
+    now += 100;
+    fireEvent.touchMove(document.body, { touches: [touch(W() * 0.2, 305)] });
+    fireEvent.touchCancel(document.body, { touches: [] });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(screen.queryByRole('dialog', { name: '会話の題' })).toBeNull();
+    expect(document.querySelector('.swipe-page')).toBeNull();
+  });
+
+  it('右端から払う途中では会話を読みに行かず、進みきってから読む', async () => {
+    const body = await openChat();
+    drag(body, [[200, 300], [230, 302], [200 + W() * 0.5, 306]]);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '会話の題' })).toBeNull());
+    const before = asked.length;
+    fireEvent.touchStart(document.body, { touches: [touch(W() - 4, 300)] });
+    now += 100;
+    fireEvent.touchMove(document.body, { touches: [touch(W() - 30, 302)] });
+    now += 100;
+    fireEvent.touchMove(document.body, { touches: [touch(W() * 0.3, 305)] });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(document.querySelector('.swipe-page')).toBeTruthy();
+    expect(asked.length).toBe(before);
+    fireEvent.touchEnd(document.body, { touches: [] });
+    expect(await screen.findByRole('dialog', { name: '会話の題' })).toBeTruthy();
+    await waitFor(() => expect(asked.length).toBeGreaterThan(before));
+  });
+
   it('別の画面（設定）を開いたら、進むは消える', async () => {
     const body = await openChat();
     drag(body, [[200, 300], [230, 302], [200 + W() * 0.5, 306]]);

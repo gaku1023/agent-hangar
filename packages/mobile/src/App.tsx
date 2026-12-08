@@ -15,7 +15,7 @@ import { LaunchSheet } from './views/LaunchSheet.tsx';
 import { NewSessionScreen } from './views/NewSessionScreen.tsx';
 import { JoinScreen, type JoinNotice, type Resume } from './views/JoinScreen.tsx';
 import { SettingsScreen } from './views/SettingsScreen.tsx';
-import { SwipeNav } from './views/SwipeNav.tsx';
+import { ChatGhost, SwipeNav } from './views/SwipeNav.tsx';
 
 type Screen =
   | { kind: 'loading' }
@@ -124,7 +124,8 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
   const [settings, setSettings] = useState<{ open: boolean; n: number } | null>(null);
   // 会話のページ。n は開くたびに増やす番号（key に使う）。鍵は開いたときのものに固める。
   // entry は開き方（drag は右端から左へ払って進んだとき。指に合わせて入る）。
-  const [chat, setChat] = useState<{ target: ChatTarget; key: PhoneKey; leaving: boolean; n: number; entry: 'tap' | 'drag' } | null>(null);
+  // ghost は進むの指を動かしている間。見出しだけを出し、会話を読みに行くのは進みきってから。
+  const [chat, setChat] = useState<{ target: ChatTarget; key: PhoneKey; leaving: boolean; n: number; entry: 'tap' | 'drag'; ghost?: boolean } | null>(null);
   const chatNo = useRef(0);
   const chatRef = useRef(chat);
   chatRef.current = chat;
@@ -204,13 +205,16 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
   const onForwardStart = useCallback(() => {
     if (!ahead) return;
     chatNo.current += 1;
-    setChat({ target: ahead.target, key: ahead.key, leaving: false, n: chatNo.current, entry: 'drag' });
+    setChat({ target: ahead.target, key: ahead.key, leaving: false, n: chatNo.current, entry: 'drag', ghost: true });
   }, [ahead]);
   const onForwardCancel = useCallback(() => {
     setChat(null);
     setPeek((n) => n + 1);
   }, []);
-  const onForwardDone = useCallback(() => setAhead(null), []);
+  const onForwardDone = useCallback(() => {
+    setAhead(null);
+    setChat((c) => (c?.ghost ? { ...c, ghost: false } : c));
+  }, []);
   // 通知から開いた会話。受信箱の素から宛先を決めて会話のページを開く。決められなければ受信箱のその行に印だけ付ける。
   const handled = useRef(0);
   useEffect(() => {
@@ -321,7 +325,10 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
       )}
       <SwipeNav
         page={
-          chat && (
+          chat &&
+          (chat.ghost ? (
+            <ChatGhost target={chat.target} />
+          ) : (
             <ChatScreen
               key={chat.n}
               target={chat.target}
@@ -333,7 +340,7 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
               onUnpaired={onChatUnpaired}
               onGone={onChatGone}
             />
-          )
+          ))
         }
         entry={chat?.entry ?? 'tap'}
         under={underRef}
