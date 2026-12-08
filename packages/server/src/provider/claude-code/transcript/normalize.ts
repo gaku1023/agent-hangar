@@ -25,6 +25,18 @@ function parseTs(raw: Rec): number | undefined {
   return undefined;
 }
 
+/**
+ * thinking の塊が、利用者に向けた返答（narration）か。
+ * 2.1.314 ごろから、ツールを呼ぶ前に書いた返答の文が text ではなく thinking の塊に入ることがある。
+ * 見分けは署名（base64 の protobuf）の中の種別の欄だけで、本物の思考は「thinking」、返答は「narration」と入っている。
+ * 本物の思考は本文が空（伏せられている）なので、本文のある narration だけを返答に数える。
+ */
+const NARRATION_MARK = Buffer.from([0x42, 0x09, ...Buffer.from('narration')]);
+function isNarration(sig: unknown): boolean {
+  if (typeof sig !== 'string' || sig === '') return false;
+  return Buffer.from(sig.slice(0, 96), 'base64').includes(NARRATION_MARK);
+}
+
 /** tool_result などの content（文字列か text ブロックの配列）を本文にする。 */
 function contentText(content: unknown): string {
   if (typeof content === 'string') return content;
@@ -163,7 +175,11 @@ export function normalizeRecord(raw: unknown, seqStart: number, _agentId: string
     const out: TranscriptEvent[] = [];
     for (const b of msg.content.filter(isRec)) {
       if (b.type === 'text') { const ev: Extract<TranscriptEvent, { kind: 'assistant' }> = { kind: 'assistant', seq: seq++, ts, text: str(b.text) ?? '' }; if (model) ev.model = model; out.push(ev); }
-      else if (b.type === 'thinking') out.push({ kind: 'thinking', seq: seq++, ts, text: str(b.thinking) ?? '' });
+      else if (b.type === 'thinking') {
+        const text = str(b.thinking) ?? '';
+        if (text !== '' && isNarration(b.signature)) { const ev: Extract<TranscriptEvent, { kind: 'assistant' }> = { kind: 'assistant', seq: seq++, ts, text }; if (model) ev.model = model; out.push(ev); }
+        else out.push({ kind: 'thinking', seq: seq++, ts, text });
+      }
       else if (b.type === 'tool_use') {
         const name = str(b.name) ?? 'tool';
         const ev: Extract<TranscriptEvent, { kind: 'tool_call' }> = { kind: 'tool_call', seq: seq++, ts, toolId: str(b.id) ?? '', name, input: b.input, summary: toolSummary(name, b.input) };

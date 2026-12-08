@@ -84,6 +84,20 @@ describe('normalizeRecord', () => {
     expect(ev[1]).toMatchObject({ text: '返事', model: 'claude-fable-5-1' });
     expect(ev[2]).toMatchObject({ toolId: 'toolu_1', name: 'Edit', summary: 'Edit /a/b.ts', filePath: '/a/b.ts' });
   });
+  it('署名が narration の thinking は返答（assistant）にする。本物の思考と本文の空の塊は thinking のまま', () => {
+    // 2.1.339 の実際の署名の頭。種別の欄に narration と thinking が入っている。
+    const narration = 'CAQSygoKEQgUGAI4AUIJbmFycmF0aW9uEgx5Yk08qs5Pkk9yOtEa';
+    const thinking = 'CAQSzgoKEAgUGAI4AUIIdGhpbmtpbmcSDErgiao9wBtQgtq4PBoM';
+    const ev = normalizeRecord({ ...base, type: 'assistant', message: { role: 'assistant', model: 'claude-opus-5-5', content: [
+      { type: 'thinking', thinking: '', signature: thinking },
+      { type: 'thinking', thinking: '帰宅を勧めます。', signature: narration },
+      { type: 'thinking', thinking: '', signature: narration },
+      { type: 'thinking', thinking: '考える', signature: thinking },
+      { type: 'tool_use', id: 'toolu_1', name: 'AskUserQuestion', input: {} },
+    ] } }, 0, null);
+    expect(ev.map((e) => e.kind)).toEqual(['thinking', 'assistant', 'thinking', 'thinking', 'tool_call']);
+    expect(ev[1]).toMatchObject({ text: '帰宅を勧めます。', model: 'claude-opus-5-5' });
+  });
   it('作業中に打った指示（queued_command）は user にする', () => {
     const rec = { ...base, type: 'attachment', attachment: { type: 'queued_command', commandMode: 'prompt', origin: { kind: 'human' }, prompt: '作業中に打った指示' } };
     expect(normalizeRecord(rec, 3, null)).toEqual([{ kind: 'user', seq: 3, ts: Date.parse(base.timestamp), text: '作業中に打った指示' }]);
