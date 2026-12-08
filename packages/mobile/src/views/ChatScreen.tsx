@@ -929,9 +929,14 @@ function AskCard({ item, ask, cls, style, input, hostOnly, unanswerable, busy, m
       ))}
       {doneLabel !== null && (
         <Reveal>
+          {/* 選んだ行の分からない答え（元の PC で答えた、任せるで仮に進めた）は、答えた PC だけを文で出す（デスクトップの presenters/peerChat.ts と同じ）。 */}
           <div className="ask-done">
-            <b>{doneLabel}</b>
-            {doneBy ? ` · ${doneBy}` : ''}
+            {doneLabel === '' && doneBy ? peerChatJa['peerChat.ask.answeredHere'].replace('{device}', doneBy) : (
+              <>
+                {doneLabel ? <b>{doneLabel}</b> : null}
+                {doneBy ? (doneLabel ? ` · ${doneBy}` : doneBy) : ''}
+              </>
+            )}
           </div>
         </Reveal>
       )}
