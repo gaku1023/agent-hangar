@@ -119,6 +119,28 @@ describe('ChatScreen', () => {
     expect(screen.queryByRole('button', { name: /いいえ/ })).toBeNull();
   });
 
+  it('選んだ行の分からない答え（元の PC で答えた、任せるで仮に進めた）は「{device} で答えました」と出す', async () => {
+    await show(fake(state([permission({ answered: { by: { deviceId: 'pc-1', deviceName: 'Mac' }, label: '', at: 3 } })])));
+    expect(await screen.findByText('Mac で答えました')).toBeTruthy();
+    // 空の太字の行は出さない。
+    expect(document.querySelector('.ask-done b')).toBeNull();
+  });
+
+  it('問いが複数ある質問は、今の問いと数（1/2）、説明つきの選択肢、自由記述の欄を出して答えられる', async () => {
+    const q: PeerChatItem = {
+      uuid: 'a@ask:q1', at: 2, kind: 'question', text: '試験の問い 1：色はどれ？',
+      ask: { askId: 'q1', kind: 'question', tool: 'AskUserQuestion', input: '試験の問い 1：色はどれ？', options: [{ key: '1', label: '赤', description: '暖色' }, { key: '2', label: '青', description: '寒色' }], multi: false, allowText: true, step: { index: 1, total: 2 } },
+    };
+    const f = fake(state([q]));
+    await show(f);
+    expect(await screen.findByText('質問 1/2')).toBeTruthy();
+    expect(screen.getByText('暖色')).toBeTruthy();
+    // 会話の入力欄のほかに、確認の自由記述の欄がある。
+    expect(screen.getAllByRole('textbox').length).toBe(2);
+    fireEvent.click(screen.getByRole('button', { name: /青/ }));
+    await waitFor(() => expect(f.ops.find((o) => o.t === 'answer')).toEqual({ t: 'answer', askId: 'q1', keys: ['2'] }));
+  });
+
   it('input が偽なら入力欄も中断も出さず、確認は答えられない', async () => {
     await show(fake(state([permission()], { status: 'busy' })), target({ input: false }));
     await screen.findByText('npm test');
