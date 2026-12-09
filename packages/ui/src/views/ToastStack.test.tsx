@@ -5,7 +5,7 @@ import { fakeMotionTokens } from '../test/motion.ts';
 import type { Toast } from '../mediator/types.ts';
 import type { OpenPromptCardProps, PhoneLaunchCardProps, ToastsProps, WaitingCardProps } from '../presenters/toasts.ts';
 import type { UpdateCardProps } from '../presenters/update.ts';
-import { INFO_TOAST_MS, PHONE_LAUNCH_TOAST_MS, ToastStack } from './ToastStack.tsx';
+import { INFO_TOAST_MS, PHONE_LAUNCH_TOAST_MS, TYPING_QUIET_MS, ToastStack } from './ToastStack.tsx';
 
 const card = (id: string, over: Partial<WaitingCardProps> = {}): WaitingCardProps => ({ sessionId: id, name: `名前 ${id}`, waited: '2 分', question: `問い ${id}`, reason: null, ask: null, ...over });
 const props = (over: Partial<ToastsProps> = {}): ToastsProps => ({ toasts: [], attention: [], blocked: false, arrived: null, update: null, whatsNew: null, phoneUndo: null, phoneLaunches: [], ...over });
@@ -676,5 +676,48 @@ describe('会話を見てほしいという求めの知らせ（open_in_hangar�
     const { onAction } = mountPrompt();
     act(() => { vi.advanceTimersByTime(INFO_TOAST_MS); });
     expect(onAction).toHaveBeenCalledWith({ type: 'toast.dismiss', id: '1' });
+  });
+});
+
+// ターミナルや入力欄で打っている間、右下の通知カードが入力の行に被って読めなかった（2026-12-09、試作 approval-overlap の D）。
+describe('打鍵中は通知カードを透かす', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); document.body.querySelectorAll('[data-test-field]').forEach((el) => el.remove()); });
+  const field = () => {
+    const el = document.createElement('textarea');
+    el.setAttribute('data-test-field', '');
+    document.body.appendChild(el);
+    return el;
+  };
+  const stack = () => document.querySelector<HTMLElement>('.toasts')!;
+  it('入力欄で文字を打つと data-typing が付き、打ち止めて TYPING_QUIET_MS で外れる', () => {
+    mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1') }] }));
+    const ta = field();
+    expect(stack()).not.toHaveAttribute('data-typing');
+    fireEvent.keyDown(ta, { key: 'a' });
+    expect(stack()).toHaveAttribute('data-typing', 'true');
+    act(() => { vi.advanceTimersByTime(TYPING_QUIET_MS - 100); });
+    fireEvent.keyDown(ta, { key: 'b' });
+    act(() => { vi.advanceTimersByTime(TYPING_QUIET_MS - 100); });
+    expect(stack()).toHaveAttribute('data-typing', 'true');
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(stack()).not.toHaveAttribute('data-typing');
+  });
+  it('入力欄の外のキー、修飾キーだけ、⌘ や Ctrl の組み合わせでは透かさない', () => {
+    mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1') }] }));
+    const ta = field();
+    fireEvent.keyDown(document.body, { key: 'a' });
+    fireEvent.keyDown(ta, { key: 'Shift' });
+    fireEvent.keyDown(ta, { key: 'k', metaKey: true });
+    fireEvent.keyDown(ta, { key: 'c', ctrlKey: true });
+    expect(stack()).not.toHaveAttribute('data-typing');
+  });
+  it('通知カードの中の入力欄で打っても透かさない', () => {
+    mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1') }] }));
+    const inner = document.createElement('input');
+    stack().appendChild(inner);
+    fireEvent.keyDown(inner, { key: 'a' });
+    expect(stack()).not.toHaveAttribute('data-typing');
+    inner.remove();
   });
 });

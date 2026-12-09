@@ -571,9 +571,12 @@ a:where(.btn) { color: inherit; }
    上から error と info のトースト、並べきれない入力待ちの数、入力待ちのカードの順に、右端をそろえて積む。 */
 /* 通知カードの間は gap ではなく、通知カードごとの上の余白で空ける。出る通知カードは自分の余白ごと折りたたむので、外れた瞬間に間が跳ばない（ToastStack.tsx）。
    いちばん上の通知カードの上にも余白が付くが、ウィンドウの下端に寄せた積みなので見えない。 */
-.toasts { transition: right var(--dur) var(--ease-out); position: fixed; right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); display: flex; flex-direction: column; align-items: flex-end; z-index: 20; max-width: calc(100vw - var(--u) * 8); }
+.toasts { transition: right var(--dur) var(--ease-out), opacity var(--dur-notice-in) var(--ease-enter); position: fixed; right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); display: flex; flex-direction: column; align-items: flex-end; z-index: 20; max-width: calc(100vw - var(--u) * 8); }
 :root:has(.orch[data-open]) .toasts { right: calc(var(--float-gap) + min(var(--orch-w), 44vw) + var(--u) * 4); }
 :root:has(.shell[data-orch-drag]) .toasts { transition: none; }
+/* 打っている間は透かし、クリックを下のターミナルへ通す（試作 approval-overlap の D）。消えるのは速く、戻るのは入りと同じ長さで。 */
+.toasts[data-typing] { opacity: 0.14; pointer-events: none; transition: right var(--dur) var(--ease-out), opacity var(--dur-notice-away) var(--ease-leave); }
+.toasts[data-typing] * { pointer-events: none; }
 .toasts > .toast, .toast-waiting-list > .toast { margin-top: calc(var(--u) * 2); }
 .toast { max-width: 420px; background: var(--glass-bg-toast); color: var(--ink); padding: calc(var(--u) * 2.5) calc(var(--u) * 3.5); border-radius: var(--r-lg); -webkit-backdrop-filter: var(--glass-blur-toast); backdrop-filter: var(--glass-blur-toast); box-shadow: var(--glass-edge), var(--glass-drop); animation: slide var(--dur-notice-in) var(--ease-enter); cursor: pointer; text-align: left; }
 /* 知らせの通知カード。種類の色（--k）を薄く敷いた見出しと、その下の本文の 2 段でできている。

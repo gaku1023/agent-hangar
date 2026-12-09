@@ -21,6 +21,39 @@ import type { LimitResumeCardProps } from '../presenters/limitResume.ts';
 /** info のトーストが出ている時間。 */
 export const INFO_TOAST_MS = 4000;
 
+/** 打ち止めてから、透かした通知カードを戻すまでの時間。 */
+export const TYPING_QUIET_MS = 1200;
+
+/** 修飾キーだけの打鍵。文字を打っていないので透かさない。 */
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn']);
+
+/** 文字を打つ所か。ターミナル（xterm の隠れた textarea）と、入力欄、編集できる要素。 */
+function isTypingTarget(el: EventTarget | null): boolean {
+  if (!(el instanceof HTMLElement)) return false;
+  return el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement || el.isContentEditable;
+}
+
+/**
+ * 入力欄で打っている間 true になり、打ち止めて TYPING_QUIET_MS で false に戻る（試作 approval-overlap の D）。
+ * 通知カードの中（own）での打鍵、修飾キーだけ、⌘・Ctrl の組み合わせ（ショートカット）は数えない。
+ */
+function useTyping(own: React.RefObject<HTMLElement | null>): boolean {
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || MODIFIER_KEYS.has(e.key)) return;
+      if (!isTypingTarget(e.target) || own.current?.contains(e.target as Node)) return;
+      setTyping(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setTyping(false), TYPING_QUIET_MS);
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => { document.removeEventListener('keydown', onKey, true); clearTimeout(timer); };
+  }, [own]);
+  return typing;
+}
+
 /** 通知カードが出るときに右へ抜ける距離（px）。ガラスの面が横から入る距離（base.css の glass-arrive-side）と同じ値にする。 */
 const EXIT_DX = 28;
 
@@ -54,6 +87,7 @@ const attentionKey = (c: AttentionCard) => (c.kind === 'waiting' ? `waiting:${c.
  * 時間で消すのは info だけで、時間切れはトーストごとに持つ。
  * 通知カードは右から滑って入り（CSS の slide）、出るときは右へ抜けて薄れてから高さを折りたたむ（useMotionList の exit）。ほかの通知カードは押されて詰まる。
  * 出る間の通知カードは前の中身のまま描き、役も焦点も持たない。
+ * ターミナルや入力欄で打っている間は、群ごと透かしてクリックを下へ通す（data-typing。打ち止めて TYPING_QUIET_MS で戻る）。入力の行に被って読めなかったため。
  */
 export function ToastStack(props: ToastsProps) {
   const emit = useEmit();
@@ -77,8 +111,10 @@ export function ToastStack(props: ToastsProps) {
   ];
   const top = useMotionList(tops, topKey, CARD_MOTION);
   const wait = useMotionList(props.attention, attentionKey, CARD_MOTION);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const typing = useTyping(rootRef);
   return (
-    <div className="toasts">
+    <div ref={rootRef} className="toasts" data-typing={typing ? 'true' : undefined}>
       {top.list.map(({ item, key, leaving }) => {
         const m = { ref: top.ref(key), leaving };
         if (item.kind === 'toast' && item.toast.openPrompt && props.openPrompts?.[item.toast.id]) return <OpenPromptToast key={key} toast={item.toast} card={props.openPrompts[item.toast.id]!} motion={m} />;
