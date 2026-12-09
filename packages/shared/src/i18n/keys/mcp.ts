@@ -247,7 +247,6 @@ export const mcpKeys = {
   'mcp.orchestrator.weakTurn': [],
   'mcp.orchestrator.rateLimited': ['max'],
   'mcp.deferAsk.label': [],
-  'mcp.deferAsk.description': [],
   'mcp.held.changeOne': ['question', 'label'],
   'mcp.held.changeTail': [],
   'mcp.tool.writeHandoff': [],

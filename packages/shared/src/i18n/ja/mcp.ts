@@ -248,7 +248,6 @@ export const mcpJa: AreaDictionary<typeof mcpKeys> = {
   'mcp.orchestrator.weakTurn': "このターンは `[voice:window]` の声（返答の直後などに検出した声）で始まったので、読み取り用のツールと自分の記録用のツール（answer_ask は by: policy だけ）しか使えません。操作はせずに、ユーザーへ「名前を付けて呼びかけるか、キーを使って、もう一度言ってください」と短く返してください",
   'mcp.orchestrator.rateLimited': "統括が自分で許す答えが 1 分に {max} 回を超えたので停止しました。続きはユーザーの判断を待ちます",
   'mcp.deferAsk.label': 'あとで決める',
-  'mcp.deferAsk.description': '推奨で仮に進め、あとで変えられる',
   'mcp.held.changeOne': '質問「{question}」の回答を「{label}」に変更します。',
   'mcp.held.changeTail': '仮に進めた内容を再確認してください。',
   'mcp.tool.writeHandoff': "統括を新しい会話に切り替えるとき、次の統括への申し送りを書く。hangar が依頼したときだけ使える。進行中の案件、ユーザーに約束した事項、注意点を text に書く。",

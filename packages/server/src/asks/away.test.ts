@@ -11,13 +11,14 @@ const uq = (q = 'Which?') => ({ providerSessionId: 'u1', tool: 'AskUserQuestion'
 function world(setting: DeferAskSetting = { enabled: true, minutes: 5 }) {
   let now = 1_000_000;
   const viewing = new Set<string>();
+  const presence = { present: false };
   const events: AwayDto[] = [];
   const decisions = new HookDecisions({ now: () => now });
   const cfg = { s: setting };
-  const away = new AwayState({ decisions, isViewing: (id) => viewing.has(id), setting: () => cfg.s, now: () => now, broadcast: (a) => { events.push(a); }, timers: false });
+  const away = new AwayState({ decisions, isViewing: (id) => viewing.has(id), isPresent: () => presence.present, setting: () => cfg.s, now: () => now, broadcast: (a) => { events.push(a); }, timers: false });
   decisions.onChange(() => away.evaluate());
   const advance = (ms: number) => { now += ms; away.evaluate(); };
-  return { decisions, away, viewing, events, cfg, advance, at: () => now };
+  return { decisions, away, viewing, presence, events, cfg, advance, at: () => now };
 }
 const output = async (d: HookDecisions, sessionId: string, id: string) => {
   const r = await d.wait(sessionId, id, 10);
@@ -47,6 +48,34 @@ describe('AwayState（答えがないとき任せる）', () => {
     expect((await output(w.decisions, 's2', q2)) as { message: string }).toMatchObject({ message: expect.stringContaining('"two"') });
     expect((await output(w.decisions, 's1', p)) as { message: string }).toMatchObject({ message: expect.stringContaining('cannot approve') });
     expect(w.events.at(-1)?.on).toBe(true);
+  });
+
+  it('この PC の前にいる（キーやマウスの入力がある）間は数えず、離れてから minutes で点く', () => {
+    const w = world();
+    w.decisions.open('s1', uq());
+    w.presence.present = true;
+    w.advance(30 * MIN);
+    expect(w.away.current()).toMatchObject({ on: false, deferAt: null });
+    w.presence.present = false;
+    w.advance(0);
+    w.advance(5 * MIN - 1);
+    expect(w.away.current().on).toBe(false);
+    w.advance(1);
+    expect(w.away.current().on).toBe(true);
+  });
+
+  it('数えている途中で PC の前に戻ったら、数えた分を捨てる', () => {
+    const w = world();
+    w.decisions.open('s1', uq());
+    w.advance(4 * MIN);
+    w.presence.present = true;
+    w.advance(1000);
+    w.presence.present = false;
+    w.advance(0);
+    w.advance(4 * MIN);
+    expect(w.away.current().on).toBe(false);
+    w.advance(1 * MIN);
+    expect(w.away.current().on).toBe(true);
   });
 
   it('許可の待ちだけでは時計は動かない', () => {

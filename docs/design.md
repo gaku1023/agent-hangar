@@ -2808,7 +2808,7 @@ JSON には Bearer トークンが入るので、文字列で渡すと claude �
 許可の確認の hook は、許可待ちの確認と通知に、何の許可か（ツールと命令）を出すために受け取る（「止まっている理由」の節）。
 それに加えて、別の PC と統括が確認に答える道にもなる（下の「hook で答える」）。
 shell を通さない exec の形（`command` に node、`args` にスクリプトと MCP の設定ファイル）にして、Windows の PowerShell と Git Bash の引用の違いに左右されないようにする。
-問いの出入りのうち `PreToolUse` と `PostToolUse` は同期で走らせ、`PostToolUseFailure` は裏で走らせる（`async`）。前と後を同期にするのは、スクリプトの出力（質問の「あとで決める」の選択肢と、選ばれたときの添え書き）を claude に使わせるためである（async だと出力は捨てられる）。スクリプトは /hook を 3 秒で区切るので、問いの表示はほとんど待たせない。
+問いの出入りのうち `PreToolUse` と `PostToolUse` は同期で走らせ、`PostToolUseFailure` は裏で走らせる（`async`）。前と後を同期にしたのは、以前の質問の「あとで決める」（2026-12-09 に撤去）の出力を claude に使わせるためで、今は受け口が 204 を返すので出力は無い。スクリプトは /hook を 3 秒で区切るので、問いの表示はほとんど待たせない。
 許可の確認（`PermissionRequest`）の hook だけは同期で走らせ、待つ上限（`timeout`）は 3600 秒にする。
 スクリプトは失敗しても何も書かずに 0 で抜けるので、hangar が止まっている間も claude の画面に失敗が出ない（http の hook は失敗を画面に出すので使わない）。
 鍵は設定に書かない。スクリプトは MCP の設定ファイルから宛先と鍵を読み、標準入力をそのまま `/mcp/s/<sessionId>/hook` へ送る。
@@ -2826,18 +2826,15 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
   ローカルの画面や別の PC が先に答えたとき、claude は hook のプロセスを止めない（Claude Code 2.1.326 で確かめた）ので、サーバ側で待ちを閉じる。
   契機は、AskUserQuestion の `PostToolUse`（取り消しの `PostToolUseFailure`）、登録が許可の待ちを抜けたこと、会話が実行中の一覧から消えて 30 秒たったこと（run の終わり）である。
   閉じた待ちには、スクリプトへ gone を返す。
-- **質問の「あとで決める」。**
-  設定 `deferAsk`（`{ enabled, minutes }`、この PC だけで同期しない、既定は入で 10 分）が入のとき、Claude の `/hook` の受け口は、AskUserQuestion の `PreToolUse` と `PostToolUse` に、応答の本文 `{ output }` を 200 で返す（`provider/claude-code/hooks/deferAsk.ts`）。
-  スクリプトは、この 2 つの出来事で 200 と `output` を受けたら、それをそのまま標準出力に書いて抜ける。204 や失敗では何も書かない。
-  - `PreToolUse`：選択肢が 4 未満の問いの最後に、選択肢「あとで決める」（label と description は `mcp.deferAsk.*`、サーバの言語で引く）を足した `updatedInput` を、`permissionDecision: "ask"` で返す。選択肢の上限は 4 つなので、4 つある問いには足さない。足せる問いが 1 つも無ければ 204 を返す。
-  - `PostToolUse`：答えに「あとで決める」（ja と en のどちらの label も）がある問いについて、推奨の案（label に「推奨」か「Recommended」を含む選択肢）で仮に進め、推奨が無い問いは 1 つを選ばず、依存しない作業を先に進め、手間が小さければ各案を互いを壊さない形（別のファイルや枝）で並べて用意し、最後に示して選んでもらうよう伝え、取り返しのつかない操作と外への操作は実行せずに最後に列挙し、最後にどの案で進めたかと変え方を述べるよう、`additionalContext` で伝える（英語の固定文）。足しただけだと、選んだ会話が「どちらも選ばれなかった」と受け取って止まるためである。
-  - 質問の文を書く処理、待ちを閉じる処理、許可の待ちは、この返答の前と後で今までどおり動く。
-  - `minutes`（放置された質問を推奨の案へ進める時間切れ）は、次の「任せる」が使う。0 は時間切れなし。
+- **設定 `deferAsk`。**
+  `{ enabled, minutes }`、この PC だけで同期しない、既定は入で 10 分。次の「任せる」の入切と時間切れの長さ（0 は時間切れなし）である。
+  以前は、入のとき Claude の `/hook` が AskUserQuestion の `PreToolUse` で選択肢「あとで決める」を足し、`PostToolUse` で推奨の案へ進めさせていた。選択肢が毎回増えて邪魔なため、2026-12-09 に撤去した。任せるのは、ヘッダーの「任せる」か、会話の中で利用者がそう言ったときだけにする。その頃の記録（`reason` が `later` の行）は読めるように残し、`heldQuestions` は今も選択肢の「あとで決める」を除く。
 - **時間切れと「任せる」（`asks/away.ts`、`AwayState`）。**
   答え待ちの質問（AskUserQuestion の hook の待ち）が 1 件でもあり、だれもその会話を見ていない（`live/viewing.ts` の `isViewing`）状態が `minutes` 続くと、「任せる」（away、`by: 'timeout'`）が点く。
   時間は質問ごとに数えず、最初の 1 件から 1 本の時計で数える。見ている間は止め、離れたら残りから数える。許可の待ちだけでは数えない。待ちが全部閉じたら数え直す。
+  この PC の前にいる間（`live/presence.ts` の `isPresent`。OS の最後のキーやマウスの入力から 2 分未満）は数えず、数えた分も捨てる。ほかのアプリで打っている間に輪が満ちていくのを避けるためで、離れてから `minutes` で点く。在席の知らせが無い（ブラウザだけ、Linux の常駐）ときは、今までどおり見ているかだけで数える。
   点いた時点で、開いている待ちを全部決める（`HookDecisions.decideId`）。質問は `{ kind: 'defer' }`、許可は `{ kind: 'hold' }` である。どちらも `deny` に message を付け、`interrupt` は付けない（付けると会話が止まる）。
-  - `defer`：message は英語の固定文で、問いごとに推奨の案（`recommendedLabel`。「あとで決める」と共通）を名指しして仮に進めさせる。推奨が無い問いは選ばせず、同じ指示（`noRecommendationNote`）を出す。戻せない操作と外への操作は実行せず最後に列挙すること、同じ問いを出し直さないこと、最後にどの案で進めたかと変え方を述べることを伝える。
+  - `defer`：message は英語の固定文で、問いごとに推奨の案（`recommendedLabel`）を名指しして仮に進めさせる。推奨が無い問いは選ばせず、同じ指示（`noRecommendationNote`）を出す。戻せない操作と外への操作は実行せず最後に列挙すること、同じ問いを出し直さないこと、最後にどの案で進めたかと変え方を述べることを伝える。
   - `hold`：message は、今は実行しない、別の形で出し直さない、依存しない作業を続け、最後に承認待ちを挙げて止まる、である。PermissionRequest の hook が複数並ぶと Claude Code は全部の終了を待つので、deny は hangar 自身の待ちが返す。
   - 利用者が拒否を押したときの `deny`＋`interrupt: true` は変えない。
   点いている間に開いた待ちは、すぐ同じに決める。
@@ -2848,7 +2845,7 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
   - 点灯と消灯は 2 台で共有する（`live/awayShare.ts`、`AwayShare`、マイグレーション version 79）。devices のこの PC の行の `away_on`（0 か 1）と `away_at`（変わった時刻）に、変わったときだけ急ぎで書く（`db/shared.ts` の `isUrgentWrite`、`AwayState` の `onToggle`）。ほかの PC の行の `away_at` が、この PC の最後の変化（`AwayState.changedAt`）より新しければ、その点灯・消灯を `AwayState.applyRemote` で当てる（新しい変化が勝つ。`by` は `manual` で、書き戻さない）。起動時と、devices の行が同期で降りてくるたびに引く。12 時間より古い点灯の行（終了した PC の取り残し）は当てない。輪の時間（`deferAt`）は PC ごとに数え、共有しない。
 - **仮に進めた質問（`asks/held.ts`、`HeldAsks`）。**
   推奨の案で仮に進めた AskUserQuestion の 1 回の呼び出しを 1 行で残し、利用者が見直すまで画面に出す。型は `HeldAskDto`（`packages/shared/src/deferAsk.ts`）。
-  - 記録する契機は 2 つ。「任せる」が質問を `defer` で進めたとき（`by: 'away'`、`AwayState` の `onHeld`）と、選択肢「あとで決める」が選ばれたとき（`by: 'later'`、`/hook` の `PostToolUse`。答えに「あとで決める」がある呼び出しだけ）。`chosen` は問いごとの推奨の案（`recommendedLabel`。推奨が無ければ null で、見直しで選ぶまで確定できず、`change` では必ず変更とみなす）で、「あとで決める」以外で答えた問いはその答え。選択肢からは足した「あとで決める」を除く（`provider/claude-code/hooks/deferAsk.ts` の `heldQuestions`、`deferredQuestions`）。
+  - 記録する契機は、「任せる」が質問を `defer` で進めたとき（`by: 'away'`、`AwayState` の `onHeld`）である。以前の選択肢「あとで決める」による記録（`by: 'later'`）は撤去した（上の設定 `deferAsk`）。`chosen` は問いごとの推奨の案（`recommendedLabel`。推奨が無ければ null で、見直しで選ぶまで確定できず、`change` では必ず変更とみなす）。選択肢からは、以前に足した「あとで決める」を除く（`provider/claude-code/hooks/deferAsk.ts` の `heldQuestions`）。
   - `context` は、記録の時点で、質問の呼び出しの直前の assistant の文（索引から読む。`asks/heldContext.ts`。呼び出しが索引に無ければ最後の assistant の文、取れなければ null）。2000 字で切る。
   - 共有表 `held_asks`（マイグレーション version 78）に、会話が動いている PC が書く。主キーは `id`、列は `session_id`・`device_id`・`questions`（JSON）・`context`・`reason`（`later` か `away`）・`at`。封じた行で運ぶので Worker の更新は要らない（`SHARED_TABLES` への追加が要る。`packages/shared/src/cloud.ts`）。
   - 一覧は、Done・archived・ごみ箱・削除済みの会話の分を除く。会話を Done にするか削除したら、行の変化を聞いて（`onRowChange`）、会話が動いている PC がその行を消す。
