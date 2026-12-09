@@ -219,6 +219,8 @@ describe('ConfirmDialog（アカウントの切り替え）', () => {
     const dialog = screen.getByRole('dialog', { name: '大学 に切り替えますか？' });
     expect(dialog).toHaveTextContent('このセッションの Claude をいったん停止し、同じ会話を 大学 で再開します。');
     expect(dialog).toHaveTextContent('新しいセッションのデフォルトも 大学 になります。');
+    // 再開すると Claude Code が会話を選んだアカウントへ共有する（組織が違えばコピーする）。hangar が代わりに答えるので、ここで伝える。
+    expect(dialog).toHaveTextContent('Claude が参照したファイルを含む会話の履歴は、大学 のアカウントと共有されます。組織が異なる場合は会話をコピーして再開し、その組織の管理者が履歴を閲覧できる場合があります。');
     expect(dialog).not.toHaveTextContent('途中の作業が中断されます。');
     fireEvent.click(screen.getByRole('button', { name: '切り替える' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'account.switchSession', sessionId: 's1', accountId: 'a1', working: false, confirmed: true });

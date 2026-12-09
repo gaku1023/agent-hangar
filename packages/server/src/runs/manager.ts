@@ -56,6 +56,8 @@ import { Pacer } from '../platform/pacer.ts';
 import { saveRemoteUrl, watchRemoteUrl } from '../mobile/remoteUrl.ts';
 import { isFolderTrustRow, watchTrustDialog, type FolderTrustLive } from './folderTrust.ts';
 import { watchLoginSuccess } from './loginSuccess.ts';
+import { watchSessionOwner } from './sessionOwner.ts';
+import { continueSession } from '../indexer/continuedIn.ts';
 import type { Timers } from '../sync/engine.ts';
 
 /** 生きた run の heartbeat をこの間隔で更新する。ローカルだけの書き込みで、共有の changes には積まない（同期の版 6）。 */
@@ -128,7 +130,7 @@ export { RunError };
 export type LaunchResult = LaunchResultDto;
 /** interrupted は、中断の群を記録し直したとき（起動の見回りと、tmux のサーバが消えたとき）に、新しい群を渡す。 */
 /** remoteUrl は、--remote-control で起動した run の画面から Remote Control の URL を検出し、run_remote_urls に書いたこと。 */
-export type RunListener = { runStarted?(r: LaunchResult): void; runUpdated?(run: RunDto): void; runEnded?(run: RunDto): void; tabChanged?(tab: TabDto): void; interrupted?(group: InterruptedDto | null): void; remoteUrl?(e: { runId: string; sessionId: string; url: string }): void };
+export type RunListener = { runStarted?(r: LaunchResult): void; runUpdated?(run: RunDto): void; runEnded?(run: RunDto): void; tabChanged?(tab: TabDto): void; interrupted?(group: InterruptedDto | null): void; remoteUrl?(e: { runId: string; sessionId: string; url: string }): void; /** 会話の行を新しい本文の ID へつなぎ替えた（アカウントの切り替えで会話を写したとき）。索引に新しい本文を早く読ませる。 */ sessionRekeyed?(e: { sessionId: string; from: string; to: string }): void };
 /**
  * live は実行中の一覧（agent/liveHub.ts の LiveHub）である。外で動いている会話の再開を断り、引き取りと attach が外で動く claude の pid とバックグラウンドの id を引くのに使う。
  * 渡さなければ一覧を読まない構成として動き、見回りは pid の生存だけで run を閉じるかを決める。
@@ -229,6 +231,10 @@ export class RunManager {
   private trustWatches = new Map<string, { stop: () => void; providerSessionId: string }>();
   /** ログイン成功の画面（Press Enter to continue）に Enter を送る監視。 */
   private loginWatches = new Map<string, () => void>();
+  /** アカウントの切り替えで再開する会話（hangar の id）。次の起動で、会話の持ち主の問いに答える監視を付ける。 */
+  private accountMoves = new Set<string>();
+  /** 会話の持ち主の問い（runs/sessionOwner.ts）に答える監視。 */
+  private ownerWatches = new Map<string, () => void>();
   /** Claude の driver。attach のような Claude にしか無い起動方法に、直に使う。 */
   private readonly claude: ClaudeDriver;
   /** sessions.provider の値から driver を引く（agent/agents.ts）。 */
@@ -718,6 +724,7 @@ export class RunManager {
     if (agent === DEFAULT_AGENT) {
       this.watchTrust(runId, o.sessionId, o.cwd, tmuxName, panes);
       this.watchLoginEnter(runId, o.sessionId, tmuxName, panes);
+      if (this.accountMoves.delete(o.sessionId)) this.watchOwner(runId, o.sessionId, tmuxName, panes);
     }
     this.emit('runStarted', result);
     return result;
@@ -792,6 +799,37 @@ export class RunManager {
     this.loginWatches.set(runId, stop);
   }
 
+  /**
+   * アカウントを切り替えて再開すると、Claude Code（2.1.336 以降）は会話の前に「This session belongs to another account」で止まる。
+   * 切り替えは利用者が hangar の確認で選んだので、同じ ID のまま続ける選択肢を、無ければ写して続ける選択肢を選ぶ（runs/sessionOwner.ts）。
+   * 写すと会話は新しい ID の本文で続く。claude の登録（この run の pid）の sessionId が変わったら、会話の行をその ID へつなぎ替える（indexer/continuedIn.ts）。
+   */
+  private watchOwner(runId: string, sessionId: string, tmuxName: string, panes: PaneOps): void {
+    if (this.ownerWatches.has(runId)) return;
+    const s = this.db.prepare('select provider_session_id from sessions where id = ?').get(sessionId) as { provider_session_id: string } | undefined;
+    if (!s) return;
+    const from = s.provider_session_id;
+    const pidOf = this.db.prepare('select pid from runs where id = ?');
+    const stop = watchSessionOwner({
+      capture: () => panes.capture(tmuxName),
+      keys: (keys) => {
+        try { for (const k of keys) panes.sendKey(tmuxName, k); } catch (e) { console.error('[runs] could not answer the session owner question', e instanceof Error ? e.message : e); }
+      },
+      movedTo: () => {
+        const pid = (pidOf.get(runId) as { pid: number | null } | undefined)?.pid;
+        if (!pid) return null;
+        const l = this.deps.claude.live.current().find((x) => x.pid === pid);
+        return l && l.sessionId !== from ? l.sessionId : null;
+      },
+      onMoved: (to) => {
+        this.ownerWatches.delete(runId);
+        if (continueSession(this.db, { sessionId, provider: DEFAULT_AGENT, from, to, deviceId: this.deps.deviceId })) this.emit('sessionRekeyed', { sessionId, from, to });
+      },
+      timers: this.deps.timers ?? { setInterval, clearInterval },
+    });
+    this.ownerWatches.set(runId, stop);
+  }
+
   /** run を終了として閉じる。すでに閉じていれば何もしない。 */
   private end(runId: string, reason: EndReason): RunDto | null {
     const row = this.db.prepare('select * from runs where id = ? and deleted_at is null').get(runId) as Record<string, unknown> | undefined;
@@ -810,6 +848,8 @@ export class RunManager {
     if (trust) { trust.stop(); this.deps.trustLive?.clear(trust.providerSessionId); this.trustWatches.delete(runId); }
     this.loginWatches.get(runId)?.();
     this.loginWatches.delete(runId);
+    this.ownerWatches.get(runId)?.();
+    this.ownerWatches.delete(runId);
     const run = getRun(this.db, runId)!;
     // claude はもう居ない。秘密の入った設定ファイルを残さず、秘密そのものも無効にする。
     // ただし、その会話がバックグラウンドのジョブとして動き続けているなら残す（/bg で移った claude は、この run が閉じても同じ設定と鍵で動く）。
@@ -1491,7 +1531,12 @@ export class RunManager {
       aliveRun: (id) => aliveRunForSession(this.db, id, this.deps.deviceId, this.now()),
       kill: (runId) => { this.switchedRuns.add(runId); this.kill(runId); },
       // Codex など下ごしらえの要る会話は非同期の再開（app-server を再起動する）、Claude は同期の再開。
-      resume: (id, extra) => (this.agentOf(this.session(id)).launch.materialize ? this.resumeMaterialized(this.session(id), extra) : this.resume(id, extra)),
+      resume: (id, extra) => {
+        if (this.agentOf(this.session(id)).launch.materialize) return this.resumeMaterialized(this.session(id), extra);
+        // 次の起動で、会話の持ち主の問いに答える（watchOwner）。起動に失敗したら印を残さない。
+        this.accountMoves.add(id);
+        try { return this.resume(id, extra); } finally { this.accountMoves.delete(id); }
+      },
       sleep: this.deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))),
     }, sessionId, accountId);
   }

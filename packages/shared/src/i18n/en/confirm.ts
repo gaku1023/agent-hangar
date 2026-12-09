@@ -50,6 +50,7 @@ export const confirmEn: AreaDictionary<typeof confirmKeys> = {
   'confirm.switchAccount.title': 'Switch to {name}?',
   'confirm.switchAccount.lead': "This stops this session's Claude for now and resumes the same conversation with {name}.",
   'confirm.switchAccount.working': 'Work in progress will be interrupted.',
+  'confirm.switchAccount.history': "The conversation history, including files Claude read, is shared with the {name} account. If the organization differs, the conversation is copied and resumed, and that organization's admins may be able to read it.",
   'confirm.switchAccount.default': 'New sessions will also default to {name}.',
   'confirm.switchAccount.action': 'Switch',
   'confirm.switchAccount.codexTitle': 'Switch to the {name} account?',

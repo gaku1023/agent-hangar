@@ -139,6 +139,8 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   boot.mark('listen');
   home.persistSettings();
   const runs = bootRuns(home, delivery, listening, { serverDir, launcher: opts.launcher });
+  // アカウントの切り替えで会話を写して行をつなぎ替えたら、新しい本文を次の定期の走査まで待たせずに読む。
+  runs.runs.on({ sessionRekeyed: () => indexing.indexer.requestSweep() });
   // hangar の外の Codex の会話の枠（rollout の meta rate_limits）を、使用量の面へ。
   indexing.bindCodexRateLimits((value, ts, creator) => { runs.codexUsage.noteRolloutRateLimits(value, ts, creator); });
   const summary = bootSummary(home, delivery, runs, sync);

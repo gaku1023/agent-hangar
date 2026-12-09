@@ -170,6 +170,7 @@ export function ConfirmDialog(props: { confirm: ConfirmRequest; project?: Confir
           <>
             <div className="muted">{slot(t('confirm.switchAccount.lead', { name: SLOT }), <b>{name}</b>)}</div>
             {c.working && <div>{t('confirm.switchAccount.working')}</div>}
+            <div className="muted">{slot(t('confirm.switchAccount.history', { name: SLOT }), <b>{name}</b>)}</div>
             {/* ほかの PC の会話は元の PC で付け替え、どちらの PC の既定も変えない。 */}
             {!c.peerAccount && <div className="faint">{slot(t('confirm.switchAccount.default', { name: SLOT }), <b>{name}</b>)}</div>}
           </>

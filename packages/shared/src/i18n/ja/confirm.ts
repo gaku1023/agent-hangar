@@ -50,6 +50,7 @@ export const confirmJa: AreaDictionary<typeof confirmKeys> = {
   'confirm.switchAccount.title': '{name} に切り替えますか？',
   'confirm.switchAccount.lead': 'このセッションの Claude をいったん停止し、同じ会話を {name} で再開します。',
   'confirm.switchAccount.working': '途中の作業が中断されます。',
+  'confirm.switchAccount.history': 'Claude が参照したファイルを含む会話の履歴は、{name} のアカウントと共有されます。組織が異なる場合は会話をコピーして再開し、その組織の管理者が履歴を閲覧できる場合があります。',
   'confirm.switchAccount.default': '新しいセッションのデフォルトも {name} になります。',
   'confirm.switchAccount.action': '切り替える',
   'confirm.switchAccount.codexTitle': '{name} のアカウントに切り替えますか？',

@@ -27,6 +27,8 @@ export function runAnnouncer(o: { db: Db; hub: { broadcast(ev: NoticeEvent): voi
     interrupted: (group) => o.hub.broadcast({ type: 'interrupted.update', interrupted: group }),
     // Remote Control の URL はスマホの受信箱（boot/mobile.ts）だけが使う。PC の画面へは配らない。
     remoteUrl: () => {},
+    // 行のつなぎ替えは upsertShared が配る。ここで名指しして、行の中身（本文の ID）の変わりを画面へ早く届ける。
+    sessionRekeyed: (e) => touchRow(o.db, 'sessions', e.sessionId),
   };
 }
 
