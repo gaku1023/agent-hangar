@@ -248,7 +248,6 @@ export const mcpEn: AreaDictionary<typeof mcpKeys> = {
   'mcp.orchestrator.weakTurn': "This turn started from `[voice:window]` speech (such as speech picked up right after a reply), so only the reading tools and your own record tools (answer_ask with by: policy only) are available. Do not act. Briefly ask the user to say it again calling you by name, or while pressing the key",
   'mcp.orchestrator.rateLimited': "The orchestrator stopped allowing prompts by itself because it passed {max} in a minute. It now waits for your decision",
   'mcp.deferAsk.label': 'Decide later',
-  'mcp.deferAsk.description': 'Proceed with the recommended option for now; you can change it later',
   'mcp.held.changeOne': 'For the earlier question "{question}", change the answer to "{label}".',
   'mcp.held.changeTail': 'Please review the work you proceeded with provisionally.',
   'mcp.tool.writeHandoff': "Writes a handoff note for the next orchestrator when hangar switches the orchestrator to a new conversation. Use it only when hangar asks. Put the work in progress, what you promised the user, and what to watch out for in text.",

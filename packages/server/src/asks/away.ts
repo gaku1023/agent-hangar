@@ -1,4 +1,5 @@
 import { type AwayDto, type DeferAskSetting } from '@agent-hangar/shared';
+import { isPresent as realIsPresent } from '../live/presence.ts';
 import { isViewing as realIsViewing, onLocalViewingChange } from '../live/viewing.ts';
 import type { HookDecisions } from '../sessions/hookDecisions.ts';
 
@@ -7,6 +8,7 @@ import type { HookDecisions } from '../sessions/hookDecisions.ts';
  *
  * 答え待ちの質問（AskUserQuestion の hook の待ち）が 1 件でもあり、だれもその会話を見ていない状態が minutes 続くと点く。
  * 時間は質問ごとに数えず、最初の 1 件から 1 本の時計で数える。見ている間は止め、離れたら残りから数える。
+ * この PC の前にいる（live/presence.ts。最後のキーやマウスの入力から 2 分未満）間は数えず、数えた分も捨てる。離れてから minutes で点く。
  * 点いたら、開いている質問は推奨の案で仮に進め（defer）、開いている許可は今は実行しないで返す（hold）。
  * 点いている間に開いた待ちも、すぐ同じに決める。
  * 消えるのは「戻ってきた」とき（back。この PC の画面からの答え、会話への送信）と、API での切りである。
@@ -21,6 +23,8 @@ export type AwayDeps = {
   decisions: AwayDecisions;
   /** どちらかの PC で、その会話を前に出して見ているか。既定は live/viewing.ts。 */
   isViewing?: (sessionId: string, now: number) => boolean;
+  /** 利用者がこの PC の前にいるか。既定は live/presence.ts。 */
+  isPresent?: (now: number) => boolean;
   setting: () => DeferAskSetting;
   now?: () => number;
   /** 状態が変わったときに配る（hub の away.changed）。 */
@@ -50,10 +54,12 @@ export class AwayState {
   private unsub: (() => void) | null = null;
   private readonly now: () => number;
   private readonly isViewing: (sessionId: string, now: number) => boolean;
+  private readonly isPresent: (now: number) => boolean;
 
   constructor(private readonly d: AwayDeps) {
     this.now = d.now ?? Date.now;
     this.isViewing = d.isViewing ?? ((id, now) => realIsViewing(id, now));
+    this.isPresent = d.isPresent ?? ((now) => realIsPresent(now));
     this.lastAt = this.now();
   }
 
@@ -169,10 +175,11 @@ export class AwayState {
       this.decideAll();
     } else {
       const questions = this.d.decisions.openAsks().filter((e) => e.tool === QUESTION);
-      const counting = questions.some((e) => !this.isViewing(e.sessionId, now));
+      const present = this.isPresent(now);
+      const counting = !present && questions.some((e) => !this.isViewing(e.sessionId, now));
       // 前の確かめから今までずっと数えていた間だけ足す（見始めた、見終わったの間は、粗い確かめで過大に数えない）。
       if (this.counting && counting) this.elapsed += now - this.lastAt;
-      if (questions.length === 0) this.elapsed = 0;
+      if (questions.length === 0 || present) this.elapsed = 0;
       this.counting = counting;
       if (this.counting && setting.minutes > 0 && this.elapsed >= setting.minutes * 60_000) {
         this.turnOn('timeout');
