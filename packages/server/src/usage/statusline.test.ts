@@ -82,10 +82,11 @@ describe('UsageTracker', () => {
     let t = 1_000;
     const tr = new UsageTracker(db, { now: () => t });
     tr.ingest(second);
-    t = 2_000;
+    // 持っている 5 時間の期間が終わってからの週だけの読み。
+    t = 1_760_000_000_001;
     const r = tr.ingest({ ...second, rate_limits: { seven_day: { used_percentage: 9, resets_at: 1_760_500_000 } } })!;
     expect(r.usageChanged).toBe(true);
-    expect(r.usage).toEqual({ fiveHour: null, sevenDay: { usedPercent: 9, resetsAt: 1_760_500_000_000 }, updatedAt: 2_000 });
+    expect(r.usage).toEqual({ fiveHour: null, sevenDay: { usedPercent: 9, resetsAt: 1_760_500_000_000 }, updatedAt: t });
     // 起動し直しても、それより古い行の 5 時間で埋めない。
     expect(new UsageTracker(db, { now: () => t }).current()).toEqual(r.usage);
   });
@@ -163,5 +164,79 @@ describe('アカウントごとの使用量', () => {
     expect(u.current()).toEqual({ fiveHour: { usedPercent: 0, resetsAt: null }, sevenDay: { usedPercent: 30, resetsAt: 2_000_000 }, updatedAt: 100 });
     t = 2_000_000;
     expect(new UsageTracker(db, { now: () => t, accountOf }).current().sevenDay).toEqual({ usedPercent: 0, resetsAt: null });
+  });
+});
+
+describe('止まった会話の古い使用率', () => {
+  // Claude Code は、最後に API を呼んだときの使用率を statusline に出し続ける。
+  // 止まった会話も 10 秒ごとに古い値を送るので、最後に到着した値を採ると計器が会話の数だけ揺れる。
+  const rl = (sid: string, five: number | null, seven: number, fiveReset = 1_000, sevenReset = 2_000) => ({ session_id: sid, rate_limits: { ...(five === null ? {} : { five_hour: { used_percentage: five, resets_at: fiveReset } }), seven_day: { used_percentage: seven, resets_at: sevenReset } } });
+
+  it('同じ期間（戻る時刻が同じ）では、大きい方の値を保つ', () => {
+    const db = openDb(':memory:');
+    let t = 100;
+    const u = new UsageTracker(db, { now: () => t });
+    u.ingest(rl('busy', 45, 87));
+    const seen: number[] = [];
+    for (const [sid, five, seven] of [['idle1', 30, 5], ['idle2', 44, 52], ['busy', 45, 87], ['idle3', 10, 8]] as const) {
+      t += 1;
+      const r = u.ingest(rl(sid, five, seven))!;
+      seen.push(r.usage.sevenDay!.usedPercent);
+      expect(r.usageChanged).toBe(false);
+      expect(r.usage.fiveHour?.usedPercent).toBe(45);
+    }
+    expect(seen).toEqual([87, 87, 87, 87]);
+    t += 1;
+    expect(u.ingest(rl('busy', 46, 88))!.usageChanged).toBe(true);
+    expect(u.current()).toMatchObject({ fiveHour: { usedPercent: 46 }, sevenDay: { usedPercent: 88 } });
+  });
+
+  it('戻る時刻の新しい期間が到着したら、値が小さくても新しい期間に替える。古い期間の読みでは戻さない', () => {
+    const db = openDb(':memory:');
+    let t = 100;
+    const u = new UsageTracker(db, { now: () => t });
+    u.ingest(rl('old', 90, 87, 1_000, 2_000));
+    t += 1;
+    u.ingest(rl('new', 3, 1, 1_500, 2_600));
+    expect(u.current()).toMatchObject({ fiveHour: { usedPercent: 3, resetsAt: 1_500_000 }, sevenDay: { usedPercent: 1, resetsAt: 2_600_000 } });
+    t += 1;
+    expect(u.ingest(rl('old', 90, 87, 1_000, 2_000))!.usageChanged).toBe(false);
+    expect(u.current()).toMatchObject({ fiveHour: { usedPercent: 3 }, sevenDay: { usedPercent: 1 } });
+  });
+
+  it('5 時間の枠が撤廃された後、止まった会話の期限切れの 5 時間では枠を戻さない', () => {
+    const db = openDb(':memory:');
+    let t = 1_200_000;
+    const u = new UsageTracker(db, { now: () => t });
+    u.ingest(rl('new', null, 10));
+    t += 1;
+    const r = u.ingest(rl('idle', 70, 9, 1_000, 2_000))!;
+    expect(r.usageChanged).toBe(false);
+    expect(u.current()).toMatchObject({ fiveHour: null, sevenDay: { usedPercent: 10 } });
+  });
+
+  it('5 時間の期間の途中に届く週だけの読み（5 時間の期間が切れた止まった会話）では、5 時間を消さない', () => {
+    const db = openDb(':memory:');
+    let t = 100;
+    const u = new UsageTracker(db, { now: () => t });
+    u.ingest(rl('busy', 53, 34));
+    for (let i = 0; i < 3; i++) {
+      t += 1;
+      expect(u.ingest(rl('stale', null, 17))!.usageChanged).toBe(false);
+      t += 1;
+      expect(u.ingest(rl('busy', 53, 34))!.usageChanged).toBe(false);
+    }
+    expect(u.current()).toMatchObject({ fiveHour: { usedPercent: 53 }, sevenDay: { usedPercent: 34 } });
+    expect(new UsageTracker(db, { now: () => t }).current()).toMatchObject({ fiveHour: { usedPercent: 53 }, sevenDay: { usedPercent: 34 } });
+  });
+
+  it('起動し直しても、同じ規則で復元する（最後の行ではなく期間ごとの最大）', () => {
+    const db = openDb(':memory:');
+    let t = 100;
+    const u = new UsageTracker(db, { now: () => t });
+    u.ingest(rl('busy', 45, 87));
+    t += 1;
+    u.ingest(rl('idle', 30, 5));
+    expect(new UsageTracker(db, { now: () => t }).current()).toMatchObject({ fiveHour: { usedPercent: 45 }, sevenDay: { usedPercent: 87 } });
   });
 });

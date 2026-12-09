@@ -123,6 +123,19 @@ describe('AgentUsageTracker と共有', () => {
   });
 });
 
+describe('共有表と期間で比べる', () => {
+  it('別の PC の古い値が後から到着しても、同じ期間の大きい方を出す', () => {
+    const db = openDb(':memory:');
+    const share = new UsageShare(db, 'me');
+    let now = 1_000;
+    const tr = new UsageTracker(db, { now: () => now, accountOf: () => 'a2', share: { usage: share, nameOf: () => '会社' } });
+    tr.ingest(payload(60, 40));
+    now = 3_000;
+    remoteRow(db, 'claude', '会社', 20, 10, 2_000);
+    expect(tr.of('a2')).toMatchObject({ fiveHour: { usedPercent: 60 }, sevenDay: { usedPercent: 40 } });
+  });
+});
+
 describe('2 台の往復', () => {
   it('A の PC が書いた行を B の PC が当てると、B の同じ名前のアカウントの計器に出て、配り直しの知らせが出る', async () => {
     const a = openDb(':memory:');

@@ -2,7 +2,7 @@ import { PRIMARY_ACCOUNT_ID, type RateWindowDto, type UsageDto, usageAt } from '
 import type { Db } from '../db/open.ts';
 import { resetsAtMs, statuslineDrifts } from '../provider/claude-code/compat/statusline.ts';
 import { NO_COMPAT, type CompatSink } from '../provider/claude-code/compat/types.ts';
-import { differsFromShared, type UsageShareLink } from './share.ts';
+import { differsFromShared, laterWindow, sameWindow, type UsageShareLink } from './share.ts';
 
 // Claude Code が statusLine コマンドの標準入力に渡す JSON を読む。
 // 形はフェーズ 0 の spike 04 で観察したもので、無い項目は null にする。
@@ -54,11 +54,26 @@ export function parseStatusline(raw: unknown): StatuslinePayload | null {
   };
 }
 
-const sameWindow = (a: RateWindowDto | null, b: RateWindowDto | null) => a?.usedPercent === b?.usedPercent && a?.resetsAt === b?.resetsAt;
-
 export type IngestResult = { usage: UsageDto; usageChanged: boolean; providerSessionId: string | null; accountId: string };
 
 const EMPTY: UsageDto = { fiveHour: null, sevenDay: null, updatedAt: null };
+
+type RateLimits = NonNullable<StatuslinePayload['rateLimits']>;
+
+/**
+ * 持っている値 prev に、時刻 at に到着した読みを重ねる。ingest と restore が同じ規則で使う。
+ * 期間ごとに laterWindow で決める。止まった会話も古い値を送り続けるので、到着の順で上書きしない。
+ * 週を持ち 5 時間を持たない読みは、5 時間の枠が撤廃されたアカウントとみなし、前の 5 時間を引き継がない。
+ * ただし止まった会話も、自分の 5 時間の期間が終わると週だけを送る。持っている 5 時間の期間の途中なら、撤廃とは読まずに保つ。
+ * 撤廃の後に止まった会話が送る、戻る時刻を過ぎた 5 時間では、枠を戻さない。
+ */
+function fold(prev: UsageDto, rl: RateLimits, at: number): UsageDto {
+  const live = (w: RateWindowDto | null): w is RateWindowDto => w !== null && w.resetsAt !== null && w.resetsAt > at;
+  const fiveHour = rl.fiveHour
+    ? (prev.fiveHour === null && prev.sevenDay !== null && !live(rl.fiveHour) ? null : laterWindow(prev.fiveHour, rl.fiveHour))
+    : rl.sevenDay ? (live(prev.fiveHour) ? prev.fiveHour : null) : prev.fiveHour;
+  return { fiveHour, sevenDay: laterWindow(prev.sevenDay, rl.sevenDay), updatedAt: at };
+}
 
 /**
  * 使用率の現在値をアカウントごとに持ち、payload を積む。
@@ -92,14 +107,21 @@ export class UsageTracker {
   of(accountId: string): UsageDto { return usageAt(this.merged(accountId), this.now()); }
 
   /**
-   * ローカルの観測と、同じ名前のアカウントの別の PC の観測（共有表）のうち、新しい方。
+   * ローカルの観測と、同じ名前のアカウントの別の PC の観測（共有表）を、期間ごとに laterWindow で重ねる。
    * 使用率はアカウントに付く値なので、別の PC で使った分はローカルの statusline には到着しない。
+   * 別の PC の行も止まった会話の古い値のことがあるので、観測の時刻だけでは決めない。
+   * 5 時間の撤廃は観測の新しい方に従うが、古い方の 5 時間の期間の途中なら保つ（fold と同じ読み）。
    */
   private merged(accountId: string): UsageDto {
     const local = this.state.get(accountId) ?? EMPTY;
     const shared = this.sharedOf(accountId);
-    if (!shared || (local.updatedAt !== null && local.updatedAt >= shared.observedAt)) return local;
-    return { fiveHour: shared.fiveHour, sevenDay: shared.sevenDay, updatedAt: shared.observedAt };
+    if (!shared) return local;
+    const remote: UsageDto = { fiveHour: shared.fiveHour, sevenDay: shared.sevenDay, updatedAt: shared.observedAt };
+    if (local.updatedAt === null) return remote;
+    const [older, newer] = local.updatedAt >= shared.observedAt ? [remote, local] : [local, remote];
+    const olderLive = older.fiveHour !== null && older.fiveHour.resetsAt !== null && older.fiveHour.resetsAt > this.now();
+    const fiveHour = newer.fiveHour === null && newer.sevenDay !== null && !olderLive ? null : laterWindow(older.fiveHour, newer.fiveHour);
+    return { fiveHour, sevenDay: laterWindow(older.sevenDay, newer.sevenDay), updatedAt: newer.updatedAt };
   }
 
   private sharedOf(accountId: string) {
@@ -107,25 +129,16 @@ export class UsageTracker {
     return name ? this.share!.usage.read('claude', name) : null;
   }
 
-  /**
-   * アカウントごとに新しい順に読み、両方の期間が埋まるか行が尽きるまで辿る。
-   * 5 時間の期間を持たずに週を持つ行より古い行では、5 時間を探さない（その時点で 5 時間の枠は撤廃されている。ingest と同じ読み）。
-   */
+  /** アカウントごとに、残っている行を古い順に fold で重ねる。ingest と同じ規則なので、起動し直しても値は変わらない。 */
   private restore(): void {
     const accounts = (this.db.prepare('select distinct coalesce(account, ?) a from usage_snapshots').all(PRIMARY_ACCOUNT_ID) as { a: string }[]).map((r) => r.a);
     for (const a of accounts) {
-      const rows = this.db.prepare('select at, payload from usage_snapshots where coalesce(account, ?) = ? order by at desc limit ?').all(PRIMARY_ACCOUNT_ID, a, this.keep) as { at: number; payload: string }[];
+      const rows = (this.db.prepare('select at, payload from usage_snapshots where coalesce(account, ?) = ? order by at desc limit ?').all(PRIMARY_ACCOUNT_ID, a, this.keep) as { at: number; payload: string }[]).reverse();
       let s: UsageDto = EMPTY;
-      let fiveSettled = false;
       for (const r of rows) {
         let p: StatuslinePayload | null = null;
         try { p = parseStatusline(JSON.parse(r.payload)); } catch { continue; }
-        if (!p?.rateLimits) continue;
-        if (!fiveSettled && p.rateLimits.fiveHour) s = { ...s, fiveHour: p.rateLimits.fiveHour, updatedAt: s.updatedAt ?? r.at };
-        if (s.sevenDay === null && p.rateLimits.sevenDay) s = { ...s, sevenDay: p.rateLimits.sevenDay, updatedAt: s.updatedAt ?? r.at };
-        // rateLimits を持つ最初の行が、5 時間を持つか、週だけで撤廃を示すかのどちらかで、5 時間はそこで決まる。
-        fiveSettled = true;
-        if (fiveSettled && s.sevenDay) break;
+        if (p?.rateLimits) s = fold(s, p.rateLimits, r.at);
       }
       if (s !== EMPTY) this.state.set(a, s);
     }
@@ -154,12 +167,10 @@ export class UsageTracker {
       }
     });
     write();
-    const before = this.of(accountId);
+    const before = this.merged(accountId);
     let usageChanged = false;
     if (p.rateLimits) {
-      // 週を持ち 5 時間を持たない読みは、5 時間の枠が撤廃されたアカウントである。前の 5 時間を引き継がない。
-      const fiveHour = p.rateLimits.fiveHour ?? (p.rateLimits.sevenDay ? null : before.fiveHour);
-      const next: UsageDto = { fiveHour, sevenDay: p.rateLimits.sevenDay ?? before.sevenDay, updatedAt: at };
+      const next = fold(before, p.rateLimits, at);
       usageChanged = !sameWindow(next.fiveHour, before.fiveHour) || !sameWindow(next.sevenDay, before.sevenDay) || before.updatedAt === null;
       this.state.set(accountId, next);
       const name = this.share?.nameOf(accountId);
