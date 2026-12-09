@@ -26,6 +26,20 @@ function windowOf(text: unknown): RateWindowDto | null {
 export const sameWindow = (a: RateWindowDto | null, b: RateWindowDto | null): boolean => a?.usedPercent === b?.usedPercent && a?.resetsAt === b?.resetsAt;
 
 /**
+ * 同じ枠の 2 つの読みのうち、いまの値に近い方。prev は持っている値、next は後から到着した読み。
+ * Claude Code は会話ごとに、その会話が最後に API を呼んだときの使用率を出し続ける。止まった会話の読みは古いので、到着の順では決めない。
+ * 戻る時刻が違えば、後の期間の読みが新しい。同じ期間の中では使用率は減らないので、大きい方が新しい。
+ * 戻る時刻の分からない読みは比べられないので、後から到着した方を採る。
+ */
+export function laterWindow(prev: RateWindowDto | null, next: RateWindowDto | null): RateWindowDto | null {
+  if (prev === null) return next;
+  if (next === null) return prev;
+  if (prev.resetsAt === null || next.resetsAt === null) return next;
+  if (prev.resetsAt !== next.resetsAt) return next.resetsAt > prev.resetsAt ? next : prev;
+  return next.usedPercent > prev.usedPercent ? next : prev;
+}
+
+/**
  * アカウントの使用率を、アカウントの名前ごとに 1 行で 2 台に共有する（表 account_usage）。
  * 使用率はアカウントに付く値なので、どちらの PC で観測しても同じ値である。読む側はローカルの観測と比べて新しい方を出す。
  * 書くのは使用率が変わったときだけにする（呼び手が決める）。statusline は数秒ごとに到着するので、毎回書くと同期の書き込みが増える。
