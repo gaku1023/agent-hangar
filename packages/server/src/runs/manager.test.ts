@@ -3354,6 +3354,65 @@ const mcpFiles = (id: string) => [path.join(home, 'mcp', `${id}.json`), path.joi
 const respawnFlagsFor = (id: string) => ['--settings', mcpFiles(id)[1]!, '--mcp-config', mcpFiles(id)[0]!, '--permission-mode', 'auto', '--model', 'opus'];
 const seedMcpFiles = (id: string) => { for (const f of mcpFiles(id)) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, '{}'); } };
 
+describe('アカウントを切り替えた再開で、会話の持ち主の問いに答える（tmux 不要）', () => {
+  const OWNER = '⏺ ok\n  This session belongs to another account\n  Started as    another account\n  Logged in as  someone@example.com\n  ❯ Exit Claude Code\n    Change login\n    Copy to someone@example.com and continue\n  Enter to confirm · Esc to exit\n';
+  const CONFIRM = '⏺ ok\n  Copy this session to someone@example.com?\n  Continuing this conversation in a new account shares its history.\n    Continue\n  ❯ Go Back\n  Enter to confirm · Esc to cancel\n';
+  let userHome: string;
+  let accounts: AccountStore;
+  beforeEach(() => {
+    userHome = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-rm-owner-'));
+    accounts = new AccountStore({ home, primaryDir: claudeDir, homeDir: userHome });
+  });
+  afterEach(() => fs.rmSync(userHome, { recursive: true, force: true }));
+  const panesFor = (state: { screen: string; keys: string[] }): PaneOps => ({
+    open: () => {}, close: () => {}, list: () => [], sendText: () => {}, prepareForOutsideTerminals: () => {},
+    sendKey: (_n, k) => { state.keys.push(k); },
+    capture: () => state.screen,
+  });
+  const psid = (id: string) => (db.prepare('select provider_session_id p from sessions where id = ?').get(id) as { p: string }).p;
+
+  it('写して続け、claude の登録の新しい ID へ会話の行をつなぎ替える', async () => {
+    const timers = new FakeTimers();
+    const state = { screen: '❯ ', keys: [] as string[] };
+    let entries: LiveSession[] = [];
+    const a = accounts.add({ name: '大学' });
+    const m = make({ accounts, panes: panesFor(state), timers, live: () => entries });
+    const first = await m.start({ projectId: 'p1' });
+    addTranscript(first.sessionId);
+    m.kill(first.run.id);
+    const from = psid(first.sessionId);
+    const events: unknown[] = [];
+    m.on({ sessionRekeyed: (e) => { events.push(e); } });
+    const next = await m.switchAccount(first.sessionId, a.id);
+    db.prepare('update runs set pid = 77 where id = ?').run(next.run.id);
+    state.screen = OWNER;
+    await timers.advance(1_000);
+    expect(state.keys).toEqual(['down', 'down', 'enter']);
+    state.screen = CONFIRM;
+    await timers.advance(1_000);
+    expect(state.keys).toEqual(['down', 'down', 'enter', 'up', 'enter']);
+    state.screen = '∷ Copied to someone@example.com.\n❯ ';
+    await timers.advance(2_000);
+    expect(psid(first.sessionId)).toBe(from);
+    entries = [{ sessionId: 'copied-id', status: 'idle', name: null, nameSource: null, cwd, pid: 77 }];
+    await timers.advance(2_000);
+    expect(psid(first.sessionId)).toBe('copied-id');
+    expect(events).toEqual([{ sessionId: first.sessionId, from, to: 'copied-id' }]);
+  });
+
+  it('切り替えでない再開では、同じ画面が出ても答えない', async () => {
+    const timers = new FakeTimers();
+    const state = { screen: OWNER, keys: [] as string[] };
+    const m = make({ accounts, panes: panesFor(state), timers, live: () => [] });
+    const first = await m.start({ projectId: 'p1' });
+    addTranscript(first.sessionId);
+    m.kill(first.run.id);
+    m.resume(first.sessionId);
+    await timers.advance(5_000);
+    expect(state.keys).toEqual([]);
+  });
+});
+
 describe('バックグラウンドのジョブが使う MCP の設定と鍵（tmux 不要）', () => {
   it('run が終わっても、その会話に終わっていないジョブがあれば、設定ファイルと鍵を消さない', () => {
     const { sessionId } = seedRun();

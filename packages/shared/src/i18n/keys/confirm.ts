@@ -49,6 +49,7 @@ export const confirmKeys = {
   'confirm.switchAccount.title': ['name'],
   'confirm.switchAccount.lead': ['name'],
   'confirm.switchAccount.working': [],
+  'confirm.switchAccount.history': ['name'],
   'confirm.switchAccount.default': ['name'],
   'confirm.switchAccount.action': [],
   'confirm.switchAccount.codexTitle': ['name'],
