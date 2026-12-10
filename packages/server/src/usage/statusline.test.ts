@@ -8,7 +8,7 @@ const second = { ...first, cost: { total_cost_usd: 0.12 }, context_window: { con
 
 describe('parseStatusline', () => {
   it('必要な項目だけを取り出す', () => {
-    expect(parseStatusline(second)).toEqual({ providerSessionId: 'u1', model: 'claude-opus-4-1', effort: 'high', contextUsed: 50_000, contextSize: 200_000, costUsd: 0.12, rateLimits: { fiveHour: { usedPercent: 47, resetsAt: 1_760_000_000_000 }, sevenDay: { usedPercent: 7, resetsAt: 1_760_500_000_000 } } });
+    expect(parseStatusline(second)).toEqual({ providerSessionId: 'u1', model: 'claude-opus-4-1', effort: 'high', contextUsed: 50_000, contextSize: 200_000, costUsd: 0.12, rateLimits: { fiveHour: { usedPercent: 47, resetsAt: 1_760_000_000_000 }, sevenDay: { usedPercent: 7, resetsAt: 1_760_500_000_000 } }, requestedAt: null });
     expect(parseStatusline(first)).toMatchObject({ contextUsed: null, contextSize: 200_000, rateLimits: null });
     expect(parseStatusline({ model: { display_name: 'Opus' }, context_window: { current_usage: 12_345 } })).toMatchObject({ providerSessionId: null, model: 'Opus', contextUsed: 12_345, contextSize: null });
     expect(parseStatusline('x')).toBeNull();
@@ -238,5 +238,66 @@ describe('止まった会話の古い使用率', () => {
     t += 1;
     u.ingest(rl('idle', 30, 5));
     expect(new UsageTracker(db, { now: () => t }).current()).toMatchObject({ fiveHour: { usedPercent: 45 }, sevenDay: { usedPercent: 87 } });
+  });
+});
+
+describe('最後に API を呼んだ時刻で新旧を決める', () => {
+  // 週の期間の途中で使用率が下がることがある（戻る時刻は同じまま 70% → 5%）。
+  // 止まった会話は下がる前の値を出し続けるので、大きい方を採ると古い値が残る。
+  // statusline の prompt_cache.expires_at から ttl を引いた時刻が、その会話が最後に API を呼んだ時刻である。
+  const rl = (sid: string, seven: number, requestSec: number | null, five: number | null = null) => ({
+    session_id: sid,
+    ...(requestSec === null ? {} : { prompt_cache: { ttl: '1h', expires_at: requestSec + 3600 } }),
+    rate_limits: { ...(five === null ? {} : { five_hour: { used_percentage: five, resets_at: 1_000_000 } }), seven_day: { used_percentage: seven, resets_at: 2_000_000 } },
+  });
+
+  it('parseStatusline が最後の呼び出しの時刻（ミリ秒）を取り出す。ttl が分単位でも読む', () => {
+    expect(parseStatusline(rl('a', 1, 500))!.requestedAt).toBe(500_000);
+    expect(parseStatusline({ session_id: 'a', prompt_cache: { ttl: '5m', expires_at: 800 } })!.requestedAt).toBe(500_000);
+    expect(parseStatusline({ session_id: 'a', prompt_cache: { ttl: 'x', expires_at: 800 } })!.requestedAt).toBeNull();
+    expect(parseStatusline({ session_id: 'a' })!.requestedAt).toBeNull();
+  });
+
+  it('同じ期間では、最後に呼んだ時刻の新しい会話の値を採る。止まった会話の大きい値は後から到着しても採らない', () => {
+    const db = openDb(':memory:');
+    let t = 900_000;
+    const u = new UsageTracker(db, { now: () => t });
+    u.ingest(rl('stale', 70, 100, 40));
+    t += 1;
+    u.ingest(rl('busy', 18, 800, 5));
+    expect(u.current()).toMatchObject({ fiveHour: { usedPercent: 5 }, sevenDay: { usedPercent: 18 } });
+    for (let i = 0; i < 3; i++) {
+      t += 1;
+      expect(u.ingest(rl('stale', 70, 100, 40))!.usageChanged).toBe(false);
+    }
+    expect(u.current()).toMatchObject({ fiveHour: { usedPercent: 5 }, sevenDay: { usedPercent: 18 } });
+    expect(new UsageTracker(db, { now: () => t }).current()).toMatchObject({ fiveHour: { usedPercent: 5 }, sevenDay: { usedPercent: 18 } });
+  });
+
+  it('呼び出しの時刻の分からない読みが混ざるときは、従来どおり大きい方を採る', () => {
+    const db = openDb(':memory:');
+    let t = 900_000;
+    const u = new UsageTracker(db, { now: () => t });
+    u.ingest(rl('busy', 18, 800));
+    t += 1;
+    u.ingest(rl('old', 30, null));
+    expect(u.current().sevenDay?.usedPercent).toBe(30);
+  });
+
+  it('別の PC の古い大きい値より、手元の新しい呼び出しの値を採り、共有表には呼び出しの時刻で書く', () => {
+    const db = openDb(':memory:');
+    const t = 900_000;
+    type Row = { fiveHour: null; sevenDay: { usedPercent: number; resetsAt: number } | null; plan: null; observedAt: number };
+    let shared: Row = { fiveHour: null, sevenDay: { usedPercent: 92, resetsAt: 2_000_000_000 }, plan: null, observedAt: 300_000 };
+    const published: number[] = [];
+    const share = {
+      nameOf: () => '会社',
+      usage: { read: () => shared, publish: (_a: string, _n: string, v: Row) => { shared = v; published.push(v.observedAt); } },
+    };
+    const u = new UsageTracker(db, { now: () => t, share: share as never });
+    expect(u.current().sevenDay?.usedPercent).toBe(92);
+    u.ingest(rl('busy', 18, 800));
+    expect(u.current().sevenDay?.usedPercent).toBe(18);
+    expect(published).toEqual([800_000]);
   });
 });

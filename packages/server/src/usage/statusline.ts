@@ -16,7 +16,23 @@ export type StatuslinePayload = {
   providerSessionId: string | null; model: string | null; effort: string | null;
   contextUsed: number | null; contextSize: number | null; costUsd: number | null;
   rateLimits: { fiveHour: RateWindowDto | null; sevenDay: RateWindowDto | null } | null;
+  /** その会話が最後に API を呼んだ時刻（ミリ秒）。rate_limits はこの時刻の値である。読めなければ null。 */
+  requestedAt: number | null;
 };
+
+const TTL_UNIT_MS: Record<string, number> = { s: 1_000, m: 60_000, h: 3_600_000 };
+
+/**
+ * prompt_cache.expires_at（秒）は最後の要求からキャッシュの ttl（"1h"・"5m"）が経った時刻なので、ttl を引くと最後の要求の時刻になる。
+ * 止まった会話も statusline を送り続けるが、この時刻は進まない。
+ */
+function requestedAtOf(v: unknown): number | null {
+  if (!isRec(v)) return null;
+  const expires = num(v.expires_at);
+  const m = typeof v.ttl === 'string' ? /^(\d+)([smh])$/.exec(v.ttl) : null;
+  if (expires === null || !m) return null;
+  return resetsAtMs(expires) - Number(m[1]) * TTL_UNIT_MS[m[2]!]!;
+}
 
 function window_(v: unknown): RateWindowDto | null {
   if (!isRec(v)) return null;
@@ -51,28 +67,43 @@ export function parseStatusline(raw: unknown): StatuslinePayload | null {
     providerSessionId: str(raw.session_id), model, effort: str(raw.effort),
     contextUsed: cw ? contextUsed(cw.current_usage) : null, contextSize: cw ? num(cw.context_window_size) : null, costUsd: cost,
     rateLimits: rateLimits && (rateLimits.fiveHour || rateLimits.sevenDay) ? rateLimits : null,
+    requestedAt: requestedAtOf(raw.prompt_cache),
   };
 }
 
 export type IngestResult = { usage: UsageDto; usageChanged: boolean; providerSessionId: string | null; accountId: string };
 
-const EMPTY: UsageDto = { fiveHour: null, sevenDay: null, updatedAt: null };
-
 type RateLimits = NonNullable<StatuslinePayload['rateLimits']>;
 
+/** 期間の値と、それを観測した時刻（その会話が最後に API を呼んだ時刻。分からなければ null）。 */
+type Obs = { w: RateWindowDto | null; at: number | null };
+/** アカウントごとに持つ値。updatedAt は最後に到着した時刻。 */
+type Held = { fiveHour: Obs; sevenDay: Obs; updatedAt: number | null };
+
+const NONE: Obs = { w: null, at: null };
+const EMPTY: Held = { fiveHour: NONE, sevenDay: NONE, updatedAt: null };
+const toDto = (h: Held): UsageDto => ({ fiveHour: h.fiveHour.w, sevenDay: h.sevenDay.w, updatedAt: h.updatedAt });
+
+/** 期間ごとに laterWindow で新しい方の読みを、観測の時刻ごと選ぶ。 */
+function pick(prev: Obs, next: Obs): Obs {
+  const w = laterWindow(prev.w, next.w, prev.at, next.at);
+  return w === next.w ? next : prev;
+}
+
 /**
- * 持っている値 prev に、時刻 at に到着した読みを重ねる。ingest と restore が同じ規則で使う。
+ * 持っている値 prev に、時刻 at に到着した読みを重ねる。requestedAt はその読みの会話が最後に API を呼んだ時刻。ingest と restore が同じ規則で使う。
  * 期間ごとに laterWindow で決める。止まった会話も古い値を送り続けるので、到着の順で上書きしない。
  * 週を持ち 5 時間を持たない読みは、5 時間の枠が撤廃されたアカウントとみなし、前の 5 時間を引き継がない。
  * ただし止まった会話も、自分の 5 時間の期間が終わると週だけを送る。持っている 5 時間の期間の途中なら、撤廃とは読まずに保つ。
  * 撤廃の後に止まった会話が送る、戻る時刻を過ぎた 5 時間では、枠を戻さない。
  */
-function fold(prev: UsageDto, rl: RateLimits, at: number): UsageDto {
+function fold(prev: Held, rl: RateLimits, at: number, requestedAt: number | null): Held {
   const live = (w: RateWindowDto | null): w is RateWindowDto => w !== null && w.resetsAt !== null && w.resetsAt > at;
+  const obsAt = requestedAt === null ? null : Math.min(requestedAt, at);
   const fiveHour = rl.fiveHour
-    ? (prev.fiveHour === null && prev.sevenDay !== null && !live(rl.fiveHour) ? null : laterWindow(prev.fiveHour, rl.fiveHour))
-    : rl.sevenDay ? (live(prev.fiveHour) ? prev.fiveHour : null) : prev.fiveHour;
-  return { fiveHour, sevenDay: laterWindow(prev.sevenDay, rl.sevenDay), updatedAt: at };
+    ? (prev.fiveHour.w === null && prev.sevenDay.w !== null && !live(rl.fiveHour) ? NONE : pick(prev.fiveHour, { w: rl.fiveHour, at: obsAt }))
+    : rl.sevenDay ? (live(prev.fiveHour.w) ? prev.fiveHour : NONE) : prev.fiveHour;
+  return { fiveHour, sevenDay: pick(prev.sevenDay, { w: rl.sevenDay, at: obsAt }), updatedAt: at };
 }
 
 /**
@@ -83,7 +114,7 @@ function fold(prev: UsageDto, rl: RateLimits, at: number): UsageDto {
  * 呼び手が渡す accountOf が、セッションの id から run を引いて決める。
  */
 export class UsageTracker {
-  private readonly state = new Map<string, UsageDto>();
+  private readonly state = new Map<string, Held>();
   private lastAt = 0;
   private readonly now: () => number;
   private readonly keep: number;
@@ -104,24 +135,25 @@ export class UsageTracker {
   /** 最初のアカウントの値。事後の要約の止める判定と、古い呼び手が使う。 */
   current(): UsageDto { return this.of(PRIMARY_ACCOUNT_ID); }
   /** 戻る時刻を過ぎた期間は 0% として返す（usageAt）。持っている値そのものは次の payload まで変えない。 */
-  of(accountId: string): UsageDto { return usageAt(this.merged(accountId), this.now()); }
+  of(accountId: string): UsageDto { return usageAt(toDto(this.merged(accountId)), this.now()); }
 
   /**
    * ローカルの観測と、同じ名前のアカウントの別の PC の観測（共有表）を、期間ごとに laterWindow で重ねる。
    * 使用率はアカウントに付く値なので、別の PC で使った分はローカルの statusline には到着しない。
-   * 別の PC の行も止まった会話の古い値のことがあるので、観測の時刻だけでは決めない。
+   * 共有表の行の観測の時刻は observedAt（書いた側の最後の API の呼び出しの時刻）として比べる。
    * 5 時間の撤廃は観測の新しい方に従うが、古い方の 5 時間の期間の途中なら保つ（fold と同じ読み）。
    */
-  private merged(accountId: string): UsageDto {
+  private merged(accountId: string): Held {
     const local = this.state.get(accountId) ?? EMPTY;
     const shared = this.sharedOf(accountId);
     if (!shared) return local;
-    const remote: UsageDto = { fiveHour: shared.fiveHour, sevenDay: shared.sevenDay, updatedAt: shared.observedAt };
+    const remote: Held = { fiveHour: { w: shared.fiveHour, at: shared.observedAt }, sevenDay: { w: shared.sevenDay, at: shared.observedAt }, updatedAt: shared.observedAt };
     if (local.updatedAt === null) return remote;
     const [older, newer] = local.updatedAt >= shared.observedAt ? [remote, local] : [local, remote];
-    const olderLive = older.fiveHour !== null && older.fiveHour.resetsAt !== null && older.fiveHour.resetsAt > this.now();
-    const fiveHour = newer.fiveHour === null && newer.sevenDay !== null && !olderLive ? null : laterWindow(older.fiveHour, newer.fiveHour);
-    return { fiveHour, sevenDay: laterWindow(older.sevenDay, newer.sevenDay), updatedAt: newer.updatedAt };
+    const olderFive = older.fiveHour.w;
+    const olderLive = olderFive !== null && olderFive.resetsAt !== null && olderFive.resetsAt > this.now();
+    const fiveHour = newer.fiveHour.w === null && newer.sevenDay.w !== null && !olderLive ? NONE : pick(older.fiveHour, newer.fiveHour);
+    return { fiveHour, sevenDay: pick(older.sevenDay, newer.sevenDay), updatedAt: newer.updatedAt };
   }
 
   private sharedOf(accountId: string) {
@@ -134,11 +166,11 @@ export class UsageTracker {
     const accounts = (this.db.prepare('select distinct coalesce(account, ?) a from usage_snapshots').all(PRIMARY_ACCOUNT_ID) as { a: string }[]).map((r) => r.a);
     for (const a of accounts) {
       const rows = (this.db.prepare('select at, payload from usage_snapshots where coalesce(account, ?) = ? order by at desc limit ?').all(PRIMARY_ACCOUNT_ID, a, this.keep) as { at: number; payload: string }[]).reverse();
-      let s: UsageDto = EMPTY;
+      let s: Held = EMPTY;
       for (const r of rows) {
         let p: StatuslinePayload | null = null;
         try { p = parseStatusline(JSON.parse(r.payload)); } catch { continue; }
-        if (p?.rateLimits) s = fold(s, p.rateLimits, r.at);
+        if (p?.rateLimits) s = fold(s, p.rateLimits, r.at, p.requestedAt);
       }
       if (s !== EMPTY) this.state.set(a, s);
     }
@@ -170,12 +202,16 @@ export class UsageTracker {
     const before = this.merged(accountId);
     let usageChanged = false;
     if (p.rateLimits) {
-      const next = fold(before, p.rateLimits, at);
-      usageChanged = !sameWindow(next.fiveHour, before.fiveHour) || !sameWindow(next.sevenDay, before.sevenDay) || before.updatedAt === null;
+      const next = fold(before, p.rateLimits, at, p.requestedAt);
+      usageChanged = !sameWindow(next.fiveHour.w, before.fiveHour.w) || !sameWindow(next.sevenDay.w, before.sevenDay.w) || before.updatedAt === null;
       this.state.set(accountId, next);
       const name = this.share?.nameOf(accountId);
       // 共有表と同じ値なら書かない。payload は数秒ごとに到着するので、変わったときだけ別の PC へ送る。
-      if (name && differsFromShared(this.share!.usage.read('claude', name), next)) this.share!.usage.publish('claude', name, { fiveHour: next.fiveHour, sevenDay: next.sevenDay, plan: null, observedAt: at });
+      // 観測の時刻は、持っている読みの最後の API の呼び出しの時刻。この読みの呼び出しの時刻が分からなければ、従来どおり到着の時刻。
+      const known = [next.fiveHour.at, next.sevenDay.at].filter((v): v is number => v !== null);
+      const observedAt = p.requestedAt !== null && known.length ? Math.max(...known) : at;
+      const dto = toDto(next);
+      if (name && differsFromShared(this.share!.usage.read('claude', name), dto)) this.share!.usage.publish('claude', name, { fiveHour: dto.fiveHour, sevenDay: dto.sevenDay, plan: null, observedAt });
     }
     return { usage: this.of(accountId), usageChanged, providerSessionId: p.providerSessionId, accountId };
   }
