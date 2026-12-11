@@ -7,7 +7,7 @@
 //   ❯ Exit Claude Code
 //     Change login
 //     Copy to someone@example.com and continue
-//   Enter to confirm · Esc to exit
+//   enter to confirm · esc to exit     （2.1.344 までは Enter・Esc と大文字）
 //
 // 組織が同じなら「Continue this session as …」（同じ ID のまま続ける）と「Continue, and don't ask again …」も出る。
 // 「Copy to … and continue」は、続けて「Copy this session to …?」で Continue と Go Back を問い、
@@ -22,7 +22,8 @@ export type SessionOwnerScreen = { stage: 'owner' | 'confirm'; cursor: number; t
 
 const OWNER_TITLE = /^This session belongs to another account$/;
 const CONFIRM_TITLE = /^Copy this session to .+\?$/;
-const FOOTER = /^Enter to confirm/;
+// 2.1.345 で小文字（enter to confirm · esc to exit）に変わった。大小を区別しない。
+const FOOTER = /^enter to confirm/i;
 const CONTINUE_AS = /^Continue this session as /;
 const COPY = /^Copy to .+ and continue$/;
 const CONTINUE = /^Continue$/;

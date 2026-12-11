@@ -6385,6 +6385,7 @@ Claude をいったん止めて再開するので、確認は止める旨を言�
 
 Claude Code（2.1.336 以降）は、別のアカウントで始めた会話を再開すると、会話の前に「This session belongs to another account」で止まり、Exit・Change login・Copy to … and continue（組織が同じなら Continue this session as … も）を問う。
 切り替えは利用者が確認で選んだ操作なので、切り替えで再開した run に限り、hangar が画面を読んで答える（`runs/sessionOwner.ts`、画面の読み方は `provider/claude-code/screen/sessionOwner.ts`）。同じ ID のまま続ける選択肢を優先し、無ければ「Copy to … and continue」と、続く「Copy this session to …?」の Continue を選ぶ。「don't ask again」は選ばない。ふつうの再開では答えない。
+問いの足もとの行（Enter to confirm）は、2.1.345 で小文字（enter to confirm · esc to exit）に変わったので、大文字と小文字を区別せずに読む。読めないと問いに答えず、利用者が手で写すと行が元と写し（Branch）の 2 つに分かれる。
 写すと会話は新しい ID の本文（Branch。元の本文は始めたアカウントに残り、`continued-in` の行は書かれない）で続く。run の pid の登録（`~/.claude/sessions/<pid>.json`）の sessionId が元と変わったら、会話の行をその ID へつなぎ替え（`indexer/continuedIn.ts` の `continueSession`、元の ID は別名）、索引に全件走査を頼む。
 確認には、参照したファイルを含む履歴が選んだアカウントと共有されること、組織が違えばコピーして再開し、その組織の管理者が閲覧できる場合があることを添える。
 
