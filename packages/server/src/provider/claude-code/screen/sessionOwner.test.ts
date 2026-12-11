@@ -46,6 +46,13 @@ describe('parseSessionOwner', () => {
     expect(parseSessionOwner(COPY_CONFIRM)).toEqual({ stage: 'confirm', cursor: 1, target: 0, copies: true });
   });
 
+  // Claude Code 2.1.345 の実物の画面。足もとの行が小文字（enter to confirm · esc to exit）に変わった。
+  it('reads both questions when the footer is lowercase (2.1.345)', () => {
+    const lower = (screen: string): string => screen.replace('Enter to confirm · Esc to', 'enter to confirm · esc to');
+    expect(parseSessionOwner(lower(OWNER))).toEqual({ stage: 'owner', cursor: 0, target: 2, copies: true });
+    expect(parseSessionOwner(lower(COPY_CONFIRM))).toEqual({ stage: 'confirm', cursor: 1, target: 0, copies: true });
+  });
+
   it('follows the cursor wherever it is', () => {
     const moved = OWNER.replace('  ❯ Exit Claude Code', '    Exit Claude Code').replace('    Change login', '  ❯ Change login');
     expect(parseSessionOwner(moved)).toMatchObject({ cursor: 1, target: 2 });
