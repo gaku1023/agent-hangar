@@ -23,6 +23,7 @@ import { GitUnsafeNote } from './GitUnsafeNote.tsx';
 import { Segmented } from './primitives/Segmented.tsx';
 import { StatusSelect } from './primitives/StatusSelect.tsx';
 import { usePresence } from './primitives/usePresence.ts';
+import { collapseOut } from './primitives/motionKit.ts';
 import { useLate } from './useLate.ts';
 import { SpawnedFrom, SpawnedPills } from './SpawnedLinks.tsx';
 import { SplitPane } from './SplitPane.tsx';
@@ -37,7 +38,7 @@ import { newPrepKey } from '../lib/prepKey.ts';
 import { LocalPathSessionContext } from './primitives/Markdown.tsx';
 
 const ACTION_ICON: Record<SessionActionId, IconName> = {
-  openEditor: 'openEditor', resume: 'resume', resumeHere: 'resumeHere', openTerminal: 'openTerminal',
+  tryNow: 'play', openEditor: 'openEditor', resume: 'resume', resumeHere: 'resumeHere', openTerminal: 'openTerminal',
   attach: 'shell', adopt: 'resumeHere', regenerate: 'rebuild', promote: 'promote', copyAddress: 'copy', copyId: 'copy', stop: 'stop',
 };
 
@@ -60,6 +61,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
   const t = useT();
   const termHost = useContext(TerminalHostContext);
   const reasonId = useId();
+  const deviceId = useId();
   // 狭いペイン（tiny）で、⋯ の「詳しく」から ⓘ の面を開く合図。増えるたびに ⓘ の面を開いた状態で作り直す。
   const [infoNonce, setInfoNonce] = useState(0);
   // 目次の開閉。狭いウィンドウでは列にせず、バッジから開く上乗せ（drawer）にする。はじめは閉じている。
@@ -119,6 +121,8 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
 
   const act = (a: SessionActionId) => {
     switch (a) {
+      // ホームの行と同じ送信。行き先（最後に動いた PC かこの PC）はサーバが決め、結果は右下の通知カードに出る。
+      case 'tryNow': emit({ type: 'session.tryNow', id }); return;
       case 'openEditor': emit({ type: 'session.openEditor', sessionId: id }); return;
       // 鍵は opencode の接続先の準備の進みを右下の通知カードで受けるため。準備の無い再開では何も到着しない。
       case 'resume': emit({ type: 'session.resume', id, prepKey: newPrepKey() }); return;
@@ -191,14 +195,17 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
   ) : null;
   const belowLines = <><SpawnedPills sessionId={id} kids={props.spawned} />{facts}{noRootLine}{takenOverLine}{workerLine}</>;
   // 押せない主の操作は、乗せても読み上げでも理由が分かるように、disabled ではなく aria-disabled にする。
+  // 今すぐ試すがほかの PC で再開するときは、行き先の PC のバッジをボタンの左に付けて一つの塊にする（試作 paused-try-now v3 の H）。
+  const tryDevice = primary.id === 'tryNow' ? primary.device ?? null : null;
   const primaryButton = (
-    <>
+    <span className="primary-unit">
+      <TryNowDevice device={tryDevice} id={deviceId} />
       <button type="button" className="btn btn-primary" aria-disabled={primary.disabled ? 'true' : undefined} title={primary.disabled ?? primary.note ?? primary.title ?? undefined}
-        aria-describedby={primary.disabled ? reasonId : undefined} onClick={() => { if (!primary.disabled) act(primary.id); }}>
-        <Icon name={ACTION_ICON[primary.id]} />{!pv?.tight && <span className="btn-label">{primary.label}</span>}
+        aria-describedby={[primary.disabled ? reasonId : '', tryDevice ? deviceId : ''].filter(Boolean).join(' ') || undefined} onClick={() => { if (!primary.disabled) act(primary.id); }}>
+        {primary.spin ? <span className="btn-spin" aria-hidden="true" /> : <Icon name={ACTION_ICON[primary.id]} />}{!pv?.tight && <span className="btn-label">{primary.label}</span>}
       </button>
       {primary.disabled && <span id={reasonId} className="sr-only">{primary.disabled}</span>}
-    </>
+    </span>
   );
   const statusNode = statusPick ? <StatusSelect label={t('session.screen.status')} value={statusPick.value} auto={statusPick.auto} title={statusPick.title} onChange={setStatus} onReselect={reselectStatus} isolate={false} /> : null;
   const paneHeader = pv ? (
@@ -401,4 +408,16 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
       </div>
     </div>
   );
+}
+
+/**
+ * 今すぐ試すの行き先の PC のバッジ（試作 paused-try-now v3 の H）。主のボタンの左に付いて一つの塊になる。
+ * 行き先が無くなったら（再開して主の操作が替わった、この PC で再開した）、横に畳んで消し、この PC の会話と同じ形にする。
+ */
+function TryNowDevice(props: { device: string | null; id: string }) {
+  const last = useRef(props.device);
+  if (props.device) last.current = props.device;
+  const p = usePresence<HTMLSpanElement>(props.device !== null, (el) => collapseOut(el, 'x'));
+  if (!p.mounted) return null;
+  return <span ref={p.ref} id={props.id} className="try-device"><span className="try-device-dot" aria-hidden="true" />{last.current}</span>;
 }
