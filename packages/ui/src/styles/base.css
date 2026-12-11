@@ -575,8 +575,7 @@ a:where(.btn) { color: inherit; }
 :root:has(.orch[data-open]) .toasts { right: calc(var(--float-gap) + min(var(--orch-w), 44vw) + var(--u) * 4); }
 :root:has(.shell[data-orch-drag]) .toasts { transition: none; }
 /* 打っている間は透かし、クリックを下のターミナルへ通す（試作 approval-overlap の D）。消えるのは速く、戻るのは入りと同じ長さで。 */
-.toasts[data-typing] { opacity: 0.14; pointer-events: none; transition: right var(--dur) var(--ease-out), opacity var(--dur-notice-away) var(--ease-leave); }
-.toasts[data-typing] * { pointer-events: none; }
+.toasts[data-typing] { opacity: 0.14; transition: right var(--dur) var(--ease-out), opacity var(--dur-notice-away) var(--ease-leave); }
 .toasts > .toast, .toast-waiting-list > .toast { margin-top: calc(var(--u) * 2); }
 .toast { max-width: 420px; background: var(--glass-bg-toast); color: var(--ink); padding: calc(var(--u) * 2.5) calc(var(--u) * 3.5); border-radius: var(--r-lg); -webkit-backdrop-filter: var(--glass-blur-toast); backdrop-filter: var(--glass-blur-toast); box-shadow: var(--glass-edge), var(--glass-drop); animation: slide var(--dur-notice-in) var(--ease-enter); cursor: pointer; text-align: left; }
 /* 知らせの通知カード。種類の色（--k）を薄く敷いた見出しと、その下の本文の 2 段でできている。
