@@ -34,25 +34,27 @@ describe('設定の opencode の面', () => {
 
   it('検証済みの版は、この PCの版と確かめた範囲と「検証済み」のバッジを出す', () => {
     const p = present(store({ opencodeEnabled: true }));
-    expect(p.version).toEqual({ kind: 'verified', installed: '2.2.4', verified: '2.2.x', note: null });
+    expect(p.version).toEqual({ kind: 'verified', installed: '2.2.4', verified: '2.2.x', note: null, command: null });
     expect(p.badge).toEqual({ text: '検証済み', tone: 'ok' });
   });
 
   it('範囲の外の版は「未検証のバージョン」のバッジと、知らせと同じ注意を出す', () => {
     const p = present(store({ opencodeEnabled: true }, { found: true, version: '2.3.0', verified: false }));
-    expect(p.version).toEqual({ kind: 'unverified', installed: '2.3.0', verified: '2.2.x', note: '未検証のバージョンです。API の変更により、状態や権限確認が正しく表示されない可能性があります。' });
+    expect(p.version).toEqual({ kind: 'unverified', installed: '2.3.0', verified: '2.2.x', note: '未検証のバージョンです。API の変更により、状態や権限確認が正しく表示されない可能性があります。', command: null });
     expect(p.badge).toEqual({ text: '未検証のバージョン', tone: 'info' });
   });
 
   it('1.x は対応していない版として出す', () => {
     const p = present(store({ opencodeEnabled: true }, { found: true, version: '1.0.150', verified: false }));
     expect(p.version).toMatchObject({ kind: 'legacy', installed: '1.0.150', note: 'opencode 1.x には対応していません。2.x に更新してください。' });
+    // npm の 1.x（opencode-ai）を外して、2.x のパッケージ（@opencode/cli）を入れる手順をコピーできる形で添える（#1009）。
+    expect(p.version?.command).toBe('npm uninstall -g opencode-ai\nnpm install -g @opencode/cli');
     expect(p.badge).toEqual({ text: '未対応のバージョン', tone: 'warn' });
   });
 
   it('見つからないときは PATH を確かめる文を出す', () => {
     const p = present(store({ opencodeEnabled: true }, { found: false, version: null, verified: false }));
-    expect(p.version).toEqual({ kind: 'missing', installed: null, verified: '2.2.x', note: 'opencode が見つかりません。PATH を確認してください。' });
+    expect(p.version).toEqual({ kind: 'missing', installed: null, verified: '2.2.x', note: 'opencode が見つかりません。PATH を確認してください。', command: 'npm install -g @opencode/cli' });
     expect(p.badge).toEqual({ text: '見つかりません', tone: 'warn' });
   });
 

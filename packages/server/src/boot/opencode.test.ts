@@ -48,14 +48,14 @@ describe('bootOpencode', () => {
     const { bin } = writeFakeOpencode(path.join(home, 'oc'));
     const settings = { current: { opencodeEnabled: true } };
     const seeds: unknown[] = [];
-    const oc = bootOpencode({ home, settings }, { bin: () => bin, version: async () => '1.4.0', onVersionNotice: (s) => { seeds.push(s); } });
+    const oc = bootOpencode({ home, settings }, { bin: () => bin, version: async () => '2.3.0', onVersionNotice: (s) => { seeds.push(s); } });
     await oc.serves.ensure('s1');
     await oc.serves.ensure('s2');
     expect(seeds).toEqual([
-      { kind: 'opencode-version', version: '1.4.0', verdict: 'legacy' },
-      { kind: 'opencode-version', version: '1.4.0', verdict: 'legacy' },
+      { kind: 'opencode-version', version: '2.3.0', verdict: 'unverified' },
+      { kind: 'opencode-version', version: '2.3.0', verdict: 'unverified' },
     ]);
-    expect(oc.versionNotice()).toEqual({ kind: 'opencode-version', version: '1.4.0', verdict: 'legacy' });
+    expect(oc.versionNotice()).toEqual({ kind: 'opencode-version', version: '2.3.0', verdict: 'unverified' });
     await oc.stop(3000);
   });
 });

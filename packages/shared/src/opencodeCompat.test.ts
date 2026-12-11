@@ -30,8 +30,13 @@ describe('opencode の設定の読み方', () => {
 
 describe('opencodeShareOf', () => {
   it('指示は入、MCP は切が既定で、真偽値でない値も既定に揃える', () => {
-    expect(opencodeShareOf({})).toEqual({ instructions: true, mcp: false });
-    expect(opencodeShareOf({ opencodeShareInstructions: false, opencodeShareMcp: true })).toEqual({ instructions: false, mcp: true });
-    expect(opencodeShareOf({ opencodeShareInstructions: 'no' as never, opencodeShareMcp: 1 as never })).toEqual({ instructions: true, mcp: false });
+    expect(opencodeShareOf({})).toEqual({ instructions: true, mcp: false, skills: true });
+    expect(opencodeShareOf({ opencodeShareInstructions: false, opencodeShareMcp: true })).toEqual({ instructions: false, mcp: true, skills: true });
+    expect(opencodeShareOf({ opencodeShareInstructions: 'no' as never, opencodeShareMcp: 1 as never })).toEqual({ instructions: true, mcp: false, skills: true });
+  });
+  it('スキルは入が既定で、false のときだけ切にする（#1010）', () => {
+    expect(opencodeShareOf({}).skills).toBe(true);
+    expect(opencodeShareOf({ opencodeShareSkills: false }).skills).toBe(false);
+    expect(opencodeShareOf({ opencodeShareSkills: 0 as never }).skills).toBe(true);
   });
 });

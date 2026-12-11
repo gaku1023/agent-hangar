@@ -216,6 +216,9 @@
 .share-empty, .share-note { font-size: var(--fs-xs); color: var(--ink-3); }
 .share-note { margin-top: calc(var(--u) * 0.5); }
 .oc-note[data-tone='warn'] { color: var(--st-paused); }
+/* 版の行の下の npm のコマンド（#1009）。1.x は外して入れ直す 2 行なので、高さを中身に合わせ、改行をそのまま見せる。 */
+.oc-more .cmd-line { height: auto; min-height: 32px; padding-top: var(--u); padding-bottom: var(--u); }
+.oc-more .cmd-line > code { white-space: pre; line-height: 1.6; }
 /* 連携の opencode の「プロバイダー」（試作 model-picker.html の設定の面）。つないだ先の行、行の下に伸びる欄、追加の一覧。 */
 .ocp { padding: calc(var(--u) * 3) 0 calc(var(--u) * 1); border-top: 1px solid var(--line); }
 .ocp-back { display: inline-block; margin-bottom: calc(var(--u) * 2); font-size: var(--fs-sm); font-weight: 600; }

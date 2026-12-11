@@ -24,6 +24,12 @@ describe('presentShare', () => {
     expect(p.mcp.list).toBeNull();
     expect(p.instructions.desc).toBe('起動時に CLAUDE.md の内容を Codex と共有します。Codex の設定ファイルは変更しません。');
   });
+  it('opencode だけ「Claude Code のスキルを共有」の行を持ち、既定は入で一覧を作らない（#1010）', () => {
+    const on = presentShare(t, 'opencode', {}, PREVIEW, HOME).skills!;
+    expect(on).toEqual({ on: true, desc: '起動時に、opencode が ~/.claude/skills のスキルを読み込みます。オフにすると、システムプロンプトが短くなります。', list: null });
+    expect(presentShare(t, 'opencode', { opencodeShareSkills: false }, PREVIEW, HOME).skills!.on).toBe(false);
+    expect(presentShare(t, 'codex', {}, PREVIEW, HOME).skills).toBeNull();
+  });
   it('答えが到着する前は、入でも一覧を作らない', () => {
     expect(presentShare(t, 'codex', {}, undefined, HOME).instructions.list).toBeNull();
   });

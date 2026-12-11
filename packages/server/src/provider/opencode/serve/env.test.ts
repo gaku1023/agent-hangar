@@ -93,6 +93,16 @@ describe('serveEnv', () => {
     expect(env.OPENCODE_CONFIG_CONTENT).toBe('{"mcp":{}}');
   });
 
+  it('スキルの共有が切なら OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1 を足し、入か省略なら足さない（#1010）', () => {
+    for (const platform of ['darwin', 'linux', 'win32'] as const) {
+      const bin = platform === 'win32' ? exe : '/opt/homebrew/bin/opencode';
+      const src = platform === 'win32' ? winDirty : dirty;
+      expect(serveEnv(bin, src, platform, { claudeSkills: false }).OPENCODE_DISABLE_CLAUDE_CODE_SKILLS).toBe('1');
+      expect(serveEnv(bin, src, platform, { claudeSkills: true })).not.toHaveProperty('OPENCODE_DISABLE_CLAUDE_CODE_SKILLS');
+      expect(serveEnv(bin, src, platform)).not.toHaveProperty('OPENCODE_DISABLE_CLAUDE_CODE_SKILLS');
+    }
+  });
+
   // 利用者がディレクトリを変えていれば、ふだんの opencode と同じ設定と DB を見るように渡す（段 G1 の申し送り）。
   const xdg = { XDG_DATA_HOME: '/d/data', XDG_CONFIG_HOME: '/d/config', XDG_CACHE_HOME: '/d/cache', XDG_STATE_HOME: '/d/state' };
   it('macOS と Linux は、利用者の XDG のディレクトリ 4 つがあれば渡す（印は渡さないまま）', () => {

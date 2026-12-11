@@ -17,6 +17,7 @@ export const runKeys = {
   'run.agent.isCmd': ['file'],
   'run.agent.optionUnsupported': ['option'],
   'run.agent.actionUnsupported': [],
+  'run.agent.legacy': ['version', 'uninstall', 'install'],
   'run.agent.launchFailed': ['reason'],
   'run.agent.codex.disabled': ['label'],
   'run.agent.codex.notFound': [],

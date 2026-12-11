@@ -18,6 +18,7 @@ export const runEn: AreaDictionary<typeof runKeys> = {
   'run.agent.isCmd': '{file} is a .cmd file and cannot be used. Make sure opencode.exe can be found on PATH',
   'run.agent.optionUnsupported': '{option} cannot be set for opencode sessions',
   'run.agent.actionUnsupported': 'This action is not available for opencode sessions',
+  'run.agent.legacy': 'opencode {version} is a 1.x version and is not supported. If installed via npm, run {uninstall} and then {install} to install 2.x',
   'run.agent.launchFailed': 'Failed to start opencode: {reason}',
   'run.agent.codex.disabled': 'Codex is disabled. Turn on "{label}" in Settings',
   'run.agent.codex.notFound': 'codex was not found (check your PATH)',

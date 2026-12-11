@@ -1,5 +1,5 @@
 import { presentOpencodeProviders, type OpencodeProvidersProps } from './opencodeProviders.ts';
-import { type OpenWithTable, type PeerLoginDto, type DeferAskSetting, deferAskOf, contextAlertTokensOf, contextWarnTokensOf, eventTriggerOf, orchestratorOf, translateEnglishOf, type AgentKind, type CodexEffortOption, type CodexModelOption, type OpencodeModelOption, type OpencodeProviderOption, type OrchestratorSetting, peerChatAcceptOf, peerLaunchAcceptOf, phoneChatAcceptOf, phoneLaunchAcceptOf, CODEX_INJECTIONS, CODEX_VERIFIED_RANGE, codexEnabledOf, codexInjectionOf, codexInterceptOf, type CodexInjection, type CodexStatusDto, type AutoDoneIdleDays, DEFAULT_AUTO_DONE_IDLE_DAYS, DEFAULT_SUMMARY_CLAUDE_MODEL, EDITOR_NAMES, isAutoDoneIdleDays, KNOWN_EDITORS, type SharePreviewDto, type SummaryEngine, isSettingsField, SETTINGS_SECTIONS, type EditorDetectState, type EditorId, type EditorSetting, type EditorTestDto, type KnownEditorId, settingsSectionOf, terminalAppFor, terminalAppsFor, type IndexProgressDto, type Language, type SetupTarget, type SettingsField, type SettingsSection, type ShellHookStateDto, type StatuslineStatusDto, type SummarizerTestDto, type SyncSkippedDto, type SyncStateKind, type TerminalApp, type Translate, type UsageAggregateDto, setupGuidePrompt, OPENCODE_INJECTIONS, OPENCODE_VERIFIED_RANGE, opencodeEnabledOf, opencodeInjectionOf, opencodeInterceptOf, opencodePermissionPresetOf, type OpencodeInjection, type OpencodeStatusDto, DEFAULT_LOCAL_CONTEXT, LOCAL_CONTEXT_CHOICES, localContextOf, DEFAULT_IDLE_UNLOAD, IDLE_UNLOAD_CHOICES, idleUnloadOf } from '@agent-hangar/shared';
+import { type OpenWithTable, type PeerLoginDto, type DeferAskSetting, deferAskOf, contextAlertTokensOf, contextWarnTokensOf, eventTriggerOf, orchestratorOf, translateEnglishOf, type AgentKind, type CodexEffortOption, type CodexModelOption, type OpencodeModelOption, type OpencodeProviderOption, type OrchestratorSetting, peerChatAcceptOf, peerLaunchAcceptOf, phoneChatAcceptOf, phoneLaunchAcceptOf, CODEX_INJECTIONS, CODEX_VERIFIED_RANGE, codexEnabledOf, codexInjectionOf, codexInterceptOf, type CodexInjection, type CodexStatusDto, type AutoDoneIdleDays, DEFAULT_AUTO_DONE_IDLE_DAYS, DEFAULT_SUMMARY_CLAUDE_MODEL, EDITOR_NAMES, isAutoDoneIdleDays, KNOWN_EDITORS, type SharePreviewDto, type SummaryEngine, isSettingsField, SETTINGS_SECTIONS, type EditorDetectState, type EditorId, type EditorSetting, type EditorTestDto, type KnownEditorId, settingsSectionOf, terminalAppFor, terminalAppsFor, type IndexProgressDto, type Language, type SetupTarget, type SettingsField, type SettingsSection, type ShellHookStateDto, type StatuslineStatusDto, type SummarizerTestDto, type SyncSkippedDto, type SyncStateKind, type TerminalApp, type Translate, type UsageAggregateDto, setupGuidePrompt, OPENCODE_INJECTIONS, OPENCODE_NPM_INSTALL, OPENCODE_NPM_UNINSTALL_LEGACY, OPENCODE_VERIFIED_RANGE, opencodeEnabledOf, opencodeInjectionOf, opencodeInterceptOf, opencodePermissionPresetOf, type OpencodeInjection, type OpencodeStatusDto, DEFAULT_LOCAL_CONTEXT, LOCAL_CONTEXT_CHOICES, localContextOf, DEFAULT_IDLE_UNLOAD, IDLE_UNLOAD_CHOICES, idleUnloadOf } from '@agent-hangar/shared';
 import { canLaunchGuide } from './investigate.ts';
 import { presentNotifyRules, type NotifyRulesProps } from './notifyRules.ts';
 import type { SaveMark, State } from '../mediator/types.ts';
@@ -40,7 +40,8 @@ export type OpencodeSettingsProps = {
   injectionOptions: { value: OpencodeInjection; label: string }[];
   /** 選んでいる量で送る追記の全文（presenters/injection.ts の presentOpencodeInjection）。追記しないときは空で、画面は折りたたみごと出さない。 */
   full: InjectionPart[];
-  version: { kind: OpencodeVersionKind; installed: string | null; verified: string; note: string | null } | null;
+  /** command は版の行の下に置く、コピーできる npm のコマンド（#1009）。1.x は外して入れ直す 2 行、見つからないときは入れる 1 行で、ほかは null。 */
+  version: { kind: OpencodeVersionKind; installed: string | null; verified: string; note: string | null; command?: string | null } | null;
   badge: { text: string; tone: 'ok' | 'info' | 'warn' } | null;
   claudeNote: string | null;
   /** 「Claude Code の指示を渡す」「Claude Code の MCP を渡す」の 2 行（追記の量の行の後ろ）。 */
@@ -77,6 +78,13 @@ const OPENCODE_VERSION_TEXT = {
   unknown: { badge: 'settings.opencode.badge.unknown', tone: 'info', note: 'settings.opencode.version.unknownNote' },
   missing: { badge: 'settings.opencode.badge.missing', tone: 'warn', note: 'settings.opencode.version.missing' },
 } as const;
+
+/** 版の行の下に置く npm のコマンド。npm の 2.x は @opencode/cli で、1.x（opencode-ai）を入れたままでは PATH で先に見つかるので、先に外す。 */
+function opencodeCommandOf(kind: OpencodeVersionKind): string | null {
+  if (kind === 'legacy') return `${OPENCODE_NPM_UNINSTALL_LEGACY}\n${OPENCODE_NPM_INSTALL}`;
+  if (kind === 'missing') return OPENCODE_NPM_INSTALL;
+  return null;
+}
 
 /** 検出の答えを区分に分ける。1.x は 2.x と API の形が違う古い系統なので、範囲の外とは分けて言う。 */
 export function opencodeVersionKind(s: OpencodeStatusDto): OpencodeVersionKind {
@@ -135,7 +143,7 @@ function presentCodex(t: Translate, settings: { codexEnabled?: boolean; codexInj
 }
 
 /** 設定の「連携 › opencode」の面。platform は画面を開いている OS で、Windows ではコマンドの横取りの行だけを出さない。 */
-function presentOpencode(t: Translate, settings: { opencodeEnabled?: boolean; opencodeInjection?: OpencodeInjection; opencodeIntercept?: boolean; opencodePermissionPreset?: boolean; opencodeLocalContext?: number; opencodeIdleUnload?: number; opencodeShareInstructions?: boolean; opencodeShareMcp?: boolean; askStatusAtEnd?: boolean; liveHints?: boolean; notifyUser?: boolean }, status: OpencodeStatusDto | null, platform: string, shell: ShellHookStateDto | null, preview: SharePreviewDto | undefined, home: string | null): OpencodeSettingsProps {
+function presentOpencode(t: Translate, settings: { opencodeEnabled?: boolean; opencodeInjection?: OpencodeInjection; opencodeIntercept?: boolean; opencodePermissionPreset?: boolean; opencodeLocalContext?: number; opencodeIdleUnload?: number; opencodeShareInstructions?: boolean; opencodeShareMcp?: boolean; opencodeShareSkills?: boolean; askStatusAtEnd?: boolean; liveHints?: boolean; notifyUser?: boolean }, status: OpencodeStatusDto | null, platform: string, shell: ShellHookStateDto | null, preview: SharePreviewDto | undefined, home: string | null): OpencodeSettingsProps {
   const injection = opencodeInjectionOf(settings);
   const kind = status ? opencodeVersionKind(status) : null;
   const text = kind ? OPENCODE_VERSION_TEXT[kind] : null;
@@ -145,7 +153,7 @@ function presentOpencode(t: Translate, settings: { opencodeEnabled?: boolean; op
     injection,
     injectionOptions: OPENCODE_INJECTIONS.map((value) => ({ value, label: t(OPENCODE_INJECTION_KEY[value]) })),
     full: presentOpencodeInjection(t, { askStatusAtEnd: settings.askStatusAtEnd !== false, liveHints: settings.liveHints !== false, notifyUser: settings.notifyUser !== false }, injection),
-    version: status && kind && text ? { kind, installed: status.version, verified: OPENCODE_VERIFIED_RANGE, note: text.note ? t(text.note) : null } : null,
+    version: status && kind && text ? { kind, installed: status.version, verified: OPENCODE_VERIFIED_RANGE, note: text.note ? t(text.note) : null, command: opencodeCommandOf(kind) } : null,
     badge: text ? { text: t(text.badge), tone: text.tone } : null,
     claudeNote: injection === 'claude' ? t('settings.opencode.injection.claudeNote') : null,
     share: presentShare(t, 'opencode', settings, preview, home),

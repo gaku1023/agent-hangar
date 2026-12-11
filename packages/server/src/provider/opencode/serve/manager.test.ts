@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readFakeOpencodeLog, readFakeOpencodeRequests, writeFakeOpencode, type FakeOpencodeEvent, type FakeOpencodeOptions } from '../../../../test/fake-opencode.ts';
 import { isWindows, posixIt } from '../../../../test/platform.ts';
-import { OpencodeDisabledError, ServeManager, serveSecrets, type OpencodeVersionNoticeSeed, type ServeManagerDeps } from './manager.ts';
+import { OpencodeDisabledError, OpencodeLegacyError, ServeManager, serveSecrets, type OpencodeVersionNoticeSeed, type ServeManagerDeps } from './manager.ts';
 import { adoptableServes, isAlive, ServeRegistry } from './registry.ts';
 import { authHeader, killGroup } from './spawn.ts';
 
@@ -174,6 +174,20 @@ describe('ServeManager', () => {
       { kind: 'opencode-version', version: '2.3.0', verdict: 'unverified' },
       { kind: 'opencode-version', version: '2.3.0', verdict: 'unverified' },
     ]);
+  });
+
+  it('1.x なら serve を起動せずに断り、入れ替えの手順を理由に載せる（#1009）', async () => {
+    const seeds: OpencodeVersionNoticeSeed[] = [];
+    const { m, logFile, registry } = make({}, { version: async () => 'opencode 1.19.6', onVersionNotice: (s) => seeds.push(s) });
+    const e = await m.ensure('a').catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(OpencodeLegacyError);
+    expect((e as Error).message).toContain('1.19.6');
+    expect((e as Error).message).toContain('npm uninstall -g opencode-ai');
+    expect((e as Error).message).toContain('npm install -g @opencode/cli');
+    expect((e as Error).message).not.toContain('\n');
+    expect(readFakeOpencodeLog(logFile)).toEqual([]);
+    expect(registry.list()).toEqual([]);
+    expect(seeds).toEqual([{ kind: 'opencode-version', version: 'opencode 1.19.6', verdict: 'legacy' }]);
   });
 
   it('確かめた範囲の版なら知らせない', async () => {

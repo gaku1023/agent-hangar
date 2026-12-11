@@ -28,8 +28,19 @@ export const opencodeInterceptOf = (s: { opencodeIntercept?: boolean }): boolean
 /** hangar が起動する opencode に許可のひな形を重ねるか。既定は入りで、false のときだけ切として読む。 */
 export const opencodePermissionPresetOf = (s: { opencodePermissionPreset?: boolean }): boolean => s.opencodePermissionPreset !== false;
 
-/** Claude Code の指示（CLAUDE.md）と MCP の登録を、起動のときに渡すか。指示は入、MCP は切が既定（2026-10-28 に利用者が決めた）。真偽値でない値は既定に揃える。 */
-export const opencodeShareOf = (s: { opencodeShareInstructions?: boolean; opencodeShareMcp?: boolean }): { instructions: boolean; mcp: boolean } => ({ instructions: s.opencodeShareInstructions !== false, mcp: s.opencodeShareMcp === true });
+/**
+ * Claude Code の指示（CLAUDE.md）と MCP の登録を、起動のときに渡すか。指示は入、MCP は切が既定（2026-10-28 に利用者が決めた）。真偽値でない値は既定に揃える。
+ * skills は、opencode が ~/.claude/skills を自分で読み込むのを許すか（#1010）。既定は入（今までの動き）で、false のときだけ serve に OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1 を渡す。
+ */
+export const opencodeShareOf = (s: { opencodeShareInstructions?: boolean; opencodeShareMcp?: boolean; opencodeShareSkills?: boolean }): { instructions: boolean; mcp: boolean; skills: boolean } => ({ instructions: s.opencodeShareInstructions !== false, mcp: s.opencodeShareMcp === true, skills: s.opencodeShareSkills !== false });
+
+/** npm で配られる opencode 2.x のパッケージ（#1009）。1.x は opencode-ai の名前で配られ、`npm i -g opencode-ai` では必ず 1.x が入る。 */
+export const OPENCODE_NPM_PACKAGE = '@opencode/cli';
+/** npm の opencode 1.x のパッケージ。 */
+export const OPENCODE_LEGACY_NPM_PACKAGE = 'opencode-ai';
+/** 1.x から 2.x へ入れ替える npm のコマンド（外す、入れるの順）と、入っていないときに入れるコマンド。 */
+export const OPENCODE_NPM_UNINSTALL_LEGACY = `npm uninstall -g ${OPENCODE_LEGACY_NPM_PACKAGE}`;
+export const OPENCODE_NPM_INSTALL = `npm install -g ${OPENCODE_NPM_PACKAGE}`;
 
 /** システムプロンプトへの追記。無い項目と知らない値は既定（最小限）に揃える。 */
 export const opencodeInjectionOf = (s: { opencodeInjection?: OpencodeInjection }): OpencodeInjection => (isOpencodeInjection(s.opencodeInjection) ? s.opencodeInjection : DEFAULT_OPENCODE_INJECTION);

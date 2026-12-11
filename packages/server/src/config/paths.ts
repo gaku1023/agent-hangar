@@ -159,6 +159,8 @@ export type Settings = {
   codexShareMcp?: boolean;
   opencodeShareInstructions?: boolean;
   opencodeShareMcp?: boolean;
+  /** opencode に ~/.claude/skills を読み込ませるか（#1010、既定は入）。 */
+  opencodeShareSkills?: boolean;
   /** 起動前に LM Studio のモデルを載せる長さ（起動前の準備）。項目が無いうちは既定の 64K として読む。 */
   opencodeLocalContext?: number;
   /** 使っていないローカルのモデルを外すまでの分（IDLE_UNLOAD_CHOICES、0 は外さない）。 */
@@ -298,7 +300,7 @@ export function loadSettings(home: string, platform: NodeJS.Platform = process.p
   if (s.opencodeInjection !== undefined && !isOpencodeInjection(s.opencodeInjection)) delete s.opencodeInjection;
   if (s.opencodeIntercept !== undefined && typeof s.opencodeIntercept !== 'boolean') delete s.opencodeIntercept;
   if (s.opencodePermissionPreset !== undefined && typeof s.opencodePermissionPreset !== 'boolean') delete s.opencodePermissionPreset;
-  for (const k of ['codexShareInstructions', 'codexShareMcp', 'opencodeShareInstructions', 'opencodeShareMcp'] as const) if (s[k] !== undefined && typeof s[k] !== 'boolean') delete s[k];
+  for (const k of ['codexShareInstructions', 'codexShareMcp', 'opencodeShareInstructions', 'opencodeShareMcp', 'opencodeShareSkills'] as const) if (s[k] !== undefined && typeof s[k] !== 'boolean') delete s[k];
   if (s.opencodeLocalContext !== undefined && !isLocalContext(s.opencodeLocalContext)) delete s.opencodeLocalContext;
   if (s.opencodeIdleUnload !== undefined && !isIdleUnload(s.opencodeIdleUnload)) delete s.opencodeIdleUnload;
   if (s.ramLimitGb !== undefined && !isRamLimitGb(s.ramLimitGb)) delete s.ramLimitGb;

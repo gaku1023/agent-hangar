@@ -18,7 +18,8 @@ export type ShareListProps = {
   notes: string[];
 };
 export type ShareRowProps = { on: boolean; desc: string; list: ShareListProps | null };
-export type ShareSettingsProps = { agent: SharePreviewAgent; instructions: ShareRowProps; mcp: ShareRowProps };
+/** skills は opencode だけの「Claude Code のスキルを共有」の行（#1010）で、一覧は作らない。Codex は null。 */
+export type ShareSettingsProps = { agent: SharePreviewAgent; instructions: ShareRowProps; mcp: ShareRowProps; skills: ShareRowProps | null };
 
 const AGENT_NAME = { codex: 'Codex', opencode: 'opencode' } as const;
 
@@ -66,5 +67,6 @@ export function presentShare(t: Translate, agent: SharePreviewAgent, settings: P
       notes: [],
     };
   }
-  return { agent, instructions: row(on.instructions, 'settings.share.instructions.desc', instructions), mcp: row(on.mcp, 'settings.share.mcp.desc', mcp) };
+  const skills = agent === 'opencode' ? { on: opencodeShareOf(settings).skills, desc: t('settings.share.skills.desc', { agent: name }), list: null } : null;
+  return { agent, instructions: row(on.instructions, 'settings.share.instructions.desc', instructions), mcp: row(on.mcp, 'settings.share.mcp.desc', mcp), skills };
 }
