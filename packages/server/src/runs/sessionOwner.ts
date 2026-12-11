@@ -44,15 +44,15 @@ export function watchSessionOwner(o: {
     const step: PaneKey = s.target > s.cursor ? 'down' : 'up';
     o.keys([...Array<PaneKey>(Math.abs(s.target - s.cursor)).fill(step), 'enter']);
     last = { stage: s.stage, seen: 0 };
-    if (s.stage === 'confirm') copied = true;
+    // 写す選択肢を選んだら、写したと見る（2.1.340 以降の本体は確かめの段を出さずにすぐ写す）。同じ ID のまま続ける選択肢なら外す。
+    // 付け替えるのは、claude の登録の ID が実際に変わったのが見えてからである（movedTo）。
+    copied = s.copies;
   };
   const seen = (screen: string): void => {
     if (stopped) return;
     const s = parseSessionOwner(screen);
     if (!s) { last = null; return; }
     if (last && last.stage === s.stage && ++last.seen < retry) return;
-    // 写す前の確かめで Go Back を選ばれて持ち主の問いへ戻ったら、写したとは見ない。
-    if (s.stage === 'owner') copied = false;
     answer(s);
   };
   timer = o.timers.setInterval(() => {
