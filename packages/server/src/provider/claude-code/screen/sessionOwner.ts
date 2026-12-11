@@ -10,7 +10,7 @@
 //   enter to confirm · esc to exit     （2.1.344 までは Enter・Esc と大文字）
 //
 // 組織が同じなら「Continue this session as …」（同じ ID のまま続ける）と「Continue, and don't ask again …」も出る。
-// 「Copy to … and continue」は、続けて「Copy this session to …?」で Continue と Go Back を問い、
+// 「Copy to … and continue」は、続けて「Copy this session to …?」で Continue と Go Back を問う（2.1.345 の実物で確認。足もとの行も同じく小文字）。
 // 会話を新しい ID の本文へ写して（Branch）その ID で続ける。元の本文は始めたアカウントに残る。
 
 /**

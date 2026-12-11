@@ -43,6 +43,23 @@ describe('watchSessionOwner', () => {
     expect(m.active()).toBe(0);
   });
 
+  // Claude Code 2.1.340 以降は、Copy を選ぶと確かめの段を出さずにすぐ写す。
+  it('reports the new ID when the copy happens without the confirm question', () => {
+    const m = manualTimers();
+    let screen = OWNER;
+    let moved: string | null = null;
+    const sent: PaneKey[][] = [];
+    const got: string[] = [];
+    watchSessionOwner({ capture: () => screen, keys: (k) => { sent.push(k); }, movedTo: () => moved, onMoved: (to) => { got.push(to); }, timers: m.timers });
+    m.tick();
+    expect(sent).toEqual([['down', 'down', 'enter']]);
+    screen = PROMPT;
+    moved = 'new-id';
+    m.tick();
+    expect(got).toEqual(['new-id']);
+    expect(m.active()).toBe(0);
+  });
+
   it('answers the same question again when the keys did not land', () => {
     const m = manualTimers();
     const sent: PaneKey[][] = [];
