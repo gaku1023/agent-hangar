@@ -78,6 +78,8 @@ export type MaterializeDeps = {
   permissions?: (cwd: string) => readonly OpencodePermissionRule[] | null;
   /** Claude Code の指示と MCP を重ねる設定（share/opencode.ts の opencodeShareFor）。null か省けば重ねない。 */
   share?: (spec: LaunchSpec) => OpencodeShareConfig | null;
+  /** 設定の「Claude Code のスキルを共有」（#1010）。false なら serve に OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1 を渡す。省けば入として扱う。 */
+  claudeSkills?: () => boolean;
   /** 知らせ。指示を差し込めなかった（instructions）、MCP がつながらなかった（mcp）。どちらも起動は止めない。 */
   report: (what: 'instructions' | 'mcp', e: unknown) => void;
   /** MCP の接続を待つ上限と間隔。 */
@@ -127,7 +129,7 @@ const AVAILABLE_SHOWN = 5;
 export async function materializeOpencode(deps: MaterializeDeps, mode: MaterializeMode, spec: LaunchSpec): Promise<{ providerSessionId: string; serve: ServeInfo }> {
   if (mode.kind !== 'start' && mode.kind !== 'resume') throw new Error(`opencode cannot ${mode.kind} a session`);
   if (mode.kind === 'resume') await deps.serves.stop(spec.hangarSessionId);
-  let serve = await deps.serves.ensure(spec.hangarSessionId, { configContent: hangarServeConfig(spec.mcp, serveRulesOf(deps, spec), {}, deps.share?.(spec) ?? null), directory: spec.cwd });
+  let serve = await deps.serves.ensure(spec.hangarSessionId, { configContent: hangarServeConfig(spec.mcp, serveRulesOf(deps, spec), {}, deps.share?.(spec) ?? null), directory: spec.cwd, claudeSkills: deps.claudeSkills?.() ?? true });
   let providerSessionId: string;
   let later: (() => Promise<void>) | null = null;
   try {
@@ -251,7 +253,7 @@ export async function prepareModels(deps: MaterializeDeps, local: LocalModelsDep
   const override: Record<string, unknown> = { ...(Object.keys(agent).length ? { agent } : {}), ...(conf.small && conf.small !== single ? { small_model: single } : {}) };
   if (Object.keys(override).length) {
     await deps.serves.stop(spec.hangarSessionId);
-    serve = await deps.serves.ensure(spec.hangarSessionId, { configContent: hangarServeConfig(spec.mcp, serveRulesOf(deps, spec), override, deps.share?.(spec) ?? null), directory: spec.cwd });
+    serve = await deps.serves.ensure(spec.hangarSessionId, { configContent: hangarServeConfig(spec.mcp, serveRulesOf(deps, spec), override, deps.share?.(spec) ?? null), directory: spec.cwd, claudeSkills: deps.claudeSkills?.() ?? true });
   }
   const uses = [{ ref: single, uses: ['$session', ...(conf.small ? ['$small'] : []), ...conf.agents.map((a) => a.id)] }];
   await prepareWith(local, new OpencodeClient(serve, { timeoutMs: deps.requestTimeoutMs }), { hangarSessionId: spec.hangarSessionId, cwd: spec.cwd, uses, prep: prep.run, choice: prep.choice, sleep: deps.sleep });

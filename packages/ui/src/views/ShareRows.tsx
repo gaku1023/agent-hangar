@@ -62,20 +62,21 @@ function ShareRow(props: { label: string; row: ShareRowProps; onToggle: (next: b
   );
 }
 
-/** 「Claude Code の指示を渡す」「Claude Code の MCP を渡す」の 2 行。入にしたときは、一覧を取り直すよう頼む。 */
+/** 「Claude Code の指示を共有」「Claude Code の MCP を共有」の 2 行と、opencode だけの「Claude Code のスキルを共有」（一覧なし、#1010）。入にしたときは、一覧を取り直すよう頼む。 */
 export function ShareRows(props: { o: ShareSettingsProps }) {
   const t = useT();
   const emit = useEmit();
   const agent = props.o.agent;
   const cap = agent === 'codex' ? 'codex' : 'opencode';
-  const toggle = (key: 'ShareInstructions' | 'ShareMcp') => (next: boolean) => {
+  const toggle = (key: 'ShareInstructions' | 'ShareMcp' | 'ShareSkills') => (next: boolean) => {
     emit({ type: 'settings.update', patch: { [`${cap}${key}`]: next } });
-    if (next) emit({ type: 'share.preview', agent });
+    if (next && key !== 'ShareSkills') emit({ type: 'share.preview', agent });
   };
   return (
     <>
       <ShareRow label={t(agent === 'codex' ? 'settings.label.codexShareInstructions' : 'settings.label.opencodeShareInstructions')} row={props.o.instructions} onToggle={toggle('ShareInstructions')} />
       <ShareRow label={t(agent === 'codex' ? 'settings.label.codexShareMcp' : 'settings.label.opencodeShareMcp')} row={props.o.mcp} onToggle={toggle('ShareMcp')} />
+      {props.o.skills && <ShareRow label={t('settings.label.opencodeShareSkills')} row={props.o.skills} onToggle={toggle('ShareSkills')} />}
     </>
   );
 }

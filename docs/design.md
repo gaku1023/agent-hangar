@@ -1976,6 +1976,8 @@ Windows は serve を起動するときと同じ許可リストの鍵を渡す�
 確かめた範囲は `@agent-hangar/shared` の `OPENCODE_VERIFIED_RANGE`（`2.2.x`）である。
 判定は、範囲の中（verified）、範囲の外（unverified）、1.x（legacy。2.x と API の形が違う古い系統）、読めない（unknown）の 4 つに分ける。
 範囲の外でも起動は止めず、知らせるだけにする。
+1.x だけは、serve を起動する前に断る（`serve/manager.ts` の `OpencodeLegacyError`、#1009）。1.x の serve は `/api/config` に JSON で答えないので、起動しても必ず失敗するからである。
+断る理由には、npm の入れ替えの手順（`npm uninstall -g opencode-ai` のあと `npm install -g @opencode/cli`）を 1 行で載せる。npm の 2.x は `@opencode/cli` で配られ、`opencode-ai` を入れると必ず 1.x になる。
 
 `GET /api/opencode/status` は `{ found, version, verified }` を返す。
 設定の入り切りに関わらず答える。有効にする前に、入っているかと版を見せるためである。
@@ -1985,6 +1987,7 @@ Windows は serve を起動するときと同じ許可リストの鍵を渡す�
 見出しの右端のラベル（検証済み、未検証のバージョン、未対応のバージョン、バージョン不明、見つかりません）も、入のときだけ出す。
 画面は設定の画面に入ったときに `GET /api/opencode/status` を取り、答えの 4 つの判定に「見つからない」を足した 5 つで版の行の文を分ける。
 1.x は答えに区分が無いので、画面が版の頭の数で見分ける。
+1.x と「見つかりません」のときは、版の行の下に、コピーできる npm のコマンド（1.x は外して入れ直す 2 行、見つからないときは入れる 1 行）を置く。
 「Claude Code と同じ」を選んでいる間は、状態の提案を確認せずに確定させるモデルがあることを行に添える。
 追記の行の下には、いま選んでいる量で実際に送る全文を、Claude の「足す指示の全文を見る」と同じ折りたたみ（`views/InjectionFull.tsx`）で置く。
 中身は `presenters/injection.ts` の `presentOpencodeInjection` が、サーバの `renderOpencodeInjectionEntries` と同じ組み方を同じ辞書の鍵で画面の言語に埋めて作る。
@@ -2053,7 +2056,7 @@ opencode 2.1.4 の serve は、同時に起動すると起動の途中で `SQLit
 
 起動し方は `spawn.ts` にある。
 
-- 環境は `env.ts` の `serveEnv` で組む。版を読むときと同じく、macOS と Linux は `HOME`、`USER`、`LOGNAME`、`SHELL`、`TMPDIR`、`LANG` と固定の最小の `PATH` だけを渡す。ほかに足すのは、hangar の MCP の設定（`OPENCODE_CONFIG_CONTENT`、「opencode の起動」）だけである。裏のサービスは起動したプロセスの環境を持ち続けるので、`CLAUDE` で始まる鍵や `HANGAR_*` を継ぐと、そこから動くツールの全部に配ってしまうからである。
+- 環境は `env.ts` の `serveEnv` で組む。版を読むときと同じく、macOS と Linux は `HOME`、`USER`、`LOGNAME`、`SHELL`、`TMPDIR`、`LANG` と固定の最小の `PATH` だけを渡す。ほかに足すのは、hangar の MCP の設定（`OPENCODE_CONFIG_CONTENT`、「opencode の起動」）と、設定の「Claude Code のスキルを共有」が切のときの `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` だけである。裏のサービスは起動したプロセスの環境を持ち続けるので、`CLAUDE` で始まる鍵や `HANGAR_*` を継ぐと、そこから動くツールの全部に配ってしまうからである。
 - どの OS でも、hangar の環境に XDG のディレクトリ（`XDG_DATA_HOME`、`XDG_CONFIG_HOME`、`XDG_CACHE_HOME`、`XDG_STATE_HOME`）があれば渡す（`env.ts` の `XDG_KEYS`。空の値は渡さない）。opencode は設定、DB、キャッシュ、状態をこの下に置くので、渡さないと hangar の opencode だけが別のディレクトリを見て、ふだんの opencode のプロバイダーの接続も会話も見えなくなるからである。書き出し、取り込み、`--version` の CLI も同じ土台（`opencodeBaseEnv`）で起動するので、同じディレクトリを見る。
 - Windows は空にすると、ソケット（Winsock は `SystemRoot` を引く）もホームも引けずに落ちることが多いので、許可リスト（`WINDOWS_SERVE_ALLOWLIST`）の鍵だけをコピーする（計画の G1）。OS のディレクトリとシェル（`SystemRoot`、`windir`、`SystemDrive`、`ComSpec`、`PATHEXT`、`PATH`）、ホームと利用者（`USERPROFILE`、`HOMEDRIVE`、`HOMEPATH`、`USERNAME`）、ディレクトリ（`APPDATA`、`LOCALAPPDATA`、`TEMP`、`TMP`）、入れたツールのディレクトリと機械の形（`ProgramFiles` 系、`ProgramData`、`PROCESSOR_ARCHITECTURE`、`NUMBER_OF_PROCESSORS`、`OS`）である。どれも呼び手や hangar の印ではない。名前は大文字小文字を問わずに検出し、許可リストの綴りで 1 つだけ渡す。`PATH` は固定にせず hangar の `PATH`（Explorer から継いだ利用者の `PATH`）をコピー、先頭に opencode のディレクトリを足す。固定の最小にすると、エージェントが git も node も引けなくなるからである。
 - 待ち受けは `127.0.0.1` だけで、ポートは空きを取って渡す。取ってから渡すまでの間に塞がれて落ちたら（`Is port N in use?`）、取り直す。
@@ -4106,7 +4109,8 @@ Codex と opencode を hangar から起動するとき、Claude Code の指示�
 
 #### 設定
 
-- 鍵は 4 つ：`codexShareInstructions`、`codexShareMcp`、`opencodeShareInstructions`、`opencodeShareMcp`（`codexShareOf`、`opencodeShareOf` で読む）。
+- 鍵は 5 つ：`codexShareInstructions`、`codexShareMcp`、`opencodeShareInstructions`、`opencodeShareMcp`、`opencodeShareSkills`（`codexShareOf`、`opencodeShareOf` で読む）。
+- `opencodeShareSkills`（「Claude Code のスキルを共有」、#1010）は opencode だけの鍵で、既定は入である。opencode は `~/.claude/skills` を自分で読み込むので、hangar は何も渡さない。切のときだけ serve の環境に `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` を足し、読み込みを止める。スキルが多いと一覧だけでシステムプロンプトが大きくなり、ローカルのモデルでは最初の応答が遅れるためである。画面の行は一覧を出さない。
 - 既定は指示が入、MCP が切。鍵の無い古い設定も同じに読む。
 - 切のときは何も渡さず、argv と環境は今までと同じである。起動のたびに読むので、切り替えは次に起動する会話から効く。
 

@@ -105,6 +105,8 @@ export function bootAgents(
       const configDir = spec.env.CLAUDE_CONFIG_DIR || null;
       return opencodeShareFor({ cwd: spec.cwd, home: home.home, homeDir: os.homedir(), claudeDir: configDir ?? home.claudeDir, claudeJsonPath: claudeJsonFor(configDir, os.homedir()), env: process.env, share: opencodeShareOf(home.settings.current) });
     },
+    // 設定の「Claude Code のスキルを共有」。切なら serve が ~/.claude/skills を読み込まないようにする（#1010）。
+    claudeSkills: () => opencodeShareOf(home.settings.current).skills,
     // 起動前に LM Studio のモデルを整える。長さは設定から、呼ばれた時点の値を読む。
     // RAM の上限と最後に使った時刻は、後で作る部品の口（ram/link.ts）から、呼ばれた時点で読む。
     localModels: { home: home.home, context: () => localContextOf(home.settings.current), ram: () => ramLink.port, lastUsedAt: (e) => ramLink.lastUsedAt?.(e) ?? null },

@@ -48,8 +48,12 @@ export const WINDOWS_SERVE_ALLOWLIST: WindowsServeAllowlist = [
   'PROCESSOR_ARCHITECTURE', 'NUMBER_OF_PROCESSORS', 'OS',
 ];
 
-/** hangar が serve にだけ足す設定。 */
-export type ServeConfig = { configContent?: string };
+/**
+ * hangar が serve にだけ足す設定。
+ * claudeSkills が false なら、opencode が ~/.claude/skills を読み込まないよう OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1 を渡す（設定の「Claude Code のスキルを共有」、#1010）。
+ * 省略と true は今までどおり何も足さない（opencode の既定で読み込む）。
+ */
+export type ServeConfig = { configContent?: string; claudeSkills?: boolean };
 
 /**
  * opencode に渡す環境の土台（serve と、版を読む `--version` の両方）。
@@ -111,5 +115,7 @@ function windowsEnv(bin: string, src: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
  */
 export function serveEnv(bin: string, src: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform, o: ServeConfig = {}): NodeJS.ProcessEnv {
   const env = opencodeBaseEnv(bin, src, platform);
-  return o.configContent === undefined ? env : { ...env, OPENCODE_CONFIG_CONTENT: o.configContent };
+  if (o.configContent !== undefined) env.OPENCODE_CONFIG_CONTENT = o.configContent;
+  if (o.claudeSkills === false) env.OPENCODE_DISABLE_CLAUDE_CODE_SKILLS = '1';
+  return env;
 }

@@ -18,6 +18,7 @@ export const runJa: AreaDictionary<typeof runKeys> = {
   'run.agent.isCmd': '{file} は .cmd のため使えません。opencode.exe が PATH から見つかるようにしてください',
   'run.agent.optionUnsupported': '{option} は opencode のセッションでは指定できません',
   'run.agent.actionUnsupported': 'この操作は opencode のセッションでは使えません',
+  'run.agent.legacy': 'opencode {version} は 1.x のため対応していません。npm でインストールした場合は、{uninstall} を実行後、{install} で 2.x をインストールしてください',
   'run.agent.launchFailed': 'opencode を起動できませんでした: {reason}',
   'run.agent.codex.disabled': 'Codex は有効になっていません。設定の「{label}」をオンにしてください',
   'run.agent.codex.notFound': 'Codex が見つかりません（PC の PATH を確認してください）',

@@ -149,7 +149,7 @@ describe('routes', () => {
     expect((await patch({ claudeDir: '  ' })).status).toBe(400);
     expect((await patch({})).status).toBe(400);
     expect((await patch({ token: 'stolen' })).status).toBe(400);
-    expect((await json(await get('/api/settings'))).body).toEqual({ workspaceRoot: ws, trustedWorkspaceRoot: null, claudeDir: dir, tmuxPath: null, terminalApp: 'terminal', editor: { id: 'vscode', path: null, fileCmd: '', dirCmd: '', terminal: 'none' }, summaryEngine: 'off', summaryClaudeModel: 'haiku', summaryHourlyCap: 20, configApproval: 'each', configBundleSync: false, configTargets: {}, configKinds: configKindsOf({}), askStatusAtEnd: true, liveHints: true, notifyUser: true, unreadBadge: true, sidebarOtherPcs: true, unreadOs: true, unreadPhone: true, notifyPreference: null, autoDone: true, autoDoneIdleDays: 7, autoPark: true, limitAutoResume: true, remoteControl: true, defaultModel: null, nodePath: null, claudePath: null, codexPath: null, opencodePath: null, language: 'ja', codexEnabled: false, codexInjection: 'minimal', codexIntercept: false, opencodeEnabled: false, opencodeInjection: 'minimal', opencodeIntercept: false, opencodePermissionPreset: true, opencodeLocalContext: 65536, opencodeIdleUnload: 5, ramLimitGb: null, contextWarnTokens: 300000, contextAlertTokens: 400000, openWith: {}, opencodeProviderPrep: {}, codexShareInstructions: true, codexShareMcp: false, opencodeShareInstructions: true, opencodeShareMcp: false, peerChatAcceptFromPeers: true, phoneChatAccept: true, peerLaunchAccept: true, phoneLaunchAccept: true, eventTrigger: false, translateEnglish: false, translateHintDeclined: false, deferAsk: { enabled: true, minutes: 10 }, orchestrator: { enabled: false, sessionId: null, agent: 'claude-code', model: 'sonnet', effort: 'medium', account: null, history: [] }, voice: { mode: 'off', personaId: 'default', personas: [{ id: 'default', name: 'ハンガー', reading: 'はんがー', tone: '', voice: 'kokoro:jf_alpha', voiceLabel: 'jf_alpha', speed: 1.2 }] }, permissionPolicy: null });
+    expect((await json(await get('/api/settings'))).body).toEqual({ workspaceRoot: ws, trustedWorkspaceRoot: null, claudeDir: dir, tmuxPath: null, terminalApp: 'terminal', editor: { id: 'vscode', path: null, fileCmd: '', dirCmd: '', terminal: 'none' }, summaryEngine: 'off', summaryClaudeModel: 'haiku', summaryHourlyCap: 20, configApproval: 'each', configBundleSync: false, configTargets: {}, configKinds: configKindsOf({}), askStatusAtEnd: true, liveHints: true, notifyUser: true, unreadBadge: true, sidebarOtherPcs: true, unreadOs: true, unreadPhone: true, notifyPreference: null, autoDone: true, autoDoneIdleDays: 7, autoPark: true, limitAutoResume: true, remoteControl: true, defaultModel: null, nodePath: null, claudePath: null, codexPath: null, opencodePath: null, language: 'ja', codexEnabled: false, codexInjection: 'minimal', codexIntercept: false, opencodeEnabled: false, opencodeInjection: 'minimal', opencodeIntercept: false, opencodePermissionPreset: true, opencodeLocalContext: 65536, opencodeIdleUnload: 5, ramLimitGb: null, contextWarnTokens: 300000, contextAlertTokens: 400000, openWith: {}, opencodeProviderPrep: {}, codexShareInstructions: true, codexShareMcp: false, opencodeShareInstructions: true, opencodeShareMcp: false, opencodeShareSkills: true, peerChatAcceptFromPeers: true, phoneChatAccept: true, peerLaunchAccept: true, phoneLaunchAccept: true, eventTrigger: false, translateEnglish: false, translateHintDeclined: false, deferAsk: { enabled: true, minutes: 10 }, orchestrator: { enabled: false, sessionId: null, agent: 'claude-code', model: 'sonnet', effort: 'medium', account: null, history: [] }, voice: { mode: 'off', personaId: 'default', personas: [{ id: 'default', name: 'ハンガー', reading: 'はんがー', tone: '', voice: 'kokoro:jf_alpha', voiceLabel: 'jf_alpha', speed: 1.2 }] }, permissionPolicy: null });
   });
   // 作成場所は任意（2026-10-13）。空（と null と空白だけ）は「決めていない」として保存し、プロジェクトは消さない。
   it('作成場所は空にでき、空のときは直下の自動の登録をしない', async () => {
@@ -416,6 +416,7 @@ describe('設定の往復', () => {
         ['codexShareMcp', true],
         ['opencodeShareInstructions', false],
         ['opencodeShareMcp', true],
+        ['opencodeShareSkills', false],
         ['opencodeLocalContext', 131072],
         ['opencodeIdleUnload', 0],
         ['ramLimitGb', 1],
@@ -695,6 +696,14 @@ describe('設定の往復', () => {
     expect(r.status).toBe(400);
     expect((await r.json()).error).toBe('「Claude Code の MCP を共有」の値の形式が正しくありません');
     expect((await json(await get('/api/settings'))).body).toMatchObject({ codexShareInstructions: false, codexShareMcp: false, opencodeShareMcp: true });
+  });
+  it('Claude Code のスキルを opencode と共有するスイッチは、既定が入で、保存でき、真偽値でない値は断る（#1010）', async () => {
+    expect((await json(await get('/api/settings'))).body.opencodeShareSkills).toBe(true);
+    expect((await (await patch({ opencodeShareSkills: false })).json())).toMatchObject({ opencodeShareSkills: false });
+    const r = await patch({ opencodeShareSkills: 'no' });
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toBe('「Claude Code のスキルを共有」の値の形式が正しくありません');
+    expect((await json(await get('/api/settings'))).body.opencodeShareSkills).toBe(false);
   });
   it('opencode を有効にするスイッチ（ベータ）は、既定が切で、保存でき、真偽値でない値は断る', async () => {
     expect((await json(await get('/api/settings'))).body.opencodeEnabled).toBe(false);

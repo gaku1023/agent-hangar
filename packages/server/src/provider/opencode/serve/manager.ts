@@ -2,7 +2,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { judgeOpencodeVersion, type OpencodeVersionVerdict } from '../compat/version.ts';
+import { OPENCODE_NPM_INSTALL, OPENCODE_NPM_UNINSTALL_LEGACY } from '@agent-hangar/shared';
+import { MessageError, msg } from '../../../i18n/message.ts';
+import { judgeOpencodeVersion, opencodeVersionOf, type OpencodeVersionVerdict } from '../compat/version.ts';
 import { serveEnv, type ServeConfig } from './env.ts';
 import { LaunchQueue, retryOnLock } from './queue.ts';
 import type { ServeRecord, ServeRegistry } from './registry.ts';
@@ -86,6 +88,17 @@ export class OpencodeNotFoundError extends Error {
   constructor() {
     super('opencode was not found');
     this.name = 'OpencodeNotFoundError';
+  }
+}
+
+/**
+ * opencode が 1.x なので起動しない（#1009）。1.x の serve は /api/config に JSON で答えないので、起動しても必ず失敗する。
+ * 理由には npm の入れ替えの手順を 1 行で載せる（起動の失敗の理由は 1 行目だけが画面に出る）。
+ */
+export class OpencodeLegacyError extends MessageError {
+  constructor(version: string | null) {
+    super(msg('run.agent.legacy', { version: opencodeVersionOf(version ?? '') ?? '1.x', uninstall: OPENCODE_NPM_UNINSTALL_LEGACY, install: OPENCODE_NPM_INSTALL }));
+    this.name = 'OpencodeLegacyError';
   }
 }
 
@@ -221,7 +234,9 @@ export class ServeManager {
     const version = await deps.version().catch(() => null);
     const verdict = judgeOpencodeVersion(version);
     if (verdict !== 'verified') deps.onVersionNotice?.({ kind: 'opencode-version', version, verdict });
-    const env = serveEnv(bin, deps.env, undefined, { configContent: config.configContent });
+    // 1.x は API の形が違い、起動しても /api/config で必ず落ちる。serve を起動する前に、入れ替えの手順を添えて断る。
+    if (verdict === 'legacy') throw new OpencodeLegacyError(version);
+    const env = serveEnv(bin, deps.env, undefined, { configContent: config.configContent, claudeSkills: config.claudeSkills });
     const directory = serveDirectory(config.directory);
     const nonce = deps.secrets?.nonce();
     const password = nonce !== undefined ? deps.secrets!.password(nonce) : undefined;

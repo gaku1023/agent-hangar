@@ -81,6 +81,26 @@ describe('設定の opencode の面', () => {
     expect(within(section().querySelector('h3')!).getByRole('button', { name: 'エージェントで調査…' })).toBeInTheDocument();
   });
 
+  it('1.x と見つからないときは、版の行の下にコピーできる npm のコマンドを出す（#1009）', () => {
+    const command = 'npm uninstall -g opencode-ai\nnpm install -g @opencode/cli';
+    render(ui(props({ enabled: true, version: { kind: 'legacy', installed: '1.19.6', verified: '2.2.x', note: 'opencode 1.x には対応していません。2.x に更新してください。', command }, badge: { text: '未対応のバージョン', tone: 'warn' } })));
+    const line = section().querySelector('.cmd-line');
+    expect(line?.querySelector('code')?.textContent).toBe(command);
+    expect(within(line as HTMLElement).getByRole('button')).toBeInTheDocument();
+  });
+
+  it('「Claude Code のスキルを共有」を切り替えると opencodeShareSkills を保存する（#1010）', () => {
+    const onAction = vi.fn();
+    render(ui(props({ enabled: true }), onAction));
+    fireEvent.click(screen.getByRole('switch', { name: 'Claude Code のスキルを共有' }));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'settings.update', patch: { opencodeShareSkills: true } }));
+  });
+
+  it('コマンドが無い版の行には、コマンドの箱を出さない', () => {
+    render(ui(props({ enabled: true })));
+    expect(section().querySelector('.cmd-line')).toBeNull();
+  });
+
   it('版の調べる口は、古い・読めない・見つからないときだけ。押すと版の行の文を入れて開く', () => {
     const onAction = vi.fn();
     const note = 'このバージョンには対応していません。';

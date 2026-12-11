@@ -12,6 +12,7 @@ import { useT } from './primitives/language.tsx';
 import { Listbox } from './primitives/Listbox.tsx';
 import { collapseOut, fadeIn, fadeOut, growIn, motionOn } from './primitives/motionKit.ts';
 import { StepSlider } from './primitives/StepSlider.tsx';
+import { CommandLine } from './primitives/CommandLine.tsx';
 import { SetRow } from './primitives/SetRow.tsx';
 import { Switch } from './primitives/Switch.tsx';
 import { usePresence } from './primitives/usePresence.ts';
@@ -33,6 +34,7 @@ function OpencodeVersion(props: { version: OpencodeSettingsProps['version'] }) {
         </span>
       )}
       {v.note && <span className="oc-note" data-tone={v.kind === 'unverified' || v.kind === 'unknown' ? 'info' : 'warn'}>{v.note}</span>}
+      {v.command && <CommandLine command={v.command} />}
     </>
   );
 }
