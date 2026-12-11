@@ -5,9 +5,9 @@ import { asideOf } from '../lib/aside.ts';
 import { gitDetailRows, gitUnsafeFix, presentGitChip, presentGitFiles, type GitChipProps, type GitFilesView } from './git.ts';
 import { openForLabel, openLabel } from './editor.ts';
 import { baseName, splitLast } from '../lib/paths.ts';
-import { AGENT_DISPLAY_NAME, AGENT_UI_CAPS, DEFAULT_AGENT_KIND, liveOrPeerOf, stopReasonOf, translateEnglishOf, type LiveStatus, type NonDefaultAgentKind, type RunDto, type RunKind, type SessionDto, type SessionFilesDto, type SettingsDto, type StepCell, type StopReason, type TranscriptEvent, type Translate, type UiAction } from '@agent-hangar/shared';
+import { AGENT_DISPLAY_NAME, AGENT_UI_CAPS, DEFAULT_AGENT_KIND, liveOrPeerOf, stopReasonOf, translateEnglishOf, type LiveStatus, type NonDefaultAgentKind, type DeviceDto, type RunDto, type RunKind, type SessionDto, type SessionFilesDto, type SettingsDto, type StepCell, type StopReason, type TranscriptEvent, type Translate, type UiAction } from '@agent-hangar/shared';
 import { defaultSessionView } from '../mediator/sessionView.ts';
-import type { State } from '../mediator/types.ts';
+import type { State, TryNow } from '../mediator/types.ts';
 import { finishedReplies, pendingAskTexts } from './termReplies.ts';
 import { accountOfSession, aliveRunOf, artifactsOf, currentRunOf, eventsKey, hasMultipleAccounts, hasRunOf, outsideOpenOf, tabsOf, type Store } from '../store/store.ts';
 import { DEFAULT_DAYS, EXTEND_TO, transcriptMark } from './retention.ts';
@@ -171,14 +171,19 @@ export type SessionProps = { id: string; name: string; parent: ParentLink | null
 /** セッション画面の git。 */
 export type SessionGitView = { chip: GitChipProps | null; files: GitFilesView };
 
-export type SessionActionId = 'openEditor' | 'resume' | 'resumeHere' | 'openTerminal' | 'attach' | 'adopt' | 'regenerate' | 'promote' | 'copyAddress' | 'copyId' | 'stop';
+export type SessionActionId = 'tryNow' | 'openEditor' | 'resume' | 'resumeHere' | 'openTerminal' | 'attach' | 'adopt' | 'regenerate' | 'promote' | 'copyAddress' | 'copyId' | 'stop';
 /**
  * 操作の 1 つ。
  * disabled は押せない理由（押せるなら null）、note は下に添える 1 行。
  * danger は取り消せない操作。
  */
 /** note は項目の下に出す補足（副作用を言うものだけ）。title は画面に出さず、項目の title に入れる補足。 */
-export type SessionAction = { id: SessionActionId; label: string; disabled: string | null; note: string | null; title?: string | null; danger?: boolean };
+export type SessionAction = { id: SessionActionId; label: string; disabled: string | null; note: string | null; title?: string | null; danger?: boolean;
+  /** 今すぐ試すの行き先の PC の名前。ほかの PC で再開するときだけ持ち、見出しではボタンと一体のバッジにする（試作 paused-try-now v3 の H）。この PC なら null。 */
+  device?: string | null;
+  /** 文字の前に回る印を添える（今すぐ試すの送信中）。 */
+  spin?: boolean;
+};
 export type SessionActions = { primary: SessionAction; menu: SessionAction[] };
 /**
  * 変更したファイルの 1 行。
@@ -307,7 +312,25 @@ const openEditor = (label: string): SessionAction => ({ id: 'openEditor', label,
 export type ActionFacts = Pick<SessionProps, 'run' | 'live' | 'lock' | 'remoteOnly' | 'hasTranscript' | 'canResume' | 'canResumeHere' | 'outsideOpen' | 'canPromote' | 'gone' | 'summaryPending' | 'summaryError' | 'fromScratch' | 'noRoot' | 'newerElsewhere'> & {
   /** 要約エンジンが「使わない」。作り直しをサーバが受け付けないので、項目を出さない（冒頭の 1 枚の canRegenerate と同じ）。省けば使うものとして扱う。 */
   summaryOff?: boolean;
+  /** Paused の会話の「今すぐ試す」（tryNowOf）。Paused でなければ省くか null。 */
+  tryNow?: TryNowFacts | null;
 };
+
+/** 今すぐ試すの事実。device は最後に動いた PC（この PC なら null）、phase は今の Paused に対する送信の状態。 */
+export type TryNowFacts = { device: string | null; phase: TryNow['phase'] | null };
+
+/**
+ * Paused の会話の今すぐ試す（ホームの行と同じ送信、session.tryNow）。
+ * 行き先はサーバと同じく最後の run の PC（SessionDto.lastDevice）で、名前は devices から引く。引けなければ null（バッジを出さない）。
+ * 送信の状態は、押した時点の Paused（setAt）と今の Paused が同じものだけを使う（ホームの returningCards と同じ）。
+ */
+export function tryNowOf(s: Pick<SessionDto, 'id' | 'state' | 'lastDevice'>, devices: readonly Pick<DeviceDto, 'id' | 'name'>[], tryNows: readonly TryNow[]): TryNowFacts | null {
+  if (s.state?.status !== 'paused') return null;
+  const setAt = s.state.setAt ?? null;
+  const device = s.lastDevice ? devices.find((d) => d.id === s.lastDevice)?.name ?? null : null;
+  const phase = tryNows.find((x) => x.sessionId === s.id && x.pausedAt === setAt)?.phase ?? null;
+  return { device, phase };
+}
 
 /**
  * 見出しの行の操作（試作 session-layout-v2.html の A1 と、状態ごとの操作の表）。
@@ -347,13 +370,18 @@ export function sessionActions(f: ActionFacts, t: Translate, editorLabel: string
       ...(alive ? [{ id: 'stop', label: t('session.action.stop'), disabled: null, note: null, danger: true } satisfies SessionAction] : []),
     ] };
   }
-  if (f.lock || f.remoteOnly || f.newerElsewhere) {
+  const settled: SessionActions = f.lock || f.remoteOnly || f.newerElsewhere
     // いつも押せる。この PC にプロジェクトのフォルダが無ければ、押すと場所の指定を開く（View が noRoot を見て振り分ける、resumeHere.ts）。
     // ほかの PC で実行中でも押せる。押すと、停止して引き継ぐ確認の 1 枚が出る。
-    const here: SessionAction = { id: 'resumeHere', label: t('session.action.resumeHere'), disabled: null, note: null };
-    return { primary: here, menu: [resume, editor, ...regenerate, ...promote, copyAddress, copyId] };
-  }
-  return { primary: resume, menu: [editor, ...regenerate, ...promote, copyAddress, copyId] };
+    ? { primary: { id: 'resumeHere', label: t('session.action.resumeHere'), disabled: null, note: null }, menu: [resume, editor, ...regenerate, ...promote, copyAddress, copyId] }
+    : { primary: resume, menu: [editor, ...regenerate, ...promote, copyAddress, copyId] };
+  // Paused の会話は、今すぐ試すを主にし、もとの主の操作はメニューの先頭へ移す。
+  // ほかの PC で実行中（生きたロック）の会話は、サーバが実行中として断るので出さない。
+  const tn = f.tryNow;
+  if (!tn || (f.lock && !f.lock.stale)) return settled;
+  const sending = tn.phase === 'sending';
+  const tryNow: SessionAction = { id: 'tryNow', label: t(sending ? 'home.tryNow.sending' : tn.phase === 'failed' ? 'home.tryNow.retry' : 'home.tryNow.action'), disabled: sending ? t('home.tryNow.sending') : null, note: null, device: tn.device, ...(sending ? { spin: true } : {}) };
+  return { primary: tryNow, menu: [settled.primary, ...settled.menu] };
 }
 
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
@@ -711,5 +739,5 @@ export function presentSession(state: State, store: Store, now: number, id: stri
     peerChat: isPeerChatCandidate(s) ? { watch: true, view: presentPeerChat(store, id, t), card: presentPeerCard(store, id, t, { now, clock: (ts) => when(ts).slice(0, 5) }), toc: presentPeerToc(store, id, t, { clock: when }), ...(store.peerChat[id]?.phase === 'fallback' && store.peerChat[id]?.fallback === 'worker-outdated' ? { workerOutdated: true } : {}) } : { watch: false, view: null },
   };
   props.endedLine = run !== null || agentKind === null ? null : pending ? AGENT_TEXT[agentKind].endedPending : props.canResume ? AGENT_TEXT[agentKind].endedLine : null;
-  return { ...props, actions: sessionActions({ ...props, summaryOff }, t, openLabel(t, store.settings)) };
+  return { ...props, actions: sessionActions({ ...props, summaryOff, tryNow: gone ? null : tryNowOf(s, store.devices, state.tryNows) }, t, openLabel(t, store.settings)) };
 }

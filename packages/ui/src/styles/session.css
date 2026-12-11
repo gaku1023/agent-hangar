@@ -149,3 +149,9 @@ a.chip { color: var(--accent); text-decoration: none; }
 .spawned-pill .dot:not([data-reason]) { width: 6px; height: 6px; }
 .spawned-pill:hover { color: var(--accent); text-decoration: none; }
 .session-reason > .btn { flex: none; }
+/* 主の操作の塊。今すぐ試すがほかの PC で再開するときだけ、行き先の PC のバッジを左に付けてボタンとつなぐ（試作 paused-try-now v3 の H）。 */
+.primary-unit { display: inline-flex; align-items: stretch; flex: none; min-width: 0; }
+.try-device { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0 calc(var(--u) * 2.5) 0 calc(var(--u) * 3); white-space: nowrap; overflow: hidden; border-radius: var(--r-pill) 0 0 var(--r-pill); background: var(--accent-soft); color: var(--accent); font-size: var(--fs-sm); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.try-device-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.6; }
+.primary-unit:has(> .try-device) > .btn { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.btn-primary > .btn-spin { border-color: color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }

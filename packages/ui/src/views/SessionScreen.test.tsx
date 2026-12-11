@@ -1231,3 +1231,26 @@ describe('終わった opencode の会話の 1 行（C7、試作の E1）', () =
     });
   });
 });
+describe('Paused の会話の今すぐ試す', () => {
+  const TN = (props: SessionProps & { tryNow: { device: string | null; phase: 'sending' | 'sent' | 'failed' | null } }) => <SessionScreen {...props} actions={sessionActions(props, ja)} />;
+  it('ほかの PC で再開するときは、行き先の PC のバッジをボタンの左に付け、押すと session.tryNow を送る', () => {
+    const onAction = vi.fn();
+    const { container } = render(<ActionRoot onAction={onAction}><TN {...base} tryNow={{ device: 'Windows', phase: null }} /></ActionRoot>);
+    const unit = container.querySelector('.page-head .primary-unit');
+    expect(unit?.querySelector('.try-device')?.textContent).toBe('Windows');
+    fireEvent.click(screen.getByRole('button', { name: /今すぐ試す/ }));
+    expect(onAction).toHaveBeenCalledWith({ type: 'session.tryNow', id: base.id });
+  });
+  it('この PC で再開するときは、バッジを付けない', () => {
+    const { container } = render(<ActionRoot onAction={() => {}}><TN {...base} tryNow={{ device: null, phase: null }} /></ActionRoot>);
+    expect(container.querySelector('.try-device')).toBeNull();
+    expect(screen.getByRole('button', { name: /今すぐ試す/ })).toBeTruthy();
+  });
+  it('送信中は回る印を出し、押しても送らない', () => {
+    const onAction = vi.fn();
+    const { container } = render(<ActionRoot onAction={onAction}><TN {...base} tryNow={{ device: 'Windows', phase: 'sending' }} /></ActionRoot>);
+    expect(container.querySelector('.primary-unit .btn-spin')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /送信中/ }));
+    expect(onAction).not.toHaveBeenCalled();
+  });
+});
