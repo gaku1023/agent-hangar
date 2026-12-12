@@ -24,7 +24,7 @@ describe('Paused の会話画面の「今すぐ試す」', () => {
   });
   it('ほかの PC で実行中（生きたロック）と、この PC で作業中のときは出さない', () => {
     expect(sessionActions({ ...base, lock, canResume: false, canResumeHere: true, tryNow: { device: 'Windows', phase: null } }, ja).primary.id).toBe('resumeHere');
-    expect(sessionActions({ ...base, live: 'running', tryNow: { device: null, phase: null } }, ja).primary.id).toBe('openEditor');
+    expect(sessionActions({ ...base, live: 'busy', tryNow: { device: null, phase: null } }, ja).primary.id).toBe('openEditor');
   });
   it('この PC で待機中（idle）の会話は、今すぐ試すを主にし、エディタで開くはメニューの先頭へ移る', () => {
     const a = sessionActions({ ...base, live: 'idle', run: { alive: true } as ActionFacts['run'], tryNow: { device: null, phase: null } }, ja);
