@@ -671,7 +671,8 @@ export function getProject(db: Db, deviceId: string, live: LiveSessionDto[], id:
   return r ? toProjectDto(r, db, new Set(live.map((l) => l.sessionId)), sameFolderPairs(db, deviceId)) : null;
 }
 
-const accountIn = (launchParams: string | null): string | null => {
+/** run の起動の値（launch_params）に記録したアカウントの id。記録の無い run（最初のアカウント）は null。 */
+export const accountIn = (launchParams: string | null): string | null => {
   if (!launchParams) return null;
   try {
     const a = (JSON.parse(launchParams) as { account?: unknown } | null)?.account;
