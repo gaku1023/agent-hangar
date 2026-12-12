@@ -1,5 +1,6 @@
-import { newId, utteranceHead } from '@agent-hangar/shared';
+import { newId, PRIMARY_ACCOUNT_ID, utteranceHead } from '@agent-hangar/shared';
 import type { Db } from '../db/open.ts';
+import { accountIn } from '../db/queries.ts';
 import { touchRow } from '../db/notify.ts';
 import { pathRefId } from '../db/pathRef.ts';
 import { upsertShared } from '../db/shared.ts';
@@ -342,11 +343,28 @@ function writeActivity(db: Db, sessionId: string, reset: boolean, fold: (prev: A
   return asked;
 }
 
+/**
+ * 使用制限が、会話の今のアカウントとは別のアカウントのものか。
+ * 使用制限はアカウントに付く。当たった後にアカウントを切り替えて再開すると、Claude Code は本文を新しい ID へ写し、写しの末尾に元のアカウントの使用制限の行が残る。
+ * hangar は写しを先頭から読み直すので、そのままでは新しいアカウントの会話が使用制限で止まって見え、ヘッダの計器もそのアカウントの枠を満杯に出す。
+ * 当たった時刻に動いていた run と、その後に同じ PC で始めた最後の run のアカウントが違えば、別のアカウントの使用制限とみなす。
+ */
+function limitOfOtherAccount(db: Db, sessionId: string, hitAt: number): boolean {
+  const atHit = stmt(db, 'select device_id, launch_params from runs where session_id = ? and deleted_at is null and started_at <= ? order by started_at desc, id desc limit 1')
+    .get(sessionId, hitAt) as { device_id: string; launch_params: string | null } | undefined;
+  if (!atHit) return false;
+  const later = stmt(db, 'select launch_params from runs where session_id = ? and device_id = ? and deleted_at is null and started_at > ? order by started_at desc, id desc limit 1')
+    .get(sessionId, atHit.device_id, hitAt) as { launch_params: string | null } | undefined;
+  if (!later) return false;
+  return (accountIn(atHit.launch_params) ?? PRIMARY_ACCOUNT_ID) !== (accountIn(later.launch_params) ?? PRIMARY_ACCOUNT_ID);
+}
+
 /** 使用制限で止まっているかをまとめて書く。作り直しでは先頭からまとめ直す。 */
 function writeLimit(db: Db, sessionId: string, reset: boolean, fold: (prev: Limit | null) => Limit | null): void {
   const saved = reset ? undefined : (stmt(db, 'select kind, resets_at, auto, hit_at from session_limits where session_id = ?').get(sessionId) as { kind: Limit['kind']; resets_at: number; auto: number; hit_at: number } | undefined);
   const start: Limit | null = saved ? { kind: saved.kind, resetsAt: saved.resets_at, auto: saved.auto === 1, hitAt: saved.hit_at } : null;
-  const next = fold(start);
+  const folded = fold(start);
+  const next = folded !== null && limitOfOtherAccount(db, sessionId, folded.hitAt) ? null : folded;
   if (!reset && next === start) return;
   if (next === null) stmt(db, 'delete from session_limits where session_id = ?').run(sessionId);
   else stmt(db, `insert into session_limits (session_id, kind, resets_at, auto, hit_at) values (?,?,?,?,?)

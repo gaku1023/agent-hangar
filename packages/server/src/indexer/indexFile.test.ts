@@ -529,6 +529,41 @@ describe('使用制限（session_limits）', () => {
     expect(limit(r.sessionId)).toBeUndefined();
   });
 
+  describe('アカウントの切り替え', () => {
+    const run = (sessionId: string, id: string, startedAt: number, account: string | null) => db.prepare(`insert into runs (id, session_id, device_id, kind, tmux_name, launch_params, started_at, heartbeat_at, updated_at, origin_device)
+      values (?, ?, ?, 'resume', 't', ?, ?, ?, ?, ?)`).run(id, sessionId, DEV, JSON.stringify(account ? { account } : {}), startedAt, startedAt, startedAt, DEV);
+    const hitAt = Date.parse('2026-09-01T12:20:00.000Z');
+
+    it('当たった後に別のアカウントで動かし直した会話では、写しの本文に残る使用制限の行を行にしない', () => {
+      const r = indexFile(db, alphaMain(), { deviceId: DEV });
+      run(r.sessionId, 'r1', hitAt - 60_000, 'acct-a');
+      run(r.sessionId, 'r2', hitAt + 60_000, 'acct-b');
+      appendJson(alphaMain().path, limitHit());
+      indexFile(db, alphaMain(), { deviceId: DEV, indexerVersion: INDEXER_VERSION + 1 });
+      expect(limit(r.sessionId)).toBeUndefined();
+    });
+
+    it('同じアカウントで動かし直した会話と、当たった run のままの会話では残す', () => {
+      const r = indexFile(db, alphaMain(), { deviceId: DEV });
+      run(r.sessionId, 'r1', hitAt - 60_000, 'acct-a');
+      appendJson(alphaMain().path, limitHit());
+      indexFile(db, alphaMain(), { deviceId: DEV });
+      expect(limit(r.sessionId)).toMatchObject({ kind: 'five_hour' });
+      run(r.sessionId, 'r2', hitAt + 60_000, 'acct-a');
+      indexFile(db, alphaMain(), { deviceId: DEV, indexerVersion: INDEXER_VERSION + 1 });
+      expect(limit(r.sessionId)).toMatchObject({ kind: 'five_hour' });
+    });
+
+    it('記録の無い run（最初のアカウント）から別のアカウントへ切り替えたときも外す', () => {
+      const r = indexFile(db, alphaMain(), { deviceId: DEV });
+      run(r.sessionId, 'r1', hitAt - 60_000, null);
+      run(r.sessionId, 'r2', hitAt + 60_000, 'acct-b');
+      appendJson(alphaMain().path, limitHit());
+      indexFile(db, alphaMain(), { deviceId: DEV, indexerVersion: INDEXER_VERSION + 1 });
+      expect(limit(r.sessionId)).toBeUndefined();
+    });
+  });
+
   it('サブエージェントの本文の使用制限は、主線の行にしない', () => {
     const r = indexFile(db, alphaMain(), { deviceId: DEV });
     indexFile(db, alphaSub(), { deviceId: DEV });
