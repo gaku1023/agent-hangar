@@ -22,9 +22,15 @@ describe('Paused の会話画面の「今すぐ試す」', () => {
     expect(sessionActions({ ...base, tryNow: { device: null, phase: 'sending' } }, ja).primary.disabled).not.toBeNull();
     expect(sessionActions({ ...base, tryNow: { device: null, phase: 'failed' } }, ja).primary).toMatchObject({ id: 'tryNow', label: 'もう一度試す', disabled: null });
   });
-  it('ほかの PC で実行中（生きたロック）と、この PC で実行中のときは出さない', () => {
+  it('ほかの PC で実行中（生きたロック）と、この PC で作業中のときは出さない', () => {
     expect(sessionActions({ ...base, lock, canResume: false, canResumeHere: true, tryNow: { device: 'Windows', phase: null } }, ja).primary.id).toBe('resumeHere');
-    expect(sessionActions({ ...base, live: 'idle', tryNow: { device: null, phase: null } }, ja).primary.id).toBe('openEditor');
+    expect(sessionActions({ ...base, live: 'busy', tryNow: { device: null, phase: null } }, ja).primary.id).toBe('openEditor');
+  });
+  it('この PC で待機中（idle）の会話は、今すぐ試すを主にし、エディタで開くはメニューの先頭へ移る', () => {
+    const a = sessionActions({ ...base, live: 'idle', run: { alive: true } as ActionFacts['run'], tryNow: { device: null, phase: null } }, ja);
+    expect(a.primary).toMatchObject({ id: 'tryNow', device: null });
+    expect(a.menu[0]?.id).toBe('openEditor');
+    expect(a.menu.map((m) => m.id)).toContain('stop');
   });
   it('途絶えたロックの会話は、今すぐ試すを出す', () => {
     expect(sessionActions({ ...base, lock: { ...lock, stale: true }, canResume: false, canResumeHere: true, tryNow: { device: 'Windows', phase: null } }, ja).primary.id).toBe('tryNow');

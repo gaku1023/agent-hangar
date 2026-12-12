@@ -360,11 +360,21 @@ export function sessionActions(f: ActionFacts, t: Translate, editorLabel: string
   const copyAddress: SessionAction = { id: 'copyAddress', label: t('session.action.copyAddress'), disabled: null, note: null };
   // claude -r に渡す Claude Code のセッション ID（providerSessionId）だけ。宛先の 1 行の session_id は hangar の ID で、claude -r では開けない。
   const copyId: SessionAction = { id: 'copyId', label: t('session.action.copyId'), disabled: null, note: null };
+  // Paused の会話の今すぐ試す。押した後の送信中・失敗も同じ 1 つで表す。
+  const tn = f.tryNow;
+  const tryNowAction = (t2: TryNowFacts): SessionAction => {
+    const sending = t2.phase === 'sending';
+    return { id: 'tryNow', label: t(sending ? 'home.tryNow.sending' : t2.phase === 'failed' ? 'home.tryNow.retry' : 'home.tryNow.action'), disabled: sending ? t('home.tryNow.sending') : null, note: null, device: t2.device, ...(sending ? { spin: true } : {}) };
+  };
   if (running) {
     const alive = f.run?.alive === true;
     const outside: SessionAction[] = f.outsideOpen === 'attach' ? [{ id: 'attach', label: t('session.action.attach'), disabled: null, note: null, title: t('session.action.attachNote') }]
       : f.outsideOpen === 'adopt' ? [{ id: 'adopt', label: t('session.action.adopt'), disabled: null, note: t('session.action.adoptNote') }] : [];
-    return { primary: editor, menu: [
+    // Paused にした後も claude が待機している会話は、サーバが入力欄へ渡せる（schedule/launch.ts、idle なら渡し作業中なら busy）。
+    // 待機中だけ今すぐ試すを主にし、エディタで開くはメニューの先頭へ移す。
+    const waiting = tn && f.live === 'idle';
+    return { primary: waiting ? tryNowAction(tn) : editor, menu: [
+      ...(waiting ? [editor] : []),
       ...(alive ? [{ id: 'openTerminal', label: t('session.action.openTerminal'), disabled: null, note: null, title: t('session.action.openTerminalNote') } satisfies SessionAction] : []),
       ...outside, ...regenerate, ...promote, copyAddress, copyId,
       ...(alive ? [{ id: 'stop', label: t('session.action.stop'), disabled: null, note: null, danger: true } satisfies SessionAction] : []),
@@ -377,11 +387,8 @@ export function sessionActions(f: ActionFacts, t: Translate, editorLabel: string
     : { primary: resume, menu: [editor, ...regenerate, ...promote, copyAddress, copyId] };
   // Paused の会話は、今すぐ試すを主にし、もとの主の操作はメニューの先頭へ移す。
   // ほかの PC で実行中（生きたロック）の会話は、サーバが実行中として断るので出さない。
-  const tn = f.tryNow;
   if (!tn || (f.lock && !f.lock.stale)) return settled;
-  const sending = tn.phase === 'sending';
-  const tryNow: SessionAction = { id: 'tryNow', label: t(sending ? 'home.tryNow.sending' : tn.phase === 'failed' ? 'home.tryNow.retry' : 'home.tryNow.action'), disabled: sending ? t('home.tryNow.sending') : null, note: null, device: tn.device, ...(sending ? { spin: true } : {}) };
-  return { primary: tryNow, menu: [settled.primary, ...settled.menu] };
+  return { primary: tryNowAction(tn), menu: [settled.primary, ...settled.menu] };
 }
 
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
