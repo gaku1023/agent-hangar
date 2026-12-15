@@ -1480,6 +1480,14 @@ describe('アカウントのディレクトリと tmux サーバの環境（tmux
     expect(asked[0]![1]).toContain(path.join(home, 'quick-sessions'));
     expect(asked[1]).toEqual([null, cwd]);
   });
+  it('addDirs（空白は除く）も信頼の頼みに添える', async () => {
+    const asked: string[][] = [];
+    const c = capture();
+    const rm = make({ tmux: c.t, trustFolder: (_dir, _at, addDirs) => { asked.push(addDirs); } });
+    await rm.start({ projectId: 'p1', addDirs: [' /x/core ', ''] });
+    await rm.start({ projectId: 'p1' });
+    expect(asked).toEqual([['/x/core'], []]);
+  });
   it('信頼を書けなくても起動は止めない', async () => {
     const c = capture();
     const r = await make({ tmux: c.t, trustFolder: () => { throw new Error('locked'); } }).start({ scratch: true });

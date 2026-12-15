@@ -206,6 +206,23 @@ export function untrustedFolders(file: string, dirs: string[]): string[] | null 
   return [...new Set(dirs.map((d) => trustKeyOf(d)))].filter((k) => !isTrusted(projects, k));
 }
 
+/**
+ * dirs のうち、親（自分は含めない）のどれかが hasTrustDialogAccepted: true で信頼済みのもの。ファイル（かディレクトリのフォルダ）が無ければ空。読むだけで書かない。
+ * --add-dir のフォルダは親の信頼では通らず、そのフォルダ自身の信頼を見るので、信頼済みの親の下のものにだけ自身の信頼を書くために使う。
+ */
+export function dirsUnderTrustedParent(file: string, dirs: string[]): string[] {
+  if (parentMissing(file)) return [];
+  const realFile = resolveRealFile(file);
+  if (!fs.existsSync(realFile)) return [];
+  const projects = projectsOf(readJsonObject(realFile));
+  return dirs.filter((d) => {
+    for (let k = path.posix.dirname(trustKeyOf(d)), prev = ''; k !== prev; prev = k, k = path.posix.dirname(k)) {
+      if (isTrusted(projects, k)) return true;
+    }
+    return false;
+  });
+}
+
 export type TrustResult = {
   /** 実際に書いたファイル。リンクだったときは実体の側。 */
   file: string;
