@@ -4448,6 +4448,10 @@ HTTP の層は `packages/server/src/http/` にある。
 サーバは 127.0.0.1 にだけバインドする。
 API と MCP は、`~/.agent-hangar/token`（権限 0600）に置いたローカルトークンを Bearer で要求する。
 
+`--add-dir` に渡したフォルダは、作業フォルダと違い、親の信頼では通らず、そのフォルダ自身の `hasTrustDialogAccepted` を引く（2026-12-15、親の `~/workspace` が true でも、まだ信頼していない `hiro-core` を `add_dirs` で渡すと「Adding a new directory」の確認で止まった）。
+そこで、起動の直前に `trustAddDirsBeforeLaunch`（`projects/folderTrust.ts`）が、渡したフォルダのうち、親のどれかが起動するアカウントの `.claude.json` で true のものにだけ、そのフォルダ自身の true を書く。
+親が信頼済みでない場所のフォルダには書かず、claude がいつもどおり確認を出す（hangar が勝手に信頼を広げない）。MCP の `create_session`、予約の新しい会話、画面の新規ダイアログのどれでも同じ経路を通る。
+
 #### 鍵付きの入口
 
 UI を初めて開くときは、鍵を載せた入口の URL を使う。

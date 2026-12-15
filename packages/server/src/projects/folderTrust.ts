@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { WorkspaceTrustDto } from '@agent-hangar/shared';
-import { claudeJsonFor, trustFolders, untrustedFolders } from '../provider/claude-code/config/claudeJson.ts';
+import { claudeJsonFor, dirsUnderTrustedParent, trustFolders, untrustedFolders } from '../provider/claude-code/config/claudeJson.ts';
 import { isUnder, samePath } from '../platform/paths.ts';
 import { hasWorkspaceRoot, normalizeDir } from './registry.ts';
 import { legacyScratchRoot, quickSessionsRoot } from './scratch.ts';
@@ -97,6 +97,19 @@ export function trustBeforeLaunch(deps: FolderTrustDeps, configDir: string | nul
   const dirs = launchTrustDirs(cwd, trustedPlaces({ hangarHome: deps.hangarHome, trustedWorkspace: deps.trustedWorkspace() }));
   if (dirs.length === 0) return [];
   return trustFolders(claudeJsonFor(configDir, deps.homeDir), dirs, { backupDir: path.join(deps.hangarHome, 'backups') }).added;
+}
+
+/**
+ * --add-dir に渡すフォルダを、起動するアカウントの .claude.json で信頼済みにする。
+ * claude は --add-dir のフォルダを、親の信頼ではなくそのフォルダ自身の信頼で引き、無ければ確認を出して会話が止まる。
+ * 親（projects の hasTrustDialogAccepted: true の鍵）が信頼済みのフォルダにだけ書く。信頼済みの親の下に無いフォルダは、今までどおり claude が確認を出す。
+ */
+export function trustAddDirsBeforeLaunch(deps: Pick<FolderTrustDeps, 'hangarHome' | 'homeDir'>, configDir: string | null, addDirs: string[]): string[] {
+  if (addDirs.length === 0) return [];
+  const file = claudeJsonFor(configDir, deps.homeDir);
+  const dirs = dirsUnderTrustedParent(file, addDirs);
+  if (dirs.length === 0) return [];
+  return trustFolders(file, dirs, { backupDir: path.join(deps.hangarHome, 'backups') }).added;
 }
 
 /**

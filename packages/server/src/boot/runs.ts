@@ -4,7 +4,7 @@ import { AGENT_KINDS, isQuietStatus, orchestratorLineage, orchestratorOf, peerLa
 import { AccountAuth } from '../provider/claude-code/config/accountAuth.ts';
 import { AccountStore } from '../config/accounts.ts';
 import { claudeJsonFor, claudeJsonPath } from '../provider/claude-code/config/claudeJson.ts';
-import { trustBeforeLaunch, trustedWorkspaceOf, trustWorkspaceFolders } from '../projects/folderTrust.ts';
+import { trustAddDirsBeforeLaunch, trustBeforeLaunch, trustedWorkspaceOf, trustWorkspaceFolders } from '../projects/folderTrust.ts';
 import { DEVICE_TOUCH_MS, measureShellHook, touchDevice } from '../config/devicePresence.ts';
 import { collectDeviceStatus, DEVICE_STATUS_MS, liveStatusSources, OPENCODE_STATUS_MAX_AGE_MS, opencodeStatusFeed, refreshDeviceStatus } from '../config/deviceStatus.ts';
 import { VERSION } from './options.ts';
@@ -226,7 +226,11 @@ export function bootRuns(
     // 統括の会話の起動の指定（専用の cwd、モデル、effort、役の文、permissions）は、起動するたびに今の設定を読む。
     orchestrator: () => orchestratorOf(settings.current.orchestrator),
     orchestratorPersona: () => activePersona(voiceOf(settings.current.voice)),
-    trustFolder: (configDir, cwd) => { trustBeforeLaunch({ hangarHome: home.home, homeDir: os.homedir(), trustedWorkspace: () => trustedWorkspaceOf(settings.current) }, configDir, cwd); },
+    trustFolder: (configDir, cwd, addDirs) => {
+      const deps = { hangarHome: home.home, homeDir: os.homedir(), trustedWorkspace: () => trustedWorkspaceOf(settings.current) };
+      trustBeforeLaunch(deps, configDir, cwd);
+      trustAddDirsBeforeLaunch(deps, configDir, addDirs);
+    },
   });
   // 区切り（Done、Archived）を付けたセッションが休みになったら、Claude を止める。Paused は戻ってくる会話なので止めない。
   // 止める候補があれば、登録はコピーではなく、その場で読み直す。打ったばかりの発言で作業中に変わった会話を、古いコピーのまま止めないためである。

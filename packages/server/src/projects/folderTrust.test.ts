@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { posixIt } from '../../test/platform.ts';
 import { trustKeyOf } from '../provider/claude-code/config/claudeJson.ts';
-import { launchTrustDirs, trustBeforeLaunch, trustedPlaces, trustedWorkspaceOf, trustWorkspaceFolders, workspaceTrustDirs } from './folderTrust.ts';
+import { launchTrustDirs, trustAddDirsBeforeLaunch, trustBeforeLaunch, trustedPlaces, trustedWorkspaceOf, trustWorkspaceFolders, workspaceTrustDirs } from './folderTrust.ts';
 
 let root: string;
 let home: string;
@@ -216,5 +216,78 @@ describe('trustWorkspaceFolders', () => {
     expect(fs.existsSync(none)).toBe(false);
     expect(fs.readFileSync(broken, 'utf8')).toBe('{ broken');
     expect((JSON.parse(fs.readFileSync(ok, 'utf8')) as { projects: Record<string, unknown> }).projects[repoKey]).toEqual({ hasTrustDialogAccepted: true });
+  });
+});
+
+describe('trustAddDirsBeforeLaunch（--add-dir）', () => {
+  const deps = () => ({ hangarHome: home, homeDir: path.join(root, 'user'), trustedWorkspace: () => null });
+  const setup = (projects: Record<string, unknown>) => {
+    fs.mkdirSync(path.join(root, 'user'), { recursive: true });
+    const file = path.join(root, 'user', '.claude.json');
+    fs.writeFileSync(file, JSON.stringify({ numStartups: 1, projects }));
+    return file;
+  };
+  const read = (file: string) => (JSON.parse(fs.readFileSync(file, 'utf8')) as { numStartups: number; projects: Record<string, { hasTrustDialogAccepted?: boolean }> });
+
+  it('信頼済みの親の下のフォルダは、そのフォルダ自身を信頼済みにして書く', () => {
+    const ws = path.join(root, 'workspace');
+    const core = path.join(ws, 'hiro-core');
+    fs.mkdirSync(core, { recursive: true });
+    const file = setup({ [trustKeyOf(ws)]: { hasTrustDialogAccepted: true } });
+    const added = trustAddDirsBeforeLaunch(deps(), null, [core]);
+    expect(added).toEqual([trustKeyOf(core)]);
+    const j = read(file);
+    expect(j.numStartups).toBe(1);
+    expect(j.projects[trustKeyOf(core)]).toEqual({ hasTrustDialogAccepted: true });
+    expect(j.projects[trustKeyOf(ws)]).toEqual({ hasTrustDialogAccepted: true });
+  });
+
+  it('信頼済みの親の下に無いフォルダは書かない（勝手に信頼しない）', () => {
+    const ws = path.join(root, 'workspace');
+    const other = path.join(root, 'elsewhere', 'repo');
+    fs.mkdirSync(ws, { recursive: true });
+    fs.mkdirSync(other, { recursive: true });
+    const file = setup({ [trustKeyOf(ws)]: { hasTrustDialogAccepted: true } });
+    const before = fs.readFileSync(file, 'utf8');
+    expect(trustAddDirsBeforeLaunch(deps(), null, [other])).toEqual([]);
+    expect(fs.readFileSync(file, 'utf8')).toBe(before);
+  });
+
+  it('親の行が false なら信頼済みの親とは見ない', () => {
+    const ws = path.join(root, 'workspace');
+    const core = path.join(ws, 'hiro-core');
+    fs.mkdirSync(core, { recursive: true });
+    setup({ [trustKeyOf(ws)]: { hasTrustDialogAccepted: false } });
+    expect(trustAddDirsBeforeLaunch(deps(), null, [core])).toEqual([]);
+  });
+
+  it('混ぜて渡したら、信頼済みの親の下のものだけ書く', () => {
+    const ws = path.join(root, 'workspace');
+    const a = path.join(ws, 'a');
+    const out = path.join(root, 'out');
+    fs.mkdirSync(a, { recursive: true });
+    fs.mkdirSync(out, { recursive: true });
+    const file = setup({ [trustKeyOf(ws)]: { hasTrustDialogAccepted: true } });
+    expect(trustAddDirsBeforeLaunch(deps(), null, [a, out])).toEqual([trustKeyOf(a)]);
+    expect(read(file).projects[trustKeyOf(out)]).toBeUndefined();
+  });
+
+  it('configDir を渡せば、そのアカウントの .claude.json を見る', () => {
+    const ws = path.join(root, 'workspace');
+    const core = path.join(ws, 'core');
+    fs.mkdirSync(core, { recursive: true });
+    const dir = path.join(root, 'acct');
+    fs.mkdirSync(dir);
+    const file = path.join(dir, '.claude.json');
+    fs.writeFileSync(file, JSON.stringify({ projects: { [trustKeyOf(ws)]: { hasTrustDialogAccepted: true } } }));
+    expect(trustAddDirsBeforeLaunch(deps(), dir, [core])).toEqual([trustKeyOf(core)]);
+  });
+
+  it('設定ファイルが無ければ何もしない・空の指定でも何もしない', () => {
+    const core = path.join(root, 'core');
+    fs.mkdirSync(core);
+    expect(trustAddDirsBeforeLaunch(deps(), null, [core])).toEqual([]);
+    setup({});
+    expect(trustAddDirsBeforeLaunch(deps(), null, [])).toEqual([]);
   });
 });
