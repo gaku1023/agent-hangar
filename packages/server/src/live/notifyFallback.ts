@@ -47,9 +47,16 @@ export type NotifyFallbackDeps = {
   maxWaitMs?: number;
 };
 
-/** 返答の頭の 1 文。Markdown の飾りとコードの塊を外し、最初の行の最初の文で切る。INTENT_MAX を越えたら切って … を付ける。 */
+/** 頭の 1 文がこの字数に満たないとき、次の文もつなぐ。「使います。」だけの通知では何の話か分からないためである（2026-12-16）。 */
+export const SENTENCE_MIN = 12;
+
+/**
+ * 返答の頭の 1 文。Markdown の飾りとコードの塊を外し、行ごとに最初の文で切る。
+ * 短い文（SENTENCE_MIN 字未満）なら、次の文（次の行の最初の文）を、足りるまでつなぐ。INTENT_MAX を越えたら切って … を付ける。
+ */
 export function firstSentence(text: string): string | null {
   const lines = text.replace(/```[\s\S]*?(```|$)/g, '\n').split('\n');
+  let out = '';
   for (const raw of lines) {
     const line = raw
       .replace(/^\s*(#{1,6}\s+|>\s*|[-*+]\s+|\d+[.)]\s+)/, '')
@@ -57,12 +64,19 @@ export function firstSentence(text: string): string | null {
       .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
       .trim();
     if (!line) continue;
-    const m = /^.*?(?:[。！？]|[.!?](?=\s|$))/.exec(line);
-    const s = (m ? m[0] : line).trim();
-    const cs = [...s];
-    return cs.length > INTENT_MAX ? `${cs.slice(0, INTENT_MAX - 1).join('')}…` : s;
+    let rest = line;
+    while (rest) {
+      const m = /^.*?(?:[。！？]|[.!?](?=\s|$))/.exec(rest);
+      const sentence = (m ? m[0] : rest).trim();
+      rest = (m ? rest.slice(m[0].length) : '').trim();
+      out = out && /[\x00-\x7f]$/.test(out) ? `${out} ${sentence}` : `${out}${sentence}`;
+      if ([...out].length >= SENTENCE_MIN) break;
+    }
+    if ([...out].length >= SENTENCE_MIN) break;
   }
-  return null;
+  if (!out) return null;
+  const cs = [...out];
+  return cs.length > INTENT_MAX ? `${cs.slice(0, INTENT_MAX - 1).join('')}…` : out;
 }
 
 export class NotifyFallback {

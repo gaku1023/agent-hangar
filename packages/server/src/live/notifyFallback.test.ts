@@ -63,10 +63,10 @@ describe('NotifyFallback', () => {
     const f = fallback();
     replies.set(s1, { text: '調べ終えました。原因は設定の読み違いです。', ts: clock + 20_000 });
     turn(f, 'idle');
-    expect(unread(s1)).toEqual({ count: 1, text: '調べ終えました。' });
+    expect(unread(s1)).toEqual({ count: 1, text: '調べ終えました。原因は設定の読み違いです。' });
     expect(unread(s2)).toBeUndefined();
     // 保留（onUnread）は通さず、出してよい知らせ（onUnreadReady）として直に流す。
-    expect(fired).toEqual([`ready:${s1}:調べ終えました。:1:os,phone:done`]);
+    expect(fired).toEqual([`ready:${s1}:調べ終えました。原因は設定の読み違いです。:1:os,phone:done`]);
     // 同じ終わりを何度見ても、積むのは 1 回だけ。
     f.check();
     runTimers();
@@ -257,11 +257,17 @@ describe('NotifyFallback', () => {
 
 describe('firstSentence', () => {
   it('Markdown の飾りを外し、最初の文で切る', () => {
-    expect(firstSentence('## 結果\n\n**直しました**。続きは下に。')).toBe('結果');
+    expect(firstSentence('## 結果は次のとおりになりました\n\n**直しました**。続きは下に。')).toBe('結果は次のとおりになりました');
     expect(firstSentence('- `npm test` が通りました! 次は build です')).toBe('npm test が通りました!');
     expect(firstSentence('Fixed the bug. Next, the docs.')).toBe('Fixed the bug.');
     expect(firstSentence('```ts\nconst a = 1;\n```\n書き換えました。')).toBe('書き換えました。');
     expect(firstSentence('v0.22.0 を出しました')).toBe('v0.22.0 を出しました');
+  });
+  it('最初の文が短いときは、12 字以上になるまで次の文をつなぐ', () => {
+    expect(firstSentence('使います。ただ、登録に使うアドレスにはしません。残りは下に。')).toBe('使います。ただ、登録に使うアドレスにはしません。');
+    expect(firstSentence('はい。\nOK です。\n続きます。')).toBe('はい。OK です。続きます。');
+    expect(firstSentence('Done. Next, the docs are updated. More.')).toBe('Done. Next, the docs are updated.');
+    expect(firstSentence('使います。')).toBe('使います。');
   });
   it('200 字を越える文は切って … を付ける。中身が無ければ null', () => {
     const s = firstSentence('あ'.repeat(300))!;

@@ -88,8 +88,8 @@ describe('戻る判定（受け入れ 2〜4）', () => {
     replies.set(s1, { text: '調べ終えました。続きは明日です。', ts: clock + 1 });
     tick([entry('idle')]);
     expect(isSessionSnoozed(db, s1)).toBe(false);
-    expect(readUnread(db, s1)).toMatchObject({ count: 1, latest: '調べ終えました。' });
-    expect(fired).toEqual([`ready:調べ終えました。:1:os,phone:done`]);
+    expect(readUnread(db, s1)).toMatchObject({ count: 1, latest: '調べ終えました。続きは明日です。' });
+    expect(fired).toEqual([`ready:調べ終えました。続きは明日です。:1:os,phone:done`]);
     // 同じ終わりを重ねて見ても、増えない。
     tick([entry('idle')]);
     expect(unreadCount()).toBe(1);
