@@ -404,6 +404,15 @@ describe('OsNoticeFeed', () => {
 });
 
 describe('StopNoticeWatch：未読の知らせ（notify_user）', () => {
+  it('要約の題名があれば、名前より先に通知の題名にする', () => {
+    db.prepare("insert into session_summaries (session_id, title, one_liner, body, state, next_steps, source, based_on_turns, updated_at, origin_device) values (?, '請求書まわりの統括', '', '', 'done', '[]', 'in_session', 0, 1, 'd')").run(s1);
+    const w = watch();
+    const off2 = w.subscribeUnread();
+    noteUnreadReady(s1, '使います。', 1, ['unread', 'os']);
+    expect(pushed[0]).toMatchObject({ title: '請求書まわりの統括', body: '使います。' });
+    off2();
+  });
+
   it('sent に os があれば kind unread で積み、無ければ積まない。解除すると積まない', () => {
     const w = watch();
     const off2 = w.subscribeUnread();

@@ -204,7 +204,7 @@ export class StopNoticeWatch {
   }
 
   private titleOf(s: SessionDto): string {
-    return s.name ?? this.tr('common.label.noName');
+    return s.summary?.title || (s.name ?? this.tr('common.label.noName'));
   }
 
   private watchWaiting(live: LiveSessionDto[], now: number, primed: boolean): void {
