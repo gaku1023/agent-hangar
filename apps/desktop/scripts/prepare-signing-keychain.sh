@@ -39,5 +39,5 @@ security list-keychains -d user -s "$KC" ${EXISTING[@]+"${EXISTING[@]}"}
 if [ "$MAJOR" -lt 27 ]; then
   echo "整えた: 信頼（codeSign）と、検索リストへのキーチェーン $KC"
 else
-  echo "整えた: 検索リストへのキーチェーン $KC（macOS ${MAJOR} は信頼を足さない）"
+  echo "整えた: 検索リストへのキーチェーン ${KC}（macOS ${MAJOR} は信頼を足さない）"
 fi
