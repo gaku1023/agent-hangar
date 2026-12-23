@@ -3,6 +3,8 @@
 # Node を置き場から用意し、git の作業ツリーを作り直してから、送られたコマンドを実行し、終了コードを CLU_OUT/rc に残す。
 set -uo pipefail
 . .cluster-run/env.sh
+# 下で作業ツリーを手元のディスクへ写して移るので、置き場のパスは絶対パスにしておく。
+CLU_OUT="$(cd "${CLU_OUT}" && pwd)"
 root="$(dirname "$(dirname "${CLU_OUT}")")"   # CLU_OUT は <置き場>/jobs/<ID>
 ci="${root}/ci"
 mkdir -p "${ci}"
@@ -28,6 +30,13 @@ echo "node $(node --version)、計算機 $(hostname)、CPU $(nproc)"
 if [ "${TMUX_REQ}" = true ]; then
   tmux -V || { echo "tmux が無い。tmux に依存する試験が黙って飛ぶので落とす" >&2; finish 1; }
 fi
+
+# 送られた作業ツリーは置き場（/data、ネットワークのディスク）にある。ほかの転送で置き場が混むと、リポジトリを読む試験が
+# 時間の上限に当たった（2026-12-24）。計算機の手元のディスクへ写し、npm ci と試験はそこで走らせる。終われば消す。
+work="$(mktemp -d "${TMPDIR:-/tmp}/hangar-ci.XXXXXX")" || finish 1
+trap 'rm -rf "${work}"' EXIT
+tar cf - . | tar xf - -C "${work}" || finish 1
+cd "${work}"
 
 # clu は .git を送らない。git の作業ツリーを前提にする試験があるので、送られた中身で作り直す。
 git init -q
