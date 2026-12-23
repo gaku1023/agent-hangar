@@ -227,8 +227,6 @@ export type FocusTarget = 'newSessionName' | 'terminal' | 'palette' | 'promoteNa
 export type ConfirmRequest =
   // ほかの PC で進めた会話をこの PC で再開する前の確認（前の PC とこの PC、同期されないもの）。毎回出す。
   | { kind: 'resumeHere'; sessionId: string; plan: ResumeHerePlanDto }
-  // 同じ 1 枚が、停止を頼んでから引き継ぐ進み具合に変わる。takeover は最新の段で、頼みの応答が到着するまでは null（asking と同じに見せる）。
-  | { kind: 'takeover'; sessionId: string; plan: ResumeHerePlanDto; takeover: TakeoverDto | null }
   | { kind: 'overwriteTranscript'; sessionId: string; localSize: number; remoteSize: number }
   | { kind: 'adoptSession'; sessionId: string }
   // hangar では終わった扱いの run の claude（pid）が動き続けているときの再開（issue #258）。queued はまとめて再開の 1 本で、選んだら順番待ちに入れ直す。
@@ -392,6 +390,8 @@ export type State = {
   contextShorts: ContextShort[];
   /** 今すぐ試すの、会話ごとの送信の状態（mediator/tryNow.ts）。押した順。 */
   tryNows: TryNow[];
+  /** 他の PC から引き継いでいる最中の会話の右下のカード（mediator/resumeHere.ts）。同じ会話は 1 件で、押した順。 */
+  takeovers: TakeoverRun[];
   /** 起動した後にモデルが見つからなかった会話の右下の通知カード（opencode.modelMissing）。同じ会話は 1 枚で、古いものが先。 */
   modelMissings: ModelMissing[];
   /**
@@ -537,5 +537,11 @@ export type State = {
   resumeQueue: ResumeQueue;
 };
 export type Step = { state: State; effects: Effect[] };
+/**
+ * 引き継ぎの 1 件。確認の 1 枚で「停止して引き継ぐ」を押すと、確認を閉じて右下のカードに移り、裏で進む。
+ * takeover は最新の段で、頼みの応答が到着するまでは null（asking と同じに見せる）。
+ * resuming は停止を受けて再開の本文を取っている間、done は再開が済んでカードが「開く」を待つ間。
+ */
+export type TakeoverRun = { sessionId: string; plan: ResumeHerePlanDto; takeover: TakeoverDto | null; phase: 'waiting' | 'resuming' | 'done' };
 /** 今すぐ試すの 1 件。pausedAt は押した時点の Paused の時刻、device は別の PC で再開したときの名前、message は失敗の理由、cardClosed は右下のカードを下げたこと。 */
 export type TryNow = { sessionId: string; pausedAt: number | null; phase: 'sending' | 'sent' | 'failed'; device: string | null; message: string | null; cardClosed: boolean; /** reminder は、時刻が来て hangar が自動で再開した結果（reminder.resumed）。見出しの語を替える。 */ source?: 'reminder' };

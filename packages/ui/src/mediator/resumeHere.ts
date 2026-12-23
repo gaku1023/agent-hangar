@@ -1,4 +1,4 @@
-import type { Input, State, Step } from './types.ts';
+import type { Input, State, Step, TakeoverRun } from './types.ts';
 
 /**
  * resumeHere 領域：他端末の本文をローカルにダウンロードして再開するときの確認。
@@ -21,16 +21,20 @@ export function resumeHereStep(state: State, input: Input): Step | null {
     const e = input.event;
     // 409 はその要求が終わった合図でもある。ここで送信中を解かないと、確認に答えられなくなる。
     const overlay = { kind: 'confirm' as const, confirm: { kind: 'overwriteTranscript' as const, sessionId: e.sessionId, localSize: e.localSize, remoteSize: e.remoteSize } };
-    return { state: { ...state, overlay, launch: { kind: 'idle' } }, effects: [] };
+    // 引き継ぎの再開が上書きの確認に止まった。カードは外し、承認後の再開は通常の再開として会話の画面へ移す。
+    return { state: { ...state, overlay, launch: { kind: 'idle' }, takeovers: state.takeovers.filter((r) => r.sessionId !== e.sessionId) }, effects: [] };
   }
   if (input.kind === 'runtime' && input.event.type === 'resumeHere.plan') {
     const plan = input.event.plan;
     return { state: { ...state, overlay: { kind: 'confirm', confirm: { kind: 'resumeHere', sessionId: plan.sessionId, plan } } }, effects: [] };
   }
   if (input.kind === 'action' && input.action.type === 'session.resumeHere.open') {
+    const id = input.action.id;
     // 送信中は取りに行かない。確認を出しても、承認が二重送信の歯止めで捨てられる。
     if (state.launch.kind === 'submitting') return { state, effects: [] };
-    return { state, effects: [{ kind: 'api.resumeHerePlan', sessionId: input.action.id }] };
+    // 引き継ぎのカードが居る間は、二重に頼まない。
+    if (state.takeovers.some((r) => r.sessionId === id)) return { state, effects: [] };
+    return { state, effects: [{ kind: 'api.resumeHerePlan', sessionId: id }] };
   }
   if (input.kind !== 'action' || input.action.type !== 'session.resumeHere') return null;
   const i = input.action;
@@ -47,44 +51,49 @@ export function resumeHereStep(state: State, input: Input): Step | null {
 /**
  * ほかの PC で動いている会話を、停止を頼んでから引き継ぐ流れ。
  *
- * 確認の 1 枚（resumeHere）で承認すると、同じ 1 枚が進み具合（takeover）に変わり、頼みを送る。
+ * 確認の 1 枚（resumeHere）で承認すると、確認を閉じて右下のカード（state.takeovers）に移り、頼みを送る。
+ * 画面は移さず、裏で進む。利用者は途中でほかの画面へ移ってよい。
  * 段の変化は takeover.update のサーバの知らせで到着する（頼みの応答も Runtime が同じ道で流す）。
- * ready なら閉じて今の再開に入る。timeout なら同じ 1 枚が警告に変わり、取り消す、もう少し待つ、このまま引き継ぐ（force）を選ばせる。
+ * ready なら再開に入る（phase: resuming）。再開が済んだあとの扱いは launchStep の launch.done にある。
+ * timeout ならカードが警告に変わり、取り消す、もう少し待つ、このまま引き継ぐ（force）を選ばせる。
  *
- * 閉じるのは取り消し（session.takeover.cancel）だけにする。overlay.close で閉じるとサーバに待ちが残る。
- * 1 枚の Esc と外側のクリックは、View が overlay.close の代わりに cancel を送る。
- * フォーカスが外れて Root から overlay.close が到着したときも、overlayStep が取り消しと同じに読む（閉じて api.takeoverCancel）。
+ * 取り消し（session.takeover.cancel）だけがカードを外して取り下げを送る。
  * 再開が通ったあとに取り下げは送らない。サーバの cancel は force の頼みも取り下げるからである。
  */
 function takeoverOf(state: State, input: Input): Step | null {
   const o = state.overlay;
-  const shown = o.kind === 'confirm' && o.confirm.kind === 'takeover' ? o.confirm : null;
+  const set = (takeovers: TakeoverRun[], effects: Step['effects'] = []): Step => ({ state: { ...state, takeovers }, effects });
+  const waitingOf = (id: string) => state.takeovers.find((r) => r.sessionId === id && r.phase === 'waiting');
   if (input.kind === 'server' && input.event.type === 'takeover.update') {
     const dto = input.event.takeover;
-    // 出ている 1 枚の会話の知らせだけを受ける。ほかの会話と、閉じた後と、頼む前の知らせは捨てる。
-    if (!shown || shown.sessionId !== dto.sessionId) return null;
-    if (dto.stage === 'cancelled') return { state: { ...state, overlay: { kind: 'none' } }, effects: [] };
+    // 待っているカードの会話の知らせだけを受ける。ほかの会話と、再開に入った後と、頼む前の知らせは捨てる。
+    const run = waitingOf(dto.sessionId);
+    if (!run) return null;
+    const swap = (next: TakeoverRun) => state.takeovers.map((r) => (r.sessionId === dto.sessionId ? next : r));
+    if (dto.stage === 'cancelled') return set(state.takeovers.filter((r) => r.sessionId !== dto.sessionId));
     if (dto.stage === 'ready') {
-      return { state: { ...state, overlay: { kind: 'none' }, launch: { kind: 'submitting' } }, effects: [{ kind: 'api.resumeHere', sessionId: dto.sessionId, overwrite: shown.plan.replace !== null }] };
+      return { state: { ...state, takeovers: swap({ ...run, takeover: dto, phase: 'resuming' }), launch: { kind: 'submitting' } }, effects: [{ kind: 'api.resumeHere', sessionId: dto.sessionId, overwrite: run.plan.replace !== null }] };
     }
-    return { state: { ...state, overlay: { kind: 'confirm', confirm: { ...shown, takeover: dto } } }, effects: [] };
+    return set(swap({ ...run, takeover: dto }));
   }
   if (input.kind !== 'action') return null;
   const a = input.action;
   if (a.type === 'session.takeover.start') {
     const effects: Step['effects'] = [{ kind: 'api.takeoverStart', sessionId: a.id, force: a.force }];
     if (o.kind === 'confirm' && o.confirm.kind === 'resumeHere' && o.confirm.sessionId === a.id) {
-      return { state: { ...state, overlay: { kind: 'confirm', confirm: { kind: 'takeover', sessionId: a.id, plan: o.confirm.plan, takeover: null } } }, effects };
+      const run: TakeoverRun = { sessionId: a.id, plan: o.confirm.plan, takeover: null, phase: 'waiting' };
+      return { state: { ...state, overlay: { kind: 'none' }, takeovers: [...state.takeovers.filter((r) => r.sessionId !== a.id), run] }, effects };
     }
-    // 返事がない 1 枚の「このまま引き継ぐ」。1 枚はそのまま、force の頼みを送る。
-    if (shown && shown.sessionId === a.id) return { state, effects };
-    // 出ている 1 枚が無ければ、待ちを見せる先が無い。頼みを送らない。
+    // 返事がないカードの「このまま引き継ぐ」。カードはそのまま、force の頼みを送る。
+    if (waitingOf(a.id)) return { state, effects };
+    // 確認もカードも無ければ、待ちを見せる先が無い。頼みを送らない。
     return { state, effects: [] };
   }
   if (a.type === 'session.takeover.cancel') {
-    const mine = shown !== null && shown.sessionId === a.id;
-    return { state: mine ? { ...state, overlay: { kind: 'none' } } : state, effects: [{ kind: 'api.takeoverCancel', sessionId: a.id }] };
+    const next = state.takeovers.filter((r) => r.sessionId !== a.id);
+    return { state: next.length === state.takeovers.length ? state : { ...state, takeovers: next }, effects: [{ kind: 'api.takeoverCancel', sessionId: a.id }] };
   }
   if (a.type === 'session.takeover.extend') return { state, effects: [{ kind: 'api.takeoverExtend', sessionId: a.id }] };
+  if (a.type === 'takeover.dismiss') return set(state.takeovers.filter((r) => !(r.sessionId === a.sessionId && r.phase === 'done')));
   return null;
 }

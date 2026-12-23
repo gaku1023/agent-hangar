@@ -1647,7 +1647,9 @@ describe('同期とこの PC で再開', () => {
     rt.emit({ type: 'session.takeover.start', id: 's1', force: false });
     await flush();
     expect(api.takeoverStart).toHaveBeenCalledWith('s1', false);
-    expect(rt.getState().overlay).toEqual({ kind: 'confirm', confirm: { kind: 'takeover', sessionId: 's1', plan, takeover: dto } });
+    // 確認は閉じて、右下のカードに移る。
+    expect(rt.getState().overlay).toEqual({ kind: 'none' });
+    expect(rt.getState().takeovers).toEqual([{ sessionId: 's1', plan, takeover: dto, phase: 'waiting' }]);
     rt.emit({ type: 'session.takeover.extend', id: 's1' });
     await flush();
     expect(api.takeoverExtend).toHaveBeenCalledWith('s1');
@@ -1655,7 +1657,10 @@ describe('同期とこの PC で再開', () => {
     await flush();
     expect(api.resumeHere).toHaveBeenCalledWith('s1', false);
     expect(api.takeoverCancel).not.toHaveBeenCalled();
-    expect(rt.getState().overlay).toEqual({ kind: 'none' });
+    // 再開が済んでも会話の画面へは移さず、カードが「開く」を待つ。
+    expect(rt.getState().takeovers[0]?.phase).toBe('done');
+    rt.emit({ type: 'takeover.dismiss', sessionId: 's1' });
+    expect(rt.getState().takeovers).toEqual([]);
     // 取り消す。
     rt.emit({ type: 'session.resumeHere.open', id: 's1' });
     await flush();
@@ -1664,9 +1669,9 @@ describe('同期とこの PC で再開', () => {
     rt.emit({ type: 'session.takeover.cancel', id: 's1' });
     await flush();
     expect(api.takeoverCancel).toHaveBeenCalledWith('s1');
-    expect(rt.getState().overlay).toEqual({ kind: 'none' });
+    expect(rt.getState().takeovers).toEqual([]);
   });
-  it('引き継ぎ：頼みが通らなければ、待たせずに 1 枚を閉じて理由をトーストで知らせる', async () => {
+  it('引き継ぎ：頼みが通らなければ、待たせずにカードを外して理由をトーストで知らせる', async () => {
     const plan = { sessionId: 's1', from: { deviceName: 'pc-b', platform: 'win32', path: 'D:\\a', lastAt: 1 }, to: { deviceName: 'mac', platform: 'darwin', path: '/w/a' }, replace: null, lock: { deviceName: 'pc-b', stale: false, heartbeatAt: 1 } };
     const { rt } = harness({ resumeHerePlan: vi.fn(async () => plan), takeoverStart: vi.fn(async () => { throw new Error('500 /api/sessions/s1/takeover'); }) });
     rt.start();
@@ -1674,7 +1679,7 @@ describe('同期とこの PC で再開', () => {
     await flush();
     rt.emit({ type: 'session.takeover.start', id: 's1', force: false });
     await flush();
-    expect(rt.getState().overlay).toEqual({ kind: 'none' });
+    expect(rt.getState().takeovers).toEqual([]);
     expect(rt.getState().toasts).toHaveLength(1);
   });
   it('この PC で再開を押すと、確認に出すものを取りに行って確認の 1 枚を出す。取れなければトースト', async () => {

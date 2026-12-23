@@ -53,10 +53,33 @@ export type AttentionCard =
  * phoneLaunches は、スマホからの依頼でこの PC が起動した会話の通知（試作 F1）。受信した順で、その会話の画面を開いている間は出さない。
  * 新しい SHOWN 枚までを並べ、並べきれない数を phoneLaunchMore に置く。
  */
-export type ToastsProps = { toasts: Toast[]; attention: AttentionCard[]; blocked: boolean; arrived: { count: number } | null; update: UpdateCardProps | null; whatsNew: WhatsNewCardProps | null; opencodeVersion?: OpencodeVersionCardProps | null; codexVersion?: CodexVersionCardProps | null; phoneUndo?: { name: string } | null; phoneLaunches?: PhoneLaunchCardProps[]; phoneLaunchMore?: number; prepProgress?: PrepProgressCardProps | null; contextShorts?: ContextShortCardProps[]; modelMissings?: ModelMissingCardProps[]; limitResumes?: LimitResumeCardProps[]; openPrompts?: Record<string, OpenPromptCardProps>; tryNows?: TryNowCardProps[] };
+export type ToastsProps = { toasts: Toast[]; attention: AttentionCard[]; blocked: boolean; arrived: { count: number } | null; update: UpdateCardProps | null; whatsNew: WhatsNewCardProps | null; opencodeVersion?: OpencodeVersionCardProps | null; codexVersion?: CodexVersionCardProps | null; phoneUndo?: { name: string } | null; phoneLaunches?: PhoneLaunchCardProps[]; phoneLaunchMore?: number; prepProgress?: PrepProgressCardProps | null; contextShorts?: ContextShortCardProps[]; modelMissings?: ModelMissingCardProps[]; limitResumes?: LimitResumeCardProps[]; openPrompts?: Record<string, OpenPromptCardProps>; tryNows?: TryNowCardProps[]; takeovers?: TakeoverCardProps[] };
 
 /** 今すぐ試すのカード。where は送り先のプロジェクトの名前で、別の PC で再開したときは PC の名前を続ける。message は失敗の理由。 */
 export type TryNowCardProps = { sessionId: string; phase: 'sending' | 'sent' | 'failed'; /** reminder は自動再開の結果。見出しの語が替わる。 */ source?: 'reminder'; name: string; where: string; message: string | null };
+
+/**
+ * 引き継ぎのカード（mediator/resumeHere.ts の state.takeovers）。
+ * progress は今の段の 1 行（line）と、待ちの段の経過秒（elapsed）と、90 秒の目安の線（startedAt と deadline。時刻が無い間は 0 と 0 で線を出さない）を出す。
+ * timeout は返事がない警告で、strong の 1 文と 3 つのボタン。done は再開が済んだ知らせ。
+ * 経過秒と線は View が 1 秒ごとに描き直す（Mediator は時計を持たない）。
+ */
+export type TakeoverCardProps = { sessionId: string; kind: 'progress' | 'timeout' | 'done'; name: string; title: string; line: string | null; elapsed: boolean; startedAt: number; deadline: number; strong: string | null };
+
+function presentTakeovers(state: State, store: Store, t: Translate): TakeoverCardProps[] {
+  return state.takeovers.map((x): TakeoverCardProps => {
+    const name = store.sessions[x.sessionId]?.name ?? t('common.label.noName');
+    const base = { sessionId: x.sessionId, name, startedAt: x.takeover?.startedAt ?? 0, deadline: x.takeover?.deadline ?? 0 };
+    // 相手の名前は知らせ、無ければ確認に出していたロックの所有者、それも無ければ前の PC の名前を使う。
+    const device = x.takeover?.deviceName || x.plan.lock?.deviceName || x.plan.from.deviceName || t('confirm.resumeHere.unknownDevice');
+    if (x.phase === 'done') return { ...base, kind: 'done', title: t('confirm.takeover.doneTitle'), line: null, elapsed: false, startedAt: 0, deadline: 0, strong: null };
+    if (x.takeover?.stage === 'timeout') return { ...base, kind: 'timeout', title: t('confirm.takeover.timeoutTitle', { device }), line: null, elapsed: false, strong: t('confirm.takeover.timeoutStrong') };
+    // いま進んでいる段。頼みの応答待ちと asking は 0、ready は最後の 3。
+    const active = x.takeover === null ? 0 : ({ asking: 0, waiting: 1, receiving: 2, ready: 3, cancelled: 0, timeout: 0 } as const)[x.takeover.stage];
+    const lines = [t('confirm.takeover.stepAsked'), t('confirm.takeover.stepWaiting', { device }), t('confirm.takeover.stepReceive'), t('confirm.takeover.stepResume')];
+    return { ...base, kind: 'progress', title: t('confirm.takeover.progressTitle', { device }), line: lines[active]!, elapsed: active === 1 && base.deadline > base.startedAt, strong: null };
+  });
+}
 
 function presentTryNows(state: State, store: Store, t: Translate): TryNowCardProps[] {
   return state.tryNows.flatMap((x): TryNowCardProps[] => {
@@ -228,5 +251,5 @@ export function presentToasts(state: State, store: Store, now: number): ToastsPr
   const arrived = arrivedCount(store, state.arrivedProjects);
   const launches = presentPhoneLaunches(state, store, t);
   const phoneLaunches = launches.slice(-SHOWN);
-  return { toasts: state.toasts, attention: presentAttention(state, store, t, now), blocked: !overlayReplaceable(state.overlay), arrived: arrived > 0 ? { count: arrived } : null, update: presentUpdateCard(store), whatsNew: presentWhatsNew(store), opencodeVersion: presentOpencodeVersionCard(state, store), codexVersion: presentCodexVersionCard(state, store), phoneUndo: store.cloudMember.phoneUndo ? { name: store.cloudMember.phoneUndo.name } : null, phoneLaunches, phoneLaunchMore: launches.length - phoneLaunches.length, prepProgress: presentPrepProgress(state, store, t), contextShorts: presentContextShorts(state, store, t), modelMissings: presentModelMissings(state, store), limitResumes: presentLimitResumes(store, t), openPrompts: presentOpenPrompts(state, store, t), tryNows: presentTryNows(state, store, t) };
+  return { toasts: state.toasts, attention: presentAttention(state, store, t, now), blocked: !overlayReplaceable(state.overlay), arrived: arrived > 0 ? { count: arrived } : null, update: presentUpdateCard(store), whatsNew: presentWhatsNew(store), opencodeVersion: presentOpencodeVersionCard(state, store), codexVersion: presentCodexVersionCard(state, store), phoneUndo: store.cloudMember.phoneUndo ? { name: store.cloudMember.phoneUndo.name } : null, phoneLaunches, phoneLaunchMore: launches.length - phoneLaunches.length, prepProgress: presentPrepProgress(state, store, t), contextShorts: presentContextShorts(state, store, t), modelMissings: presentModelMissings(state, store), limitResumes: presentLimitResumes(store, t), openPrompts: presentOpenPrompts(state, store, t), tryNows: presentTryNows(state, store, t), takeovers: presentTakeovers(state, store, t) };
 }

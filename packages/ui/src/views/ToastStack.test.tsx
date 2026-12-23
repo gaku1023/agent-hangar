@@ -592,6 +592,82 @@ describe('今すぐ試すのカード', () => {
   });
 });
 
+describe('引き継ぎのカード', () => {
+  type TakeCard = NonNullable<ToastsProps['takeovers']>[number];
+  const START = 1_700_000_000_000;
+  const tk = (over: Partial<TakeCard> = {}): TakeCard => ({ sessionId: 's1', kind: 'progress', name: '名前 s1', title: 'pc-b から引き継いでいます', line: 'pc-b が停止するのを待っています', elapsed: true, startedAt: START, deadline: START + 90_000, strong: null, ...over });
+  const el = () => document.querySelector<HTMLElement>('[data-kind="takeover"]')!;
+  it('進行中は、回る印、今の段、経過秒、細い線、取り消すだけを出し、1 秒ごとに描き直す', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(START + 12_000);
+    try {
+      const { onAction } = mount(props({ takeovers: [tk()] }));
+      expect(within(el()).getByText('pc-b から引き継いでいます')).toBeInTheDocument();
+      expect(within(el()).getByText('名前 s1')).toBeInTheDocument();
+      expect(el()).toHaveTextContent('pc-b が停止するのを待っています · 12 秒');
+      expect(within(el()).getByRole('progressbar')).toHaveAttribute('aria-valuenow', String(Math.round((12 / 90) * 100)));
+      expect(within(el()).getAllByRole('button').map((b) => b.textContent)).toEqual(['取り消す']);
+      act(() => { vi.advanceTimersByTime(3_000); });
+      expect(el()).toHaveTextContent('15 秒');
+      fireEvent.click(within(el()).getByRole('button', { name: '取り消す' }));
+      expect(onAction).toHaveBeenCalledWith({ type: 'session.takeover.cancel', id: 's1' });
+    } finally { vi.useRealTimers(); }
+  });
+  it('進行中は時間では消えない', () => {
+    vi.useFakeTimers();
+    try {
+      const { onAction } = mount(props({ takeovers: [tk({ elapsed: false, startedAt: 0, deadline: 0 })] }));
+      expect(within(el()).queryByRole('progressbar')).toBeNull();
+      act(() => { vi.advanceTimersByTime(600_000); });
+      expect(onAction).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+  it('返事なしは警告で、3 つのボタンがそれぞれの action を送る。進行中から変わっても「取り消す」は作り直さない', () => {
+    const { onAction, rerender } = mount(props({ takeovers: [tk()] }));
+    const cancel = within(el()).getByRole('button', { name: '取り消す' });
+    rerender(props({ takeovers: [tk({ kind: 'timeout', title: 'pc-b から応答がありません', line: null, elapsed: false, strong: 'このまま引き継ぐと、会話が分かれることがあります' })] }));
+    expect(el()).toHaveAttribute('role', 'alert');
+    expect(el()).toHaveAttribute('data-tone', 'err');
+    expect(within(el()).getByText('pc-b から応答がありません')).toBeInTheDocument();
+    expect(within(el()).getByText('このまま引き継ぐと、会話が分かれることがあります')).toBeInTheDocument();
+    expect(within(el()).getByRole('button', { name: '取り消す' })).toBe(cancel);
+    fireEvent.click(cancel);
+    fireEvent.click(within(el()).getByRole('button', { name: 'もう少し待つ' }));
+    fireEvent.click(within(el()).getByRole('button', { name: 'このまま引き継ぐ' }));
+    expect(onAction.mock.calls.map((c) => c[0])).toEqual([
+      { type: 'session.takeover.cancel', id: 's1' },
+      { type: 'session.takeover.extend', id: 's1' },
+      { type: 'session.takeover.start', id: 's1', force: true },
+    ]);
+  });
+  it('完了は「開く」と閉じるを持ち、8 秒で下がる。「開く」は会話を開いて下げる', () => {
+    vi.useFakeTimers();
+    try {
+      const done = tk({ kind: 'done', title: 'この PC で再開しました', line: null, elapsed: false });
+      const { onAction } = mount(props({ takeovers: [done] }));
+      expect(within(el()).getByText('この PC で再開しました')).toBeInTheDocument();
+      fireEvent.click(within(el()).getByRole('button', { name: '開く' }));
+      expect(onAction.mock.calls.map((c) => c[0])).toEqual([{ type: 'session.open', id: 's1' }, { type: 'takeover.dismiss', sessionId: 's1' }]);
+      onAction.mockClear();
+      fireEvent.click(within(el()).getByRole('button', { name: '閉じる' }));
+      expect(onAction).toHaveBeenLastCalledWith({ type: 'takeover.dismiss', sessionId: 's1' });
+      onAction.mockClear();
+      act(() => { vi.advanceTimersByTime(PHONE_LAUNCH_TOAST_MS); });
+      expect(onAction).toHaveBeenCalledWith({ type: 'takeover.dismiss', sessionId: 's1' });
+    } finally { vi.useRealTimers(); }
+  });
+  it('完了の「開く」は、ダイアログが開いている間は押せない', () => {
+    mount(props({ blocked: true, takeovers: [tk({ kind: 'done', title: 'この PC で再開しました', line: null, elapsed: false })] }));
+    expect(within(el()).getByRole('button', { name: '開く' })).toBeDisabled();
+  });
+  it('進行中のカードがその場で完了に替わる（同じ要素）', () => {
+    const { rerender } = mount(props({ takeovers: [tk()] }));
+    const first = el();
+    rerender(props({ takeovers: [tk({ kind: 'done', title: 'この PC で再開しました', line: null, elapsed: false })] }));
+    expect(el()).toBe(first);
+  });
+});
+
 describe('自動再開のカード', () => {
   type TryCard = NonNullable<ToastsProps['tryNows']>[number];
   const tc = (over: Partial<TryCard> = {}): TryCard => ({ sessionId: 's1', phase: 'sent', source: 'reminder', name: '名前 s1', where: 'alpha', message: null, ...over });

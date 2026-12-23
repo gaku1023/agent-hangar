@@ -173,6 +173,8 @@ export type UiAction =
   // Paused の会話を今すぐ再開する。止まっていれば再開し、理由を入力として渡して、Active にする。画面は移さない。
   // tryNow.dismiss は、その結果のカードを下げる。
   | { type: 'session.tryNow'; id: SessionId } | { type: 'tryNow.dismiss'; sessionId: SessionId }
+  // takeover.dismiss は、引き継ぎが済んだカードを下げる。
+  | { type: 'takeover.dismiss'; sessionId: SessionId }
   // place があるときは、先にそのフォルダをプロジェクトに登録し（新しいセッションの起動と同じ道筋）、その id を新しい会話の送り先の projectId にして送る。
   | { type: 'schedule.create'; input: ScheduleInput; place?: ProjectPlace } | { type: 'schedule.update'; id: string; patch: SchedulePatch; place?: ProjectPlace }
   | { type: 'schedule.delete'; id: string } | { type: 'schedule.run'; id: string }

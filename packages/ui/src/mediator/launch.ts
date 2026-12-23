@@ -175,6 +175,14 @@ export function launchStep(state: State, store: Store, input: Input): Step | nul
         const toast = { id: String(done.nextToastId), level: 'info' as const, message: t('launchPrep.notice.started', { name }), holdMs: NOTICE_MS, action: { label: t('launchPrep.notice.open'), send: { type: 'session.open' as const, id: ev.sessionId } } };
         return { state: { ...done, toasts: [...done.toasts, toast], nextToastId: done.nextToastId + 1 }, effects: cleared.effects };
       }
+      // 引き継ぎの再開は画面を移さない。利用者は別の画面にいてよいので、カードを done にして「開く」を待つ。
+      // その会話の画面を見ていれば、知らせるものが無いのでカードを外すだけにする。
+      const takeover = state.takeovers.find((r) => r.sessionId === ev.sessionId && r.phase === 'resuming');
+      if (takeover) {
+        const viewing = state.screen.name === 'session' && state.screen.id === ev.sessionId;
+        const takeovers = viewing ? done.takeovers.filter((r) => r !== takeover) : done.takeovers.map((r) => (r === takeover ? { ...r, phase: 'done' as const } : r));
+        return { state: { ...done, takeovers }, effects: cleared.effects };
+      }
       return { state: done, effects: [{ kind: 'navigate', route: { name: 'session', id: ev.sessionId } }, ...cleared.effects] };
     }
     if (ev.type === 'peerLaunch.sent') {
@@ -198,7 +206,8 @@ export function launchStep(state: State, store: Store, input: Input): Step | nul
       const shown = state.overlay.kind === 'newSession';
       // 失敗した起動の下書きは、やり直せるよう残す。送った印だけ外す。
       const created = state.launch.kind === 'submitting' ? state.launch.createdProjectId : undefined;
-      const next = { ...state, launch: { kind: 'failed' as const, message: ev.message, ...(created ? { createdProjectId: created } : {}), ...(ev.linkConflict ? { linkConflict: ev.linkConflict } : {}) }, newSessionSent: false, launchSent: null };
+      // 引き継ぎの再開が失敗したら、カードを外す（失敗の知らせは下で今までどおり出る）。
+      const next = { ...state, takeovers: state.takeovers.filter((r) => r.phase !== 'resuming'), launch: { kind: 'failed' as const, message: ev.message, ...(created ? { createdProjectId: created } : {}), ...(ev.linkConflict ? { linkConflict: ev.linkConflict } : {}) }, newSessionSent: false, launchSent: null };
       if (shown) return { state: next, effects: [] };
       // リンクの場所のファイルの衝突は、トーストから修復のダイアログへ進める（#513）。
       if (ev.linkConflict) {
