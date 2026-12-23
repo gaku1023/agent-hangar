@@ -174,6 +174,27 @@ describe('タグのコミットの関門', () => {
     expect(() => checkCommitGate({ sha, onMain: true, runs: [run({ conclusion: 'failure' })] })).toThrow(/failure/);
     expect(() => checkCommitGate({ sha, onMain: true, runs: [run({ conclusion: 'cancelled' })] })).toThrow(/cancelled/);
   });
+  // 並走（ci.yml の race）では、負けた leg が GitHub に取り消され（実行機が取れない）、実行全体の結論が failure になることがある。
+  // そのときは leg（名前が「(hosted)」「(self)」で終わるもの）を除いたジョブが全部成功していれば通す。合否は判定のジョブが持っている。
+  describe('並走の leg を除いて見る', () => {
+    const job = (name: string, conclusion: string | null = 'success', status = 'completed') => ({ name, status, conclusion });
+    const raced = [job('check'), job('check (hosted)', 'success'), job('check (self)', 'failure'), job('desktop-update (hosted)', 'cancelled'), job('windows')];
+    it('leg 以外が全部成功なら、結論が failure でも通す', () => {
+      expect(() => checkCommitGate({ sha, onMain: true, runs: [run({ id: 7, conclusion: 'failure' })], jobsOf: (id) => (id === 7 ? raced : undefined) })).not.toThrow();
+    });
+    it('負けた leg が待ち続けて実行が終わらなくても、leg 以外が全部成功なら通す', () => {
+      const jobs = [job('check'), job('desktop-update (self)', null, 'queued'), job('windows')];
+      expect(() => checkCommitGate({ sha, onMain: true, runs: [run({ id: 7, status: 'in_progress', conclusion: null })], jobsOf: () => jobs })).not.toThrow();
+    });
+    it('判定のジョブや leg 以外のジョブが落ちていれば止める', () => {
+      expect(() => checkCommitGate({ sha, onMain: true, runs: [run({ id: 7, conclusion: 'failure' })], jobsOf: () => [job('check', 'failure'), job('windows')] })).toThrow(/failure/);
+      expect(() => checkCommitGate({ sha, onMain: true, runs: [run({ id: 7, conclusion: 'failure' })], jobsOf: () => [job('check'), job('windows', null, 'in_progress')] })).toThrow(/failure/);
+    });
+    it('ジョブの一覧が無ければ、今までどおり実行の結論で止める', () => {
+      expect(() => checkCommitGate({ sha, onMain: true, runs: [run({ id: 7, conclusion: 'failure' })], jobsOf: () => undefined })).toThrow(/failure/);
+      expect(() => checkCommitGate({ sha, onMain: true, runs: [run({ id: 7, conclusion: 'failure' })], jobsOf: () => [] })).toThrow(/failure/);
+    });
+  });
   it('同じコミットに ci が何度か走ったら、いちばん新しいものを見る', () => {
     expect(() => checkCommitGate({ sha, onMain: true, runs: [run({ run_number: 9, conclusion: 'failure' }), run({ run_number: 10 })] })).not.toThrow();
     expect(() => checkCommitGate({ sha, onMain: true, runs: [run({ run_number: 11, conclusion: 'failure' }), run({ run_number: 10 })] })).toThrow(/failure/);

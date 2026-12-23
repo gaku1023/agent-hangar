@@ -147,6 +147,7 @@ export function checkSigningSecrets(repo: string, has: SigningSecrets): { requir
 
 /** ci.yml の run（GET /repos/{owner}/{repo}/actions/workflows/ci.yml/runs の workflow_runs の 1 つ）のうち、見る欄。 */
 export type CiRun = {
+  id?: number;
   run_number: number;
   run_attempt?: number;
   status: string;
@@ -161,7 +162,22 @@ export type CiRun = {
  * PR の ci（pull_request）は、PR の先頭のコミットではなく main と併せたものを試すので数えない。
  * release の windows ジョブは npm test を回さず、ci が同じコミットで回したことに頼るので、ここで確かめる。
  */
-export function checkCommitGate(a: { sha: string; onMain: boolean; runs: CiRun[] }): void {
+/** ci の実行の中のジョブ（GitHub の「実行のジョブの一覧」の jobs のうち、関門が見る分）。 */
+export type CiJob = { name: string; status: string; conclusion: string | null };
+
+/** 並走の leg（ci.yml の「名前 (hosted)」「名前 (self)」）。合否は同じ名前の判定のジョブが持つ。 */
+const RACE_LEG = / \((hosted|self)\)$/;
+
+/**
+ * 並走の leg を除いたジョブが全部成功（または飛ばし）か。
+ * 負けた leg は GitHub に取り消されたり（実行機が取れない）、手元が止まって待ち続けたりするので、実行全体の結論は当てにならない。
+ */
+export function passedWithoutRaceLegs(jobs: CiJob[]): boolean {
+  const rest = jobs.filter((j) => !RACE_LEG.test(j.name));
+  return rest.length > 0 && rest.every((j) => j.status === 'completed' && (j.conclusion === 'success' || j.conclusion === 'skipped'));
+}
+
+export function checkCommitGate(a: { sha: string; onMain: boolean; runs: CiRun[]; jobsOf?: (runId: number | undefined) => CiJob[] | undefined }): void {
   if (!a.onMain) {
     throw new Error(`commit ${a.sha} is not on main (not an ancestor of origin/main); merge it to main and tag the merged commit`);
   }
@@ -170,6 +186,10 @@ export function checkCommitGate(a: { sha: string; onMain: boolean; runs: CiRun[]
     .sort((x, y) => (y.run_number - x.run_number) || ((y.run_attempt ?? 1) - (x.run_attempt ?? 1)));
   const latest = mine[0];
   if (!latest) throw new Error(`no ci run on main for ${a.sha}; tag a commit whose ci.yml ran on main`);
+  if (latest.conclusion !== 'success') {
+    const jobs = a.jobsOf?.(latest.id);
+    if (jobs && passedWithoutRaceLegs(jobs)) return;
+  }
   if (latest.status !== 'completed') {
     throw new Error(`ci.yml for ${a.sha} is still ${latest.status}; wait for it to pass, then re-run this release`);
   }
@@ -290,7 +310,16 @@ function main(argv: string[]): number {
     if (rest[1] !== 'true' && rest[1] !== 'false') throw new Error(`gate: on-main must be true or false, got ${JSON.stringify(rest[1])}`);
     const body = JSON.parse(fs.readFileSync(rest[2], 'utf8')) as { workflow_runs?: CiRun[] };
     if (!Array.isArray(body.workflow_runs)) throw new Error(`gate: ${rest[2]} has no workflow_runs`);
-    checkCommitGate({ sha: rest[0], onMain: rest[1] === 'true', runs: body.workflow_runs });
+    // 4 つ目の引数は、実行ごとのジョブの一覧（ci-jobs-<実行の id>.json）を置いたフォルダ。並走の leg を除いて見るときに使う。
+    const jobsDir = rest[3];
+    const jobsOf = (id: number | undefined): CiJob[] | undefined => {
+      if (!jobsDir || id === undefined) return undefined;
+      const f = path.join(jobsDir, `ci-jobs-${id}.json`);
+      if (!fs.existsSync(f)) return undefined;
+      const jobs = (JSON.parse(fs.readFileSync(f, 'utf8')) as { jobs?: CiJob[] }).jobs;
+      return Array.isArray(jobs) ? jobs : undefined;
+    };
+    checkCommitGate({ sha: rest[0], onMain: rest[1] === 'true', runs: body.workflow_runs, jobsOf });
     process.stdout.write(`${rest[0]} is on main and its ci passed\n`);
     return 0;
   }

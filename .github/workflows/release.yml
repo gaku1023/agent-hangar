@@ -71,7 +71,12 @@ jobs:
             *) echo "git merge-base failed (exit ${rc})" >&2; exit 1 ;;
           esac
           gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${sha}&event=push&branch=main&per_page=100" > "$RUNNER_TEMP/ci-runs.json"
-          node --experimental-strip-types --no-warnings apps/desktop/scripts/release-plan.ts gate "$sha" "$on_main" "$RUNNER_TEMP/ci-runs.json"
+          # ci の並走（ci.yml の race）では、負けた leg の取り消しで実行全体の結論が failure になることがある。
+          # 関門が leg を除いて見られるように、実行ごとのジョブの一覧も渡す。
+          for id in $(jq -r '.workflow_runs[].id' "$RUNNER_TEMP/ci-runs.json"); do
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?filter=latest&per_page=100" > "$RUNNER_TEMP/ci-jobs-${id}.json"
+          done
+          node --experimental-strip-types --no-warnings apps/desktop/scripts/release-plan.ts gate "$sha" "$on_main" "$RUNNER_TEMP/ci-runs.json" "$RUNNER_TEMP"
           cat "$RUNNER_TEMP/plan.txt"
           cat "$RUNNER_TEMP/plan.txt" >> "$GITHUB_OUTPUT"
   macos:

@@ -77,6 +77,7 @@ Windows のインストーラのファイルのバージョン（`VIProductVersi
    CI が緑になったらマージする。
 2. main のそのコミットの ci が緑になってから、そのコミットにタグを打って push する。
    ci が実行中のうちに打つと plan が止まる。そのときは ci が緑になってから release を Re-run する。
+   ci の並走（`check (hosted)` と `check (self)` など）で負けた側が取り消されたり待ち続けたりして、実行全体が赤や実行中のままでも、並走の 2 本を除いたジョブ（判定のジョブ、Windows など）が全部成功していれば plan は通す。
 
    ```bash
    git fetch origin

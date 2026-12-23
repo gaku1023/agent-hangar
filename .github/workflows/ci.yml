@@ -20,13 +20,46 @@ concurrency:
 # 計算は .github/actions/cluster-run が clu で計算機のクラスタへ送る。変数が無いか hosted なら、今までどおり GitHub の実行機で走る。
 # fork の PR と dependabot は、変数に関係なく GitHub の実行機に回す（家の機械で外のコードを走らせない）。
 # 受けの実行機の開始フックも、同じ条件のジョブを断る（PR 側で runs-on を書き換えられても止まるように）。
-# 家の機械が止まったら `gh variable set CI_RUNNER --body hosted` で戻す。ジョブの名前は変えないので、必須のチェックはそのまま当たる。
+# 変数を hosted にすると、手元の leg を足さず hosted の 1 本だけになる。家の機械が長く止まるときは `gh variable set CI_RUNNER --body hosted` で戻す。
 # macOS の desktop と desktop-update は、変数 CI_RUNNER_MAC が self のとき、Mac の上の使い捨ての VM（ラベル hangar-vm）が取る（2026-12-24）。
 # VM はジョブ 1 本ごとに作り直すので、まっさらな Mac に近い。Mac はノート PC で家を出ると止まるので、Linux とは別の変数で戻す。
 # voice-mac は完全な Xcode が要るので、GitHub の実行機に残す。
+# 並走（2026-12-24）。check、check-2、node24、desktop、desktop-update は、変数が self のとき GitHub の実行機（hosted）と手元（self）の 2 本で同時に走る。
+# 2 本は「check (hosted)」「check (self)」のように名乗り、必須のチェックの名前（check など）は判定のジョブ race が名乗る。
+# race は先に結果を出した方の合否をそのまま返す（.github/actions/race-gate/gate.mjs）。取り消しと飛ばしは結果に数えず、もう 1 本を待つ。
+# race は GitHub の実行機で走らせる。家の機械が止まっていても、hosted の leg の結果で必須のチェックが決まる。
+# 負けた leg は止めない（ジョブ 1 本だけを取り消す API が無い）。
 jobs:
+  # 並走の判定（冒頭の注記）。必須のチェックの名前を名乗り、同じ実行の「名前 (hosted)」「名前 (self)」の先に出た結果を返す。
+  # needs で待つと遅い方まで待つことになるので、needs を付けずに最初から走り、ジョブの一覧を 10 秒ごとに読む。
+  race:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [check, check-2, node24, desktop, desktop-update]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions/race-gate
+      - run: node .github/actions/race-gate/gate.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TARGET: ${{ matrix.target }}
   check:
-    runs-on: ${{ (vars.CI_RUNNER == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && fromJSON('["self-hosted","linux","hangar-recv"]') || 'ubuntu-latest' }}
+    name: check (${{ matrix.where }})
+    strategy:
+      fail-fast: false
+      matrix:
+        where: ${{ fromJSON((vars.CI_RUNNER == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && '["hosted","self"]' || '["hosted"]') }}
+    runs-on: ${{ matrix.where == 'self' && fromJSON('["self-hosted","linux","hangar-recv"]') || 'ubuntu-latest' }}
+    # 負けた leg の失敗で ci の実行全体を赤にしない。合否は同じ名前の判定のジョブ（race）が出す。
+    continue-on-error: true
     # 試験が固まったときの上限。ふつうは数分で終わる。
     timeout-minutes: 20
     steps:
@@ -47,7 +80,14 @@ jobs:
             npm run build
   # check の試験の残りの半分。build と型の確かめは check だけで回す。
   check-2:
-    runs-on: ${{ (vars.CI_RUNNER == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && fromJSON('["self-hosted","linux","hangar-recv"]') || 'ubuntu-latest' }}
+    name: check-2 (${{ matrix.where }})
+    strategy:
+      fail-fast: false
+      matrix:
+        where: ${{ fromJSON((vars.CI_RUNNER == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && '["hosted","self"]' || '["hosted"]') }}
+    runs-on: ${{ matrix.where == 'self' && fromJSON('["self-hosted","linux","hangar-recv"]') || 'ubuntu-latest' }}
+    # 負けた leg の失敗で ci の実行全体を赤にしない。合否は同じ名前の判定のジョブ（race）が出す。
+    continue-on-error: true
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -60,7 +100,14 @@ jobs:
   # 新しい Node（24）でもサーバが動くことを、サーバの試験で確かめる。
   # CI の時間を延ばさないよう、ここで回すのはサーバの試験だけにする（Rust 側が Node 24 で同梱のサーバを起動する試験は desktop ジョブにある）。
   node24:
-    runs-on: ${{ (vars.CI_RUNNER == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && fromJSON('["self-hosted","linux","hangar-recv"]') || 'ubuntu-latest' }}
+    name: node24 (${{ matrix.where }})
+    strategy:
+      fail-fast: false
+      matrix:
+        where: ${{ fromJSON((vars.CI_RUNNER == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && '["hosted","self"]' || '["hosted"]') }}
+    runs-on: ${{ matrix.where == 'self' && fromJSON('["self-hosted","linux","hangar-recv"]') || 'ubuntu-latest' }}
+    # 負けた leg の失敗で ci の実行全体を赤にしない。合否は同じ名前の判定のジョブ（race）が出す。
+    continue-on-error: true
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -411,7 +458,14 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
   desktop:
-    runs-on: ${{ (vars.CI_RUNNER_MAC == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && fromJSON('["self-hosted","macOS","hangar-vm"]') || 'macos-latest' }}
+    name: desktop (${{ matrix.where }})
+    strategy:
+      fail-fast: false
+      matrix:
+        where: ${{ fromJSON((vars.CI_RUNNER_MAC == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && '["hosted","self"]' || '["hosted"]') }}
+    runs-on: ${{ matrix.where == 'self' && fromJSON('["self-hosted","macOS","hangar-vm"]') || 'macos-latest' }}
+    # 負けた leg の失敗で ci の実行全体を赤にしない。合否は同じ名前の判定のジョブ（race）が出す。
+    continue-on-error: true
     # Rust のビルドがキャッシュ外れで長引いたときの上限。キャッシュに当たれば数分で終わる。
     timeout-minutes: 40
     # .app の試験は声の補助を使わないので、補助を作らない（tauri.macos.conf.json の beforeBuildCommand が README だけの束を置く）。
@@ -477,7 +531,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: boot-probe-macos
+          name: boot-probe-macos-${{ matrix.where }}
           path: ${{ runner.temp }}/boot-probe-macos
           if-no-files-found: warn
           retention-days: 7
@@ -495,7 +549,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.app.outcome == 'success' }}
         with:
-          name: boot-normal-macos
+          name: boot-normal-macos-${{ matrix.where }}
           path: ${{ runner.temp }}/boot-normal-macos
           if-no-files-found: warn
           retention-days: 7
@@ -515,13 +569,20 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.node24.outcome == 'success' }}
         with:
-          name: boot-normal-macos-node24
+          name: boot-normal-macos-node24-${{ matrix.where }}
           path: ${{ runner.temp }}/boot-normal-macos-node24
           if-no-files-found: warn
           retention-days: 7
   # macOS の本当の更新の経路の試し。版 A と版 B の 2 回の build があるので、.app の段（desktop）と並べて別のジョブで回す（2026-10-29）。
   desktop-update:
-    runs-on: ${{ (vars.CI_RUNNER_MAC == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && fromJSON('["self-hosted","macOS","hangar-vm"]') || 'macos-latest' }}
+    name: desktop-update (${{ matrix.where }})
+    strategy:
+      fail-fast: false
+      matrix:
+        where: ${{ fromJSON((vars.CI_RUNNER_MAC == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && '["hosted","self"]' || '["hosted"]') }}
+    runs-on: ${{ matrix.where == 'self' && fromJSON('["self-hosted","macOS","hangar-vm"]') || 'macos-latest' }}
+    # 負けた leg の失敗で ci の実行全体を赤にしない。合否は同じ名前の判定のジョブ（race）が出す。
+    continue-on-error: true
     timeout-minutes: 40
     # desktop ジョブと同じく、声の補助は作らない。
     env:
@@ -566,7 +627,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: update-macos
+          name: update-macos-${{ matrix.where }}
           path: ${{ runner.temp }}/update-macos
           if-no-files-found: warn
           retention-days: 7
