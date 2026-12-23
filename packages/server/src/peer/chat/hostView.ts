@@ -145,7 +145,10 @@ export function pendingAskFrom(session: HostSession, screen: string): PeerPendin
     return markUnanswerable(asked, d, session.cwd, false);
   }
   // 子エージェントの許可（題に出どころが付く）は hook を通らないので、登録の許可の中身は親の別の確認のものである。当てない。
-  const p = d.fromAgent ? null : session.permission;
+  // 登録が質問（AskUserQuestion）なのに、画面が題と罫線のあるツールの確認なら、質問の前に別の確認が割り込んでいる。
+  // 題の行の読み違いで出どころを見落としても、質問の登録をツールの確認に当てない。
+  const askBehind = session.permission?.tool === 'AskUserQuestion' && d.title !== null;
+  const p = d.fromAgent || askBehind ? null : session.permission;
   // ファイルのツールの確認は、罫線の間が差分なので、罫線の間からは組まない。
   // 罫線の間から input を組むのは、命令の確認（Bash command）だけにする。
   const fromScreen = !d.file && d.title !== null && isCommandTitle(d.title) ? d.ruled?.trim() : undefined;
