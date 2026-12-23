@@ -190,7 +190,18 @@ function purgeRecycleBin(prefix: string): string[] {
   return (r.stdout ?? '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
 }
 
-describe.runIf(process.platform === 'win32')('moveToTrash（Windows の本物のごみ箱）', () => {
+/**
+ * 画面のある（対話の）セッションか。Windows のごみ箱は対話のセッションでだけ使える。
+ * 画面の無いセッション（サービス、ログオンを問わないタスク）では、SendToRecycleBin は例外を出さずに完全に消し、
+ * Shell.Application のごみ箱の一覧も空になる（2026-12-24 に家の Windows の CI の実行機で実測）。
+ */
+function interactiveWindowsSession(): boolean {
+  if (process.platform !== 'win32') return false;
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '[Environment]::UserInteractive'], { encoding: 'utf8', windowsHide: true, timeout: 60_000 });
+  return (r.stdout ?? '').trim() === 'True';
+}
+
+describe.runIf(interactiveWindowsSession())('moveToTrash（Windows の本物のごみ箱）', () => {
   it('一時ファイルとフォルダをごみ箱へ移し、ごみ箱から片付ける', async () => {
     const name = `${TEST_PREFIX}${process.pid}-${Date.now()}`;
     const f = path.join(dir, `${name}.jsonl`);
