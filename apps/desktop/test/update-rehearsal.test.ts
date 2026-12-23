@@ -258,6 +258,16 @@ describe('CI の段', () => {
     // 別のジョブと同じ計算機に乗ることがあるので、smoke のポートは毎回選ぶ。
     expect(job('linux-package')).toMatch(/smoke-linux\.sh .* install\.sh "\$\(\(40000 \+ RANDOM % 20000\)\)"/);
   });
+  // CI_RUNNER_MAC が self のとき、macOS の .app の段と更新の経路は、Mac の上の使い捨ての VM（ラベル hangar-vm）が取る（2026-12-24）。
+  // Mac はノート PC で家を出ると止まるので、Linux とは別の変数で戻せるようにする。voice-mac は完全な Xcode が要るので GitHub の実行機に残す。
+  it('macOS の desktop と desktop-update は CI_RUNNER_MAC で使い捨ての VM に回し、fork の PR と dependabot は GitHub の実行機に回す', () => {
+    const cond = "vars.CI_RUNNER_MAC == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]'";
+    const vm = `fromJSON('["self-hosted","macOS","hangar-vm"]')`;
+    for (const j of ['desktop', 'desktop-update']) {
+      expect(job(j)).toContain(`runs-on: \${{ (${cond}) && ${vm} || 'macos-latest' }}`);
+    }
+    expect(job('voice-mac')).toContain('runs-on: macos-latest');
+  });
   it('cluster-run は、GitHub の token も secret もクラスタへ渡さず、取り消しをクラスタのジョブへ伝える', () => {
     const action = read('.github/actions/cluster-run/action.yml');
     const remote = read('.github/actions/cluster-run/remote.sh');

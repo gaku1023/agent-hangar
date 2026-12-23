@@ -116,6 +116,7 @@ macOS 26 の CI のランナーでは、そのままだと `no identity found` �
 
 1 と 2 は `apps/desktop/scripts/prepare-signing-keychain.sh --cer <cer> --keychain <キーチェーン>` が行う。
 1 はマシン全体の信頼設定を書き換えるため、使い捨ての CI のランナーで実行する想定である。
+macOS 27 以降では、スクリプトは 1 を実行しない。27 では信頼なしで署名でき、信頼の変更は sudo でも認可のダイアログを求めるため、画面のある CI の VM ではダイアログを待って停止する（2026-12-24 に Tart の VM で実測）。
 ローカルの Mac で実行したときは、Keychain Access でその証明書の信頼設定を「システムデフォルトを使用」に戻すか、証明書をキーチェーンごと削除する。
 署名スクリプトは、`no identity found` で失敗したときに、`prepare-signing-keychain.sh` を案内する。
 

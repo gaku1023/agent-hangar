@@ -378,6 +378,42 @@ describe('キーチェーンを開ける', () => {
 const script = (name: string): string => path.resolve(here, '../scripts', name);
 const repoRoot = path.resolve(here, '../../..');
 
+describe.skipIf(process.platform === 'win32')('署名する機械を整えるスクリプトの信頼の要否', () => {
+  // sw_vers・sudo・security を偽物に差し替え、信頼の追加（sudo security add-trusted-cert）を呼ぶかだけを見る。
+  const run = (ver: string): { status: number; out: string; sudo: string; security: string } => {
+    const d = tmp('hangar-prep-');
+    dirs.push(d);
+    const bin = path.join(d, 'bin');
+    fs.mkdirSync(bin);
+    const stub = (name: string, body: string): void => fs.writeFileSync(path.join(bin, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
+    stub('sw_vers', `echo "${ver}"`);
+    stub('sudo', `echo "$*" >> "${d}/sudo.log"`);
+    stub('security', `echo "$*" >> "${d}/security.log"; [ "$*" = "list-keychains -d user" ] && echo '    "/k/login.keychain-db"'; exit 0`);
+    fs.writeFileSync(path.join(d, 'c.cer'), 'x');
+    fs.writeFileSync(path.join(d, 'k.keychain-db'), 'x');
+    const r = spawnSync('bash', [script('prepare-signing-keychain.sh'), '--cer', path.join(d, 'c.cer'), '--keychain', path.join(d, 'k.keychain-db')], {
+      encoding: 'utf8',
+      env: { PATH: `${bin}:/usr/bin:/bin`, HOME: d },
+    });
+    const read = (f: string): string => (fs.existsSync(path.join(d, f)) ? fs.readFileSync(path.join(d, f), 'utf8') : '');
+    return { status: r.status ?? -1, out: `${r.stdout}${r.stderr}`, sudo: read('sudo.log'), security: read('security.log') };
+  };
+  it('macOS 26 では証明書をコード署名用に信頼し、検索リストに足す', () => {
+    const r = run('26.2');
+    expect(r.status, r.out).toBe(0);
+    expect(r.sudo).toContain('security add-trusted-cert');
+    expect(r.security).toContain('list-keychains -d user -s');
+  });
+  it('macOS 27 以降は信頼を足さない（認可のダイアログで止まるため。信頼なしで署名できる）', () => {
+    for (const v of ['27.0', '28.1']) {
+      const r = run(v);
+      expect(r.status, r.out).toBe(0);
+      expect(r.sudo).toBe('');
+      expect(r.security).toContain('list-keychains -d user -s');
+    }
+  });
+});
+
 describe('スクリプトの入口（CLI）', () => {
   const cli = (args: string[], env: Record<string, string> = {}): { status: number; out: string } => {
     const r = spawnSync(process.execPath, ['--import', 'tsx', script('sign-macos.ts'), ...args], {
