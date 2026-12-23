@@ -64,7 +64,7 @@ export type TryNowCardProps = { sessionId: string; phase: 'sending' | 'sent' | '
  * timeout は返事がない警告で、strong の 1 文と 3 つのボタン。done は再開が済んだ知らせ。
  * 経過秒と線は View が 1 秒ごとに描き直す（Mediator は時計を持たない）。
  */
-export type TakeoverCardProps = { sessionId: string; kind: 'progress' | 'timeout' | 'done'; name: string; title: string; line: string | null; elapsed: boolean; startedAt: number; deadline: number; strong: string | null };
+export type TakeoverCardProps = { sessionId: string; kind: 'progress' | 'timeout' | 'done'; name: string; title: string; line: string | null; elapsed: boolean; startedAt: number; deadline: number; strong: string | null; /** 再開に入った後は取り下げを送らない（サーバの cancel は force の頼みも取り下げる）ので、「取り消す」を出さない。 */ cancellable: boolean };
 
 function presentTakeovers(state: State, store: Store, t: Translate): TakeoverCardProps[] {
   return state.takeovers.map((x): TakeoverCardProps => {
@@ -72,12 +72,12 @@ function presentTakeovers(state: State, store: Store, t: Translate): TakeoverCar
     const base = { sessionId: x.sessionId, name, startedAt: x.takeover?.startedAt ?? 0, deadline: x.takeover?.deadline ?? 0 };
     // 相手の名前は知らせ、無ければ確認に出していたロックの所有者、それも無ければ前の PC の名前を使う。
     const device = x.takeover?.deviceName || x.plan.lock?.deviceName || x.plan.from.deviceName || t('confirm.resumeHere.unknownDevice');
-    if (x.phase === 'done') return { ...base, kind: 'done', title: t('confirm.takeover.doneTitle'), line: null, elapsed: false, startedAt: 0, deadline: 0, strong: null };
-    if (x.takeover?.stage === 'timeout') return { ...base, kind: 'timeout', title: t('confirm.takeover.timeoutTitle', { device }), line: null, elapsed: false, strong: t('confirm.takeover.timeoutStrong') };
+    if (x.phase === 'done') return { ...base, kind: 'done', title: t('confirm.takeover.doneTitle'), line: null, elapsed: false, startedAt: 0, deadline: 0, strong: null, cancellable: false };
+    if (x.takeover?.stage === 'timeout') return { ...base, kind: 'timeout', title: t('confirm.takeover.timeoutTitle', { device }), line: null, elapsed: false, strong: t('confirm.takeover.timeoutStrong'), cancellable: true };
     // いま進んでいる段。頼みの応答待ちと asking は 0、ready は最後の 3。
     const active = x.takeover === null ? 0 : ({ asking: 0, waiting: 1, receiving: 2, ready: 3, cancelled: 0, timeout: 0 } as const)[x.takeover.stage];
     const lines = [t('confirm.takeover.stepAsked'), t('confirm.takeover.stepWaiting', { device }), t('confirm.takeover.stepReceive'), t('confirm.takeover.stepResume')];
-    return { ...base, kind: 'progress', title: t('confirm.takeover.progressTitle', { device }), line: lines[active]!, elapsed: active === 1 && base.deadline > base.startedAt, strong: null };
+    return { ...base, kind: 'progress', title: t('confirm.takeover.progressTitle', { device }), line: lines[active]!, elapsed: active === 1 && base.deadline > base.startedAt, strong: null, cancellable: x.phase === 'waiting' };
   });
 }
 

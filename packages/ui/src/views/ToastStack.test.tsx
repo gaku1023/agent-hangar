@@ -595,7 +595,7 @@ describe('今すぐ試すのカード', () => {
 describe('引き継ぎのカード', () => {
   type TakeCard = NonNullable<ToastsProps['takeovers']>[number];
   const START = 1_700_000_000_000;
-  const tk = (over: Partial<TakeCard> = {}): TakeCard => ({ sessionId: 's1', kind: 'progress', name: '名前 s1', title: 'pc-b から引き継いでいます', line: 'pc-b が停止するのを待っています', elapsed: true, startedAt: START, deadline: START + 90_000, strong: null, ...over });
+  const tk = (over: Partial<TakeCard> = {}): TakeCard => ({ sessionId: 's1', kind: 'progress', name: '名前 s1', title: 'pc-b から引き継いでいます', line: 'pc-b が停止するのを待っています', elapsed: true, startedAt: START, deadline: START + 90_000, strong: null, cancellable: true, ...over });
   const el = () => document.querySelector<HTMLElement>('[data-kind="takeover"]')!;
   it('進行中は、回る印、今の段、経過秒、細い線、取り消すだけを出し、1 秒ごとに描き直す', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
@@ -612,6 +612,10 @@ describe('引き継ぎのカード', () => {
       fireEvent.click(within(el()).getByRole('button', { name: '取り消す' }));
       expect(onAction).toHaveBeenCalledWith({ type: 'session.takeover.cancel', id: 's1' });
     } finally { vi.useRealTimers(); }
+  });
+  it('取り消せない段（再開に入った後）は、ボタンを出さない', () => {
+    mount(props({ takeovers: [tk({ line: 'この PC で再開する', elapsed: false, cancellable: false })] }));
+    expect(within(el()).queryAllByRole('button')).toEqual([]);
   });
   it('進行中は時間では消えない', () => {
     vi.useFakeTimers();

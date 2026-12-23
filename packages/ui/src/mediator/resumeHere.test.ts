@@ -110,6 +110,10 @@ describe('引き継ぎの流れ（takeover）', () => {
     expect(r.effects).toEqual([]);
     expect(transition(initialState(), store, action({ type: 'session.resumeHere.open', id: 's1' })).effects).toEqual([{ kind: 'api.resumeHerePlan', sessionId: 's1' }]);
   });
+  it('済んだカードが残っていても、次の「この PC で再開」は止めない', () => {
+    const done: State = { ...initialState(), takeovers: [run({ phase: 'done' })] };
+    expect(transition(done, store, action({ type: 'session.resumeHere.open', id: 's1' })).effects).toEqual([{ kind: 'api.resumeHerePlan', sessionId: 's1' }]);
+  });
 });
 
 // 再開が終わっても画面は移さない。利用者は別の画面にいるので、カードの「開く」で知らせる。

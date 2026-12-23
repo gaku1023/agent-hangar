@@ -546,7 +546,7 @@ function TakeoverCard(props: { card: TakeoverCardProps; blocked: boolean; motion
         {c.kind === 'progress' && timed && <div className="rh-meter" role="progressbar" aria-label={c.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}><i style={{ width: `${ratio * 100}%` }} /></div>}
         {c.kind === 'timeout' && <div className="notice-reason">{c.strong}</div>}
         {/* 進行中と返事なしで同じ位置に置き、「取り消す」を作り直さない。 */}
-        {c.kind !== 'done' && (
+        {c.kind !== 'done' && c.cancellable && (
           <div className="notice-acts">
             {cancel}
             {c.kind === 'timeout' && <button key="wait" type="button" className="btn btn-sm" onClick={() => emit({ type: 'session.takeover.extend', id: c.sessionId })}>{t('confirm.takeover.wait')}</button>}

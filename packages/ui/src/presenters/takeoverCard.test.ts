@@ -33,6 +33,11 @@ describe('引き継ぎのカード（presentToasts の takeovers）', () => {
     expect(cardsOf({ takeover: { ...dto, stage: 'receiving' } })[0]!.line).toBe('最新のトランスクリプトを受信');
     expect(cardsOf({ takeover: { ...dto, stage: 'ready' }, phase: 'resuming' })[0]!.line).toBe('この PC で再開する');
   });
+  it('再開に入った後は取り消せない（取り下げが force の頼みまで消すため）', () => {
+    expect(cardsOf({ takeover: dto })[0]!.cancellable).toBe(true);
+    expect(cardsOf({ takeover: { ...dto, stage: 'timeout' } })[0]!.cancellable).toBe(true);
+    expect(cardsOf({ takeover: { ...dto, stage: 'ready' }, phase: 'resuming' })[0]!.cancellable).toBe(false);
+  });
   it('timeout は警告の 1 文だけを出す', () => {
     expect(cardsOf({ takeover: { ...dto, stage: 'timeout' } })[0]).toMatchObject({ kind: 'timeout', title: 'pc-b から応答がありません', line: null, strong: 'このまま引き継ぐと、会話が分かれることがあります' });
   });

@@ -33,7 +33,7 @@ export function resumeHereStep(state: State, input: Input): Step | null {
     // 送信中は取りに行かない。確認を出しても、承認が二重送信の歯止めで捨てられる。
     if (state.launch.kind === 'submitting') return { state, effects: [] };
     // 引き継ぎのカードが居る間は、二重に頼まない。
-    if (state.takeovers.some((r) => r.sessionId === id)) return { state, effects: [] };
+    if (state.takeovers.some((r) => r.sessionId === id && r.phase !== 'done')) return { state, effects: [] };
     return { state, effects: [{ kind: 'api.resumeHerePlan', sessionId: id }] };
   }
   if (input.kind !== 'action' || input.action.type !== 'session.resumeHere') return null;
