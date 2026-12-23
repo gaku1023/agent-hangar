@@ -318,6 +318,15 @@ describe('CI の段', () => {
     expect(jobSh).toContain('git init -q');
     expect(jobSh).toContain('CLU_OUT}/rc');
   });
+  // 送られた作業ツリーは置き場（/data、ネットワークのディスク）にある。ほかの転送で置き場が混むと、リポジトリを読む試験が
+  // 5 秒の上限に当たった（2026-12-24）。計算機の手元のディスクへ写して、そこで npm ci と試験を走らせ、終われば消す。
+  it('cluster-run は、計算機の手元のディスクに写した作業ツリーで走り、終われば消す', () => {
+    const jobSh = read('.github/actions/cluster-run/job.sh');
+    expect(jobSh).toMatch(/work="\$\(mktemp -d "\$\{TMPDIR:-\/tmp\}\/hangar-ci\.XXXXXX"\)"/);
+    expect(jobSh).toMatch(/trap 'rm -rf "\$\{work\}"' EXIT/);
+    expect(jobSh.indexOf('cd "${work}"')).toBeGreaterThan(-1);
+    expect(jobSh.indexOf('cd "${work}"')).toBeLessThan(jobSh.indexOf('git init -q'));
+  });
   // Windows と同じく、版 A と版 B の 2 回の build を .app の段（desktop ジョブ）と並べて別のジョブで回す（2026-10-29）。
   it('desktop-update ジョブは、UI を build してから、版 A から版 B への入れ替えを通す', () => {
     const d = job('desktop-update');
