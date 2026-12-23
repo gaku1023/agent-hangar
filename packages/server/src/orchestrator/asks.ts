@@ -156,7 +156,7 @@ export function createOrchestratorAsks(deps: OrchestratorAsksDeps): Orchestrator
         const answerable = ask.answerable !== false;
         out.push({
           ...base, ask_id: hash([provider, row.id, ask.askId]), peerAskId: ask.askId, provider, kind: ask.kind,
-          tool: ask.tool ?? l.permission?.tool ?? null, input: ask.input ?? null, options: ask.options.map((o) => ({ key: o.key, label: o.label })), answerable,
+          tool: ask.tool ?? l.permission?.tool ?? null, input: ask.screen ?? ask.input ?? null, options: ask.options.map((o) => ({ key: o.key, label: o.label })), answerable,
           ...(answerable ? {} : { unanswerable: why('screen') }),
           ...(ask.step ? { step: { ...ask.step } } : {}),
         });

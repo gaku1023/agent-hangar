@@ -96,6 +96,11 @@ export type PeerChatAsk = {
    * 見る側はこれを見て、答えの無い前の確認を外し、同じ問いを 2 つ並べない。
    */
   replaces?: string;
+  /**
+   * 元の PC が中身を読み取れなかった確認の、画面の確認の枠の文字（題から選択肢まで、罫線は短くそろえる）。
+   * 付く確認は、元の PC が答えるときに、今の画面の枠が一字一句同じかで照合する。見る側は input の代わりにこれを見せる。
+   */
+  screen?: string;
 };
 
 /**
@@ -566,6 +571,7 @@ function readAsk(v: unknown): PeerChatAsk | null {
   if (isStr(v.title) && v.title !== '') out.title = v.title;
   if (v.answerable === false) out.answerable = false;
   if (v.replaces !== undefined) out.replaces = v.replaces as string;
+  if (isStr(v.screen) && v.screen !== '') out.screen = v.screen;
   if (loginUrlValid(v.loginUrl)) out.loginUrl = v.loginUrl;
   // 足した欄は、形の違うものを欄ごと落とす（確認は捨てない）。
   if (v.secret === true) out.secret = true;

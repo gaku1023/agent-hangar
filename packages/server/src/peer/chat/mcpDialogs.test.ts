@@ -58,9 +58,13 @@ describe('pendingAskFrom: MCP のツールの確認', () => {
     expect(pendingAskFrom(session({ permission: hook('Bash', { command: 'text: "hello world"' }) }), MCP_WITH_ARGS)!.answerable).toBe(false);
   });
 
-  it('hook の許可が無ければ答えない（画面の表示名からツールの名前は戻せない）', () => {
-    expect(pendingAskFrom(session(), MCP_WITH_ARGS)!.answerable).toBe(false);
-    expect(pendingAskFrom(session(), MCP_NO_ARGS)!.answerable).toBe(false);
+  it('hook の許可が無ければ、ツールを組まず、画面の枠の文字で答える（画面の表示名からツールの名前は戻せない）', () => {
+    for (const screen of [MCP_WITH_ARGS, MCP_NO_ARGS]) {
+      const a = pendingAskFrom(session(), screen)!;
+      expect(a.tool).toBeUndefined();
+      expect(a.answerable).toBeUndefined();
+      expect(a.screen).toBeTruthy();
+    }
   });
 
   it('作った ask は、同じ画面の答えとして通る（組み立てと照合の往復）', async () => {

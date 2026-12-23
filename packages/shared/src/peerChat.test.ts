@@ -491,6 +491,13 @@ describe('選択肢の説明と思考の項目', () => {
     expect(ask({}).options).toHaveLength(1);
   });
 
+  it('画面の枠の文字（screen）を読み、文字列でないものと空は落とす', () => {
+    const ask = (extra: Record<string, unknown>) => (shared.parsePeerChatReply({ ok: true, state: { ...state, items: [{ ...state.items[2]!, ask: { ...state.items[2]!.ask!, ...extra } }] } }) as { state: PeerChatState }).state.items[0]!.ask!;
+    expect(ask({ screen: ' Tool use\n Do you want to proceed?' }).screen).toBe(' Tool use\n Do you want to proceed?');
+    expect('screen' in ask({ screen: 3 })).toBe(false);
+    expect('screen' in ask({ screen: '' })).toBe(false);
+  });
+
   it('選択肢の description を読み取る。無い選択肢には欄を付けず、型の違うものは捨てる', () => {
     const r = shared.parsePeerChatReply(withOptions([{ key: '1', label: 'A', description: 'about A' }, { key: '2', label: 'B' }, { key: '3', label: 'C', description: 5 }])) as { state: PeerChatState };
     expect(r.state.items[0]!.ask!.options).toEqual([{ key: '1', label: 'A', description: 'about A' }, { key: '2', label: 'B' }, { key: '3', label: 'C' }]);

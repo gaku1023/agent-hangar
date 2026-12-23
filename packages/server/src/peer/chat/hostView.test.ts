@@ -193,18 +193,19 @@ describe('pendingAskFrom: ファイルのツールの確認', () => {
       expect(r).toEqual({ ok: true, label: 'Yes' });
     });
 
-    it(`${c.name}: hook の許可が無ければ、画面から tool と input を組まず、答えられない`, async () => {
+    it(`${c.name}: hook の許可が無ければ、画面から tool と input を組まず、画面の枠の文字で答える`, async () => {
       const p = pendingAskFrom(at(), c.screen)!;
       expect(p.kind).toBe('permission');
       expect(p.tool).toBeUndefined();
       expect(p.input).toBeUndefined();
+      expect(p.screen).toBeTruthy();
       const ask = { askId: 'x', ...p } as PeerChatAsk;
       const yes = ask.options.find((o) => o.label === 'Yes')!;
       const sent: string[] = [];
-      const pane: AnswerPane = { capture: () => c.screen, sendKey: () => {}, sendText: (t) => { sent.push(t); } };
+      const pane: AnswerPane = { capture: () => (sent.length > 0 ? '● done\n' : c.screen), sendKey: () => {}, sendText: (t) => { sent.push(t); } };
       const r = await createPeerAnswerer({ pane: () => pane, cwd: () => CWD, sleep: async () => {} }).answerAsk('r', ask, [yes.key]);
-      expect(r).toEqual({ ok: false, reason: 'ask-mismatch' });
-      expect(sent).toEqual([]);
+      expect(r).toEqual({ ok: true, label: 'Yes' });
+      expect(sent).toEqual([yes.key]);
     });
   }
 
@@ -343,9 +344,12 @@ describe('pendingAskFrom: 元の PC で答えられない確認の印（answerab
     expect(pendingAskFrom(session({ permission: hookMcp }), mcp)!.answerable).toBe(false);
   });
 
-  it('MCP のツールの確認は、hook の許可が無ければ false（実機の画面の照合は mcpDialogs.test.ts）', () => {
-    expect(pendingAskFrom(session(), mcp)!.answerable).toBe(false);
-    expect(pendingAskFrom(session(), MCP_WITH_ARGS)!.answerable).toBe(false);
+  it('MCP のツールの確認は、hook の許可が無ければ画面の枠の文字で見せる（実機の画面の照合は mcpDialogs.test.ts）', () => {
+    for (const screen of [mcp, MCP_WITH_ARGS]) {
+      const a = pendingAskFrom(session(), screen)!;
+      expect(a.answerable).toBeUndefined();
+      expect(a.screen).toBeTruthy();
+    }
   });
 
   it('MCP のツールの確認は、hook の許可のツールが画面と合えば印を付けない', () => {
@@ -363,11 +367,11 @@ describe('pendingAskFrom: 元の PC で答えられない確認の印（answerab
     expect(a.answerable).toBeUndefined();
   });
 
-  it('hook のあるファイルの確認は印を付けず、hook の無いファイルの確認は false', () => {
+  it('hook のあるファイルの確認は印を付けず、hook の無いファイルの確認は画面の枠の文字で見せる', () => {
     const cwd = 'C:\\Users\\dev\\work\\proj';
     const hook = { tool: 'Write', input: `${cwd}\\sub\\new1.txt`, description: null };
     expect(pendingAskFrom(session({ cwd, permission: hook }), WRITE_NEW)!.answerable).toBeUndefined();
-    expect(pendingAskFrom(session({ cwd }), WRITE_NEW)!.answerable).toBe(false);
+    expect(pendingAskFrom(session({ cwd }), WRITE_NEW)!.screen).toBeTruthy();
   });
 });
 
@@ -776,9 +780,11 @@ describe('子エージェントの許可（題に出どころが付き、hook �
     });
   }
 
-  it('出どころの付いた題でも、命令の確認でない題は答えられないまま', () => {
+  it('出どころの付いた題でも、命令の確認でない題はツールを組まず、画面の枠の文字で見せる', () => {
     const screen = BG_AGENT_BASH.replace('Bash command · from the probe agent', 'Unknown tool · from the probe agent');
-    expect(pendingAskFrom(session(), screen)!.answerable).toBe(false);
+    const a = pendingAskFrom(session(), screen)!;
+    expect(a.tool).toBeUndefined();
+    expect(a.screen).toContain('Unknown tool · from the probe agent');
   });
 
   const answerWith = async (screen: string, label: string): Promise<{ r: unknown; sent: string[] }> => {
@@ -809,10 +815,12 @@ describe('子エージェントの許可（題に出どころが付き、hook �
     expect(await answerWith(BG_AGENT_BASH_ESCALATED, 'Yes')).toEqual({ r: { ok: true, label: 'Yes' }, sent: ['1'] });
   });
 
-  it('Tool use の題でも、罫線の間が Agent(…) の 1 行でなければ答えられないまま', () => {
+  it('Tool use の題でも、罫線の間が Agent(…) の 1 行でなければ Agent として組まず、画面の枠の文字で見せる', () => {
     for (const body of [' Agent(a)\n Agent(b)', ' WebFetch(https://example.com)', ' Agent(probe F) && rm -rf /']) {
       const screen = AGENT_LAUNCH_ESCALATED.replace(' Agent(probe F)', body);
-      expect(pendingAskFrom(session(), screen)!.answerable).toBe(false);
+      const a = pendingAskFrom(session(), screen)!;
+      expect(a.tool).toBeUndefined();
+      expect(a.screen).toContain(body.split('\n')[0]!.trim());
     }
   });
 
@@ -820,7 +828,7 @@ describe('子エージェントの許可（題に出どころが付き、hook �
     const screen = AGENT_LAUNCH_ESCALATED.replace('Tool use · from the general-purpose agent', 'Tool use');
     const a = pendingAskFrom(session(), screen)!;
     expect(a.tool).toBeUndefined();
-    expect(a.answerable).toBe(false);
+    expect(a.screen).toBeTruthy();
   });
 
   it('並びの数の付いた命令の確認も、題を命令の確認として読む', () => {
@@ -838,8 +846,42 @@ describe('子エージェントの許可（題に出どころが付き、hook �
     }
   });
 
+  it('画面の枠の文字は、並びの数とカーソルの位置が変わっても同じで、本体が変われば変わる', () => {
+    const screen = AGENT_LAUNCH_ESCALATED.replace(' Agent(probe F)', ' WebFetch(https://example.com)');
+    const a = pendingAskFrom(session(), screen)!;
+    expect(a.screen!.split('\n')[0]).toBe(' Tool use · from the general-purpose agent');
+    expect(a.screen).not.toContain('❯');
+    const queued = screen.replace(' Tool use · from the general-purpose agent', `${' Tool use · from the general-purpose agent'}${' '.repeat(50)}1 of 3`);
+    const moved = screen.replace(' ❯ 1. Yes', '   1. Yes').replace('   3. No', ' ❯ 3. No');
+    expect(pendingAskFrom(session(), queued)!.screen).toBe(a.screen);
+    expect(pendingAskFrom(session(), moved)!.screen).toBe(a.screen);
+    expect(pendingAskFrom(session(), screen.replace('example.com', 'example.org'))!.screen).not.toBe(a.screen);
+  });
+
+  it('画面の枠の文字で見せた確認は、カーソルが動いた画面にも答え、本体が変わった画面には何も打たない', async () => {
+    const screen = AGENT_LAUNCH_ESCALATED.replace(' Agent(probe F)', ' WebFetch(https://example.com)');
+    const ask = { askId: 'x', ...pendingAskFrom(session(), screen)! } as PeerChatAsk;
+    const run = async (shown: string) => {
+      const sent: string[] = [];
+      const pane: AnswerPane = { capture: () => (sent.length > 0 ? '● done\n' : shown), sendKey: () => {}, sendText: (t) => { sent.push(t); } };
+      const r = await createPeerAnswerer({ pane: () => pane, cwd: () => '/p', sleep: async () => {} }).answerAsk('r', ask, ['3']);
+      return { r, sent };
+    };
+    expect(await run(screen.replace(' ❯ 1. Yes', '   1. Yes').replace('   3. No', ' ❯ 3. No'))).toEqual({ r: { ok: true, label: 'No' }, sent: ['3'] });
+    expect(await run(screen.replace('example.com', 'example.org'))).toEqual({ r: { ok: false, reason: 'ask-mismatch' }, sent: [] });
+  });
+
+  it('hook の許可が届いている確認は、読み取れなくても画面の枠の文字で見せない（描き途中の読み違いがあるため）', () => {
+    const screen = AGENT_LAUNCH_ESCALATED.replace(' Tool use · from the general-purpose agent', ' Unknown tool');
+    const a = pendingAskFrom(session({ permission: { tool: 'Bash', input: 'ls', description: null } }), screen)!;
+    expect(a.screen).toBeUndefined();
+    expect(a.answerable).toBe(false);
+  });
+
   it('auto mode の案内でない縦線の行が罫線と問いの間に挟まれば、本体を読まない', () => {
     const screen = AGENT_LAUNCH_ESCALATED.replace(' │ Auto mode needs your confirmation for this tool.', ' │ Anything else here.');
-    expect(pendingAskFrom(session(), screen)!.answerable).toBe(false);
+    const a = pendingAskFrom(session(), screen)!;
+    expect(a.tool).toBeUndefined();
+    expect(a.screen).toContain('Anything else here.');
   });
 });

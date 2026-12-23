@@ -7,7 +7,7 @@ import { agentLaunchOf, dialogMatches, isCommandTitle, parseDialog, strip, type 
 import type { HostPane, HostSession } from './hostTypes.ts';
 import type { LiveDigestDto, PeerChatCard, TranscriptEvent } from '@agent-hangar/shared';
 import type { AgentAsks } from './agentAsk.ts';
-import { currentPendingAsk, onlyRepliesBetween, peerAskId, transcriptPosition, transcriptTail, transcriptTurnCount, type PeerPendingAsk, type TailDeps } from './tail.ts';
+import { PEER_CHAT_ASK_SCREEN_MAX_BYTES, currentPendingAsk, onlyRepliesBetween, peerAskId, transcriptPosition, transcriptTail, transcriptTurnCount, type PeerPendingAsk, type TailDeps } from './tail.ts';
 
 /**
  * 見る側へ返す会話の状態を作り、長いポーリング（tail）を待たせる。
@@ -138,11 +138,11 @@ export function pendingAskFrom(session: HostSession, screen: string): PeerPendin
       // 問いが複数ある質問は、1 問ずつ確認にする。登録の問い（hook と本文）はいつも 1 問目なので、画面の今のタブの問いを使う。
       const q = d.question || first || '';
       const asked: PeerPendingAsk = { kind: 'question', tool: 'AskUserQuestion', input: q, question: q, options, multi: d.multi, allowText, step: tabOf(d.step, q, first) };
-      return markUnanswerable(asked, d, session.cwd);
+      return markUnanswerable(asked, d, session.cwd, false);
     }
     const q = first || d.question;
     const asked: PeerPendingAsk = { kind: 'question', tool: 'AskUserQuestion', input: q, question: q, options, multi: d.multi, allowText };
-    return markUnanswerable(asked, d, session.cwd);
+    return markUnanswerable(asked, d, session.cwd, false);
   }
   // 子エージェントの許可（題に出どころが付く）は hook を通らないので、登録の許可の中身は親の別の確認のものである。当てない。
   const p = d.fromAgent ? null : session.permission;
@@ -162,7 +162,7 @@ export function pendingAskFrom(session: HostSession, screen: string): PeerPendin
   const tool = agentFile?.tool ?? agentLaunch?.tool ?? p?.tool;
   if (tool) out.tool = tool;
   if (input) out.input = input;
-  return markUnanswerable(out, d, session.cwd);
+  return markUnanswerable(out, d, session.cwd, p !== null && p !== undefined);
 }
 
 /**
@@ -182,13 +182,23 @@ function tabOf(step: DialogStep, question: string, first: string | null): PeerCh
  * 判定は答えるとき（answer.ts の answerAsk）が使う dialogMatches そのものである。
  * 規則を二重に持たないので、見る側のボタンと、答えたときの ask-mismatch が食い違わない。
  * 答えられる確認には欄を付けない（印を知らない古い見る側と同じ形のまま）。
+ * hook の許可の届いていない確認で読み取れないものは、画面の確認の枠の文字（screen）を付けて答えられる確認にする。
  */
-function markUnanswerable(pending: PeerPendingAsk, d: Dialog, cwd: string): PeerPendingAsk {
+function markUnanswerable(pending: PeerPendingAsk, d: Dialog, cwd: string, hooked: boolean): PeerPendingAsk {
   const probe: PeerChatAsk = { askId: '', kind: pending.kind, options: pending.options, multi: pending.multi, allowText: pending.allowText };
   if (pending.tool !== undefined) probe.tool = pending.tool;
   if (pending.input !== undefined) probe.input = pending.input;
   if (pending.step !== undefined) probe.step = pending.step;
-  return dialogMatches(probe, d, cwd || null) ? pending : { ...pending, answerable: false };
+  if (dialogMatches(probe, d, cwd || null)) return pending;
+  // 中身を読み取れない確認は、画面の確認の枠の文字を見せて答えさせる（答えるときは枠が同じかで照合する）。
+  // hook の許可が届いている確認は除く。描き途中の画面の読み違いがあり、hook の確認で代えるか、取り直して読めるようになる（pendingAsk）。
+  // 枠が読めないか、長すぎて切ることになるときも、答えられない確認にする。
+  if (!hooked && d.screen !== null && Buffer.byteLength(d.screen, 'utf8') <= PEER_CHAT_ASK_SCREEN_MAX_BYTES) {
+    const out: PeerPendingAsk = { kind: pending.kind, options: pending.options, multi: pending.multi, allowText: pending.allowText, screen: d.screen };
+    if (pending.step !== undefined) out.step = pending.step;
+    return out;
+  }
+  return { ...pending, answerable: false };
 }
 
 /**
@@ -257,7 +267,8 @@ export class ChatView {
     // 答えられないと印を付けた結果は、描き途中の画面（hook が先に到着した）の読み違いかもしれない。
     // 覚えを使い続けず、同じ確認について UNANSWERABLE_RECHECK_MS に 1 回だけ取り直す（見る人数ぶん capture が増えないように）。
     // 問いが複数ある質問も、同じ間隔で取り直す。この PC でタブを進めても、登録の状態は変わらないからである。
-    const stale = (hit?.ask?.answerable === false || hit?.ask?.step !== undefined) && t - hit.at >= UNANSWERABLE_RECHECK_MS;
+    // 画面の枠の文字で見せる確認（screen）も、読み取れなかった結果なので同じく取り直す。
+    const stale = (hit?.ask?.answerable === false || hit?.ask?.screen !== undefined || hit?.ask?.step !== undefined) && t - hit.at >= UNANSWERABLE_RECHECK_MS;
     if (!fresh && hit && hit.sig === sig && !stale) return hit.ask;
     const run = this.d.run(sessionId);
     const pane = run ? this.d.pane(run.tmuxName) : null;
@@ -266,7 +277,7 @@ export class ChatView {
       try { ask = pendingAskFrom(session, pane.capture()); } catch { ask = null; }
     }
     // 画面から読めない確認（ファイルのツールの確認など）は、hook の入力から作った確認で代える。答えは hook で返すので、画面の照合は要らない。
-    if ((ask === null || ask.answerable === false) && fromHook) ask = fromHook;
+    if ((ask === null || ask.answerable === false || ask.screen !== undefined) && fromHook) ask = fromHook;
     else if (ask && fromHook) ask = withDescriptions(ask, fromHook);
     this.captured.set(sessionId, { at: t, sig, ask });
     if (this.captured.size > 64) this.captured.delete(this.captured.keys().next().value!);
@@ -488,7 +499,7 @@ export class ChatView {
     const card = this.card(sessionId);
     // カードの材料が変わったら（サブエージェントの出入り、裏だけへの移り、新しい手）、本文が変わらなくても待ちを返す。
     const cardSig = card ? createHash('sha1').update(JSON.stringify(card)).digest('base64') : null;
-    const sig = JSON.stringify([status, queued.map((q) => [q.queueId, q.state]), this.answers.filter((a) => a.sessionId === sessionId).map((a) => a.askId), gone.map((g) => g.queueId), this.pendingAsk(sessionId, false)?.answerable === false, cardSig]);
+    const sig = JSON.stringify([status, queued.map((q) => [q.queueId, q.state]), this.answers.filter((a) => a.sessionId === sessionId).map((a) => a.askId), gone.map((g) => g.queueId), this.pendingAsk(sessionId, false)?.answerable === false, this.pendingAsk(sessionId, false)?.screen ?? null, cardSig]);
     const state: PeerChatState = { sessionId, status, items, queued, cursor: t.cursor, truncated: t.truncated, hostId: this.d.hostId, turnCount: transcriptTurnCount(sessionId, this.tailDeps) };
     if (gone.length > 0) state.gone = gone;
     if (card) state.card = card;
