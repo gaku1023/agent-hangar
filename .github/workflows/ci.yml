@@ -21,6 +21,9 @@ concurrency:
 # fork の PR と dependabot は、変数に関係なく GitHub の実行機に回す（家の機械で外のコードを走らせない）。
 # 受けの実行機の開始フックも、同じ条件のジョブを断る（PR 側で runs-on を書き換えられても止まるように）。
 # 家の機械が止まったら `gh variable set CI_RUNNER --body hosted` で戻す。ジョブの名前は変えないので、必須のチェックはそのまま当たる。
+# macOS の desktop と desktop-update は、変数 CI_RUNNER_MAC が self のとき、Mac の上の使い捨ての VM（ラベル hangar-vm）が取る（2026-12-24）。
+# VM はジョブ 1 本ごとに作り直すので、まっさらな Mac に近い。Mac はノート PC で家を出ると止まるので、Linux とは別の変数で戻す。
+# voice-mac は完全な Xcode が要るので、GitHub の実行機に残す。
 jobs:
   check:
     runs-on: ${{ (vars.CI_RUNNER == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && fromJSON('["self-hosted","linux","hangar-recv"]') || 'ubuntu-latest' }}
@@ -408,7 +411,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
   desktop:
-    runs-on: macos-latest
+    runs-on: ${{ (vars.CI_RUNNER_MAC == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && fromJSON('["self-hosted","macOS","hangar-vm"]') || 'macos-latest' }}
     # Rust のビルドがキャッシュ外れで長引いたときの上限。キャッシュに当たれば数分で終わる。
     timeout-minutes: 40
     # .app の試験は声の補助を使わないので、補助を作らない（tauri.macos.conf.json の beforeBuildCommand が README だけの束を置く）。
@@ -518,7 +521,7 @@ jobs:
           retention-days: 7
   # macOS の本当の更新の経路の試し。版 A と版 B の 2 回の build があるので、.app の段（desktop）と並べて別のジョブで回す（2026-10-29）。
   desktop-update:
-    runs-on: macos-latest
+    runs-on: ${{ (vars.CI_RUNNER_MAC == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && fromJSON('["self-hosted","macOS","hangar-vm"]') || 'macos-latest' }}
     timeout-minutes: 40
     # desktop ジョブと同じく、声の補助は作らない。
     env:
