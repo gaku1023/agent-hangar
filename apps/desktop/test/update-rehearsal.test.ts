@@ -270,6 +270,9 @@ describe('CI の段', () => {
     expect(action).toContain("if: runner.environment == 'github-hosted'");
     expect(remote).toContain("trap '");
     expect(remote).toContain('clu cancel');
+    // pipefail の下で `clu st | grep -q` と書くと、grep が先に抜けて clu st が SIGPIPE で終わり、
+    // 走っているジョブを「列に無い」と読んで落としていた（2026-12-23、自前の実行機の初回）。一覧は変数に受けてから探す。
+    expect(remote).not.toMatch(/clu st[^\n]*\|\s*grep/);
     // clu は .git を送らない。git の作業ツリーを前提にする試験のため、計算機で作り直す。
     expect(jobSh).toContain('git init -q');
     expect(jobSh).toContain('CLU_OUT}/rc');
