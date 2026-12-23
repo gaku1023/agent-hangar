@@ -6,7 +6,7 @@ import { useT } from './primitives/language.tsx';
 
 /**
  * 仮に進んだ質問の見直し（試作の 3-2、案 A）。ホームの行の下にその場で開く。
- * 上から、会話が質問の直前に書いた説明、問い、選択肢（仮に選んだものに紫の印）、「このまま」と「会話を開く」。
+ * 上から、会話が質問の直前に書いた説明、問い、選択肢（仮に選んだものに紫の印）、「このまま」（仮の答えが決まっていなければ「回答しない」）と「会話を開く」。
  * 1 問なら、別の選択肢を押した時点で change を送る。複数の問いは選び直しをためておき、「変える」で 1 度に送る（変えない問いは今の選択のまま）。
  * 送った後は 2 度送らない。行は held.changed か、送れたあとの Store の更新で消える。
  */
@@ -58,7 +58,7 @@ export function HeldReview(props: { card: HeldReviewModel }) {
       <div className="held-foot">
         {changed
           ? <button type="button" className="btn btn-sm btn-primary" disabled={sent || undecided} onClick={() => send(picks)}>{t('home.held.change')}</button>
-          : undecided ? null : <button type="button" className="btn btn-sm held-keep" disabled={sent} onClick={keep}><Icon name="check" />{t('home.held.keep')}</button>}
+          : undecided ? <button type="button" className="btn btn-sm" disabled={sent} onClick={keep}>{t('home.held.skip')}</button> : <button type="button" className="btn btn-sm held-keep" disabled={sent} onClick={keep}><Icon name="check" />{t('home.held.keep')}</button>}
         <span className="spacer" />
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => emit({ type: 'session.open', id: card.sessionId })}>{t('home.held.openSession')}</button>
       </div>

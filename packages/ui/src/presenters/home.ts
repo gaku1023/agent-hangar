@@ -251,7 +251,7 @@ export type BandAction = { id: string; label: string; ariaLabel: string; primary
   copyFeedback?: boolean;
   /** 押すと send を送らず、行の下のカード（BandRow.answerCard）を開閉する（要対応の「答える」）。 */
   reveal?: 'ask' | 'held' | 'setup';
-  /** 仮に進んだ質問の「このまま」。✓ を添えた紫のボタンで、続けて押しても 1 度だけ送る。 */
+  /** 仮に進んだ質問の「このまま」（id は keep。✓ を添えた紫）と「回答しない」（id は skip。灰色）。続けて押しても 1 度だけ送る。 */
   keep?: true };
 /**
  * 行頭の印。dot は状態の点、tag は戻る日や提案のラベル（tone の due は戻る時点を過ぎて塗る、soon は時刻の前で文字だけ、cand は提案）、todo は TODO の完了の提案の印である。
@@ -374,13 +374,13 @@ function attentionRowBody(t: Translate, a: AttentionCard): BandRow {
   return { key: `wait:${a.id}`, lead: { kind: 'dot', live: 'waiting', aside: false }, name: a.name, context, text: a.question, detail: null, tone: 'wait', trail: [{ text: t('home.band.waited', { time: a.waited }), tone: 'wait' }], open, actions: [answer] };
 }
 
-/** 仮に進んだ質問の行。仮の答えが全部決まっていれば、答えを行に出して「このまま」を「見直す」の隣に置く。 */
+/** 仮に進んだ質問の行。仮の答えが全部決まっていれば、答えを行に出して「このまま」を「見直す」の隣に置く。決まっていない問いがあれば、認める答えが無いので「回答しない」にする（どちらも送るのは keep で、会話には何も送らない）。 */
 function heldRow(t: Translate, h: HeldCard, divider: boolean): BandRow {
   const chosen = h.review.questions.map((q) => q.chosen);
   const answers = chosen.every((c) => c !== null) ? chosen : null;
-  const keep: BandAction = { ...action(t, 'keep', t('home.held.keep'), h.name, { type: 'heldAsk.resolve', id: h.id, body: { action: 'keep' } }), keep: true };
+  const keep: BandAction = { ...action(t, answers ? 'keep' : 'skip', t(answers ? 'home.held.keep' : 'home.held.skip'), h.name, { type: 'heldAsk.resolve', id: h.id, body: { action: 'keep' } }), keep: true };
   const review = action(t, 'review', t('home.held.review'), h.name, { type: 'session.open', id: h.sessionId }, 'primary');
-  return { key: `held:${h.id}`, lead: { kind: 'held' }, name: h.name, context: h.projectName, text: h.review.questions[0]?.question ?? '', detail: null, tone: null, trail: [{ text: h.age }], open: { type: 'session.open', id: h.sessionId }, actions: [...(answers ? [keep] : []), { ...review, primary: false, reveal: 'held' }], heldCard: h.review, ...(answers ? { answers } : {}), ...(divider ? { divider: true as const } : {}) };
+  return { key: `held:${h.id}`, lead: { kind: 'held' }, name: h.name, context: h.projectName, text: h.review.questions[0]?.question ?? '', detail: null, tone: null, trail: [{ text: h.age }], open: { type: 'session.open', id: h.sessionId }, actions: [keep, { ...review, primary: false, reveal: 'held' }], heldCard: h.review, ...(answers ? { answers } : {}), ...(divider ? { divider: true as const } : {}) };
 }
 
 function returnRow(t: Translate, r: ReturnCard): BandRow {

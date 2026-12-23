@@ -134,6 +134,7 @@ export const homeJa: AreaDictionary<typeof homeKeys> = {
   'home.ready.projects.ok': 'プロジェクト {n} 件',
   'home.held.review': '見直す',
   'home.held.keep': 'このまま',
+  'home.held.skip': '回答しない',
   'home.held.change': '変更を送信',
   'home.held.openSession': '会話を開く',
   'home.held.region': '仮に進んだ質問',

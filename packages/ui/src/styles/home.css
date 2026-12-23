@@ -161,3 +161,4 @@
 .crow .held-keep:hover { background: var(--held-soft); }
 .crow .held-keep .icon { width: 13px; height: 13px; }
 .crow .held-keep[data-sent] { background: var(--held); color: #ffffff; box-shadow: none; }
+.crow .held-skip[data-sent] { background: var(--surface-2); color: var(--ink-3); }

@@ -72,6 +72,11 @@ describe('HeldReview（仮に進んだ質問の見直し）', () => {
     fireEvent.click(screen.getByRole('button', { name: /一致順/ }));
     expect(onAction).toHaveBeenCalledWith({ type: 'heldAsk.resolve', id: 'h1', body: { action: 'change', answers: ['一致順'] } });
   });
+  it('仮の答えが無ければ「回答しない」で keep を送る', () => {
+    const onAction = mount(unset);
+    fireEvent.click(screen.getByRole('button', { name: '回答しない' }));
+    expect(onAction).toHaveBeenCalledWith({ type: 'heldAsk.resolve', id: 'h1', body: { action: 'keep' } });
+  });
   it('複数の問いで 1 つでも null なら、選ぶまで「このまま」を出さない', () => {
     const onAction = mount(mixed);
     expect(screen.queryByRole('button', { name: 'このまま' })).toBeNull();

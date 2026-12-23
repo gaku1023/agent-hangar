@@ -134,6 +134,7 @@ export const homeEn: AreaDictionary<typeof homeKeys> = {
   'home.ready.projects.ok': '{n} {n|project|projects}',
   'home.held.review': 'Review',
   'home.held.keep': 'Keep as is',
+  'home.held.skip': 'Skip',
   'home.held.change': 'Change',
   'home.held.openSession': 'Open conversation',
   'home.held.region': 'Provisionally answered question',

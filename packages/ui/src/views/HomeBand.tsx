@@ -214,7 +214,7 @@ function BandButton(props: { action: BandAction }) {
 /** 「このまま」を送ってから、行が残っていればまた押せるようにするまでの長さ（送れなかったとき）。 */
 const KEEP_RETRY_MS = 4000;
 
-/** 仮に進んだ質問の「このまま」。押すと塗りつぶし、行が消えるまで 2 度目は送らない。 */
+/** 仮に進んだ質問の「このまま」と「回答しない」。押すと塗りつぶし、行が消えるまで 2 度目は送らない。 */
 function BandKeepButton(props: { action: BandAction }) {
   const emit = useEmit();
   const a = props.action;
@@ -229,7 +229,7 @@ function BandKeepButton(props: { action: BandAction }) {
     setSent(true);
     emit(a.send);
   };
-  return <button type="button" className="btn btn-sm held-keep" data-sent={sent ? 'true' : undefined} aria-disabled={sent || undefined} aria-label={a.ariaLabel} onClick={press}><Icon name="check" />{a.label}</button>;
+  return <button type="button" className={`btn btn-sm ${a.id === 'keep' ? 'held-keep' : 'held-skip'}`} data-sent={sent ? 'true' : undefined} aria-disabled={sent || undefined} aria-label={a.ariaLabel} onClick={press}>{a.id === 'keep' && <Icon name="check" />}{a.label}</button>;
 }
 
 const bandButtonClass = (a: BandAction) => `btn btn-sm${a.primary ? ' btn-primary' : ''}${a.ghost ? ' btn-ghost' : ''}${a.icon ? ' btn-icon' : ''}`;

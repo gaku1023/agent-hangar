@@ -48,11 +48,12 @@ describe('要対応の中の、仮に進んだ質問（U3）', () => {
     const row = presentHomeBand({ ...none, held: [held('h1', { review: { ...held('h1').review, questions: [q, { ...q, chosen: '新しい順' }] } })] }, ja).groups[0]!.rows[0]!;
     expect(row.answers).toEqual(['一致順', '新しい順']);
   });
-  it('仮の答えが決まっていない問いが 1 つでもあれば、「見直す」だけにする', () => {
+  it('仮の答えが決まっていない問いが 1 つでもあれば、答えを出さず「回答しない」にする', () => {
     const q = held('h1').review.questions[0]!;
     const row = presentHomeBand({ ...none, held: [held('h1', { review: { ...held('h1').review, questions: [q, { ...q, chosen: null }] } })] }, ja).groups[0]!.rows[0]!;
     expect(row.answers).toBeUndefined();
-    expect(row.actions.map((a) => a.id)).toEqual(['review']);
+    expect(row.actions.map((a) => a.id)).toEqual(['skip', 'review']);
+    expect(row.actions[0]).toMatchObject({ label: '回答しない', keep: true, send: { type: 'heldAsk.resolve', id: 'h1', body: { action: 'keep' } } });
   });
 });
 
