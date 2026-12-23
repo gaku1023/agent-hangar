@@ -16,75 +16,63 @@ permissions:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
+# 実行機の切り替え（2026-12-23）。リポジトリの変数 CI_RUNNER が self のとき、Linux のジョブは自前の実行機（受け）が取り、
+# 計算は .github/actions/cluster-run が clu で計算機のクラスタへ送る。変数が無いか hosted なら、今までどおり GitHub の実行機で走る。
+# fork の PR と dependabot は、変数に関係なく GitHub の実行機に回す（家の機械で外のコードを走らせない）。
+# 受けの実行機の開始フックも、同じ条件のジョブを断る（PR 側で runs-on を書き換えられても止まるように）。
+# 家の機械が止まったら `gh variable set CI_RUNNER --body hosted` で戻す。ジョブの名前は変えないので、必須のチェックはそのまま当たる。
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && fromJSON('["self-hosted","linux","hangar-recv"]') || 'ubuntu-latest' }}
     # 試験が固まったときの上限。ふつうは数分で終わる。
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      # tmux を入れないと、tmux に依存する試験 33 件が describe.skipIf で黙って飛ぶ。
+      # tmux を用意しないと、tmux に依存する試験 33 件が describe.skipIf で黙って飛ぶ（cluster-run の tmux）。
       # 飛んでいたのは起動、寿命、resume と fork、トークンを argv に載せない、run ごとの秘密といった要所である。
-      # tmux -V を出すのは、入ったことを実行の記録に残して skipIf が解けたと言い切れるようにするためである。
-      - name: tmux を入れる
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y tmux
-          tmux -V
-      - run: npm ci
       # 試験は check と check-2 の 2 つのジョブに分けて並べる（vitest の --shard）。
       # 1 本では 5〜8 分かかり、windows と並んで CI 全体の長さを決めていた（2026-10-29 の実測）。
       # 型の確かめ（約 70 秒）はこちらに置いて、2 つの長さをそろえる。--shard は重さでなくファイルで分け、
       # 後半（check-2）の試験が 270 秒、前半が 200 秒と偏っていた（2026-11-21）。
       # ワーカーは Windows と同じく 4 本にする。4 コアのランナーで vitest の既定は 3 本で、試験は子プロセスを待つ時間が長い（2026-11-21）。
-      - run: npm run typecheck
-      - run: npm test -- --shard=1/2 --maxWorkers=4
-      - run: npm run build
+      - uses: ./.github/actions/cluster-run
+        with:
+          run: |
+            npm ci
+            npm run typecheck
+            npm test -- --shard=1/2 --maxWorkers=4
+            npm run build
   # check の試験の残りの半分。build と型の確かめは check だけで回す。
   check-2:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && fromJSON('["self-hosted","linux","hangar-recv"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/cluster-run
         with:
-          node-version: 22
-      # check と同じく、tmux を入れないと tmux に依存する試験が黙って飛ぶ。
-      - name: tmux を入れる
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y tmux
-          tmux -V
-      - run: npm ci
-      - run: npm test -- --shard=2/2 --maxWorkers=4
+          run: |
+            npm ci
+            npm test -- --shard=2/2 --maxWorkers=4
   # Rust 側と同梱の CLI は、Node-API 10 以上（Node 22.14 以上）の Node を採る。上限は付けない（0.6.1 から）。
   # 新しい Node（24）でもサーバが動くことを、サーバの試験で確かめる。
   # CI の時間を延ばさないよう、ここで回すのはサーバの試験だけにする（Rust 側が Node 24 で同梱のサーバを起動する試験は desktop ジョブにある）。
   node24:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && fromJSON('["self-hosted","linux","hangar-recv"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      # check と同じく、tmux を入れないと tmux に依存する試験が黙って飛ぶ。
-      - name: tmux を入れる
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y tmux
-          tmux -V
-      - run: npm ci
-      - run: node --version
       - name: サーバの試験（Node 24）
-        run: npm test -- --project server --maxWorkers=4
+        uses: ./.github/actions/cluster-run
+        with:
+          node-version: '24'
+          run: |
+            npm ci
+            node --version
+            npm test -- --project server --maxWorkers=4
   # voice-mac を走らせるかの判定。PR では、声の関係のファイルが変わったときだけ voice-mac を走らせる。
   # macOS のランナーは同時に 5 本までで、PR のたびに 1 本取ると待ちが出ていた（2026-11-18 の点検）。
   changes:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && fromJSON('["self-hosted","linux","hangar-recv"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       voice: ${{ steps.diff.outputs.voice }}
@@ -108,32 +96,31 @@ jobs:
   # 入れて、サーバーを起動し、画面（UI）が配られ、ネイティブ（better-sqlite3、node-pty）が読めるところまで確かめる。
   # arm64 は Linux の arm のランナーで、x64 と並べて回す。
   linux-package:
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ (matrix.arch == 'x64' && vars.CI_RUNNER == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && fromJSON('["self-hosted","linux","hangar-recv"]') || matrix.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
+          # x64 は CI_RUNNER が self のとき自前の実行機（計算はクラスタ）で回す。arm64 は GitHub の実行機に残す。
           - arch: x64
             runner: ubuntu-24.04
           - arch: arm64
             runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      # tar を作り、入れて、サーバーを起動して確かめる。
+      # クラスタでは別のジョブと同じ計算機に乗ることがあるので、ポートは毎回選ぶ（smoke-linux.sh の 3 つ目の引数）。
+      - uses: ./.github/actions/cluster-run
         with:
-          node-version: 22
-      - run: npm ci
-      - run: npm run build
-      - run: npm run bundle-server -w apps/desktop
-      - name: tar を作る
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/linux"
-          node --import tsx apps/desktop/scripts/package-linux.ts apps/desktop/server-dist "$(command -v node)" v0.0.0-ci "${{ matrix.arch }}" "$out"
-          echo "ASSET_DIR=$out" >> "$GITHUB_ENV"
-      - name: 入れて、サーバーを起動して確かめる
-        run: sh apps/desktop/scripts/smoke-linux.sh "$ASSET_DIR/Hangar-v0.0.0-ci-linux-${{ matrix.arch }}.tar.gz" install.sh
+          tmux: 'false'
+          run: |
+            npm ci
+            npm run build
+            npm run bundle-server -w apps/desktop
+            out="$(mktemp -d)/linux"
+            node --import tsx apps/desktop/scripts/package-linux.ts apps/desktop/server-dist "$(command -v node)" v0.0.0-ci "${{ matrix.arch }}" "$out"
+            sh apps/desktop/scripts/smoke-linux.sh "$out/Hangar-v0.0.0-ci-linux-${{ matrix.arch }}.tar.gz" install.sh "$((40000 + RANDOM % 20000))"
   # 補助 hangar-voice の芯（約束の読み書きと声の区切り）の試験と、.app に入れるのと同じ Release の build。
   # MLX をゼロから作ると、試験と build で 1 回ずつ、合わせて 8〜19 分かかり、CI 全体の律速になっていた（2026-11-17）。
   # そこで、芯の試験は MLX に依らない別のパッケージ（apps/voice-mac/Core）で回し、
