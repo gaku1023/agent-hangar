@@ -54,3 +54,25 @@ describe('並走の判定', () => {
     expect(decide([], 'check').state).toBe('wait');
   });
 });
+
+// 片方でも通れば合格（any）。家の Windows は普段使いの PC の負荷で遅いときに時間の上限に当たるので、windows-test はこの判定にする（2026-12-24）。
+describe('片方でも通れば合格の判定', () => {
+  it('どちらかが通った時点で合格にする', () => {
+    expect(decide([leg('hosted', 'in_progress', null), leg('self', 'completed', 'success', '2026-12-24T01:00:00Z')], 'check', 'any')).toMatchObject({ state: 'pass', by: 'check (self)' });
+  });
+  it('先に落ちても、もう 1 本が走っていれば待つ', () => {
+    expect(decide([leg('self', 'completed', 'failure', '2026-12-24T01:00:00Z'), leg('hosted', 'in_progress', null)], 'check', 'any').state).toBe('wait');
+  });
+  it('先に落ちても、後から通れば合格', () => {
+    const r = decide([leg('self', 'completed', 'failure', '2026-12-24T01:00:00Z'), leg('hosted', 'completed', 'success', '2026-12-24T01:05:00Z')], 'check', 'any');
+    expect(r).toMatchObject({ state: 'pass', by: 'check (hosted)' });
+  });
+  it('全部が通らずに終わったら不合格', () => {
+    const r = decide([leg('self', 'completed', 'failure', '2026-12-24T01:00:00Z'), leg('hosted', 'completed', 'cancelled', '2026-12-24T01:05:00Z')], 'check', 'any');
+    expect(r.state).toBe('fail');
+  });
+  it('落ちた step がある leg は通ったと数えない', () => {
+    const bad = leg('self', 'completed', 'success', '2026-12-24T01:00:00Z', [{ name: 'test', conclusion: 'failure' }]);
+    expect(decide([bad, leg('hosted', 'in_progress', null)], 'check', 'any').state).toBe('wait');
+  });
+});
