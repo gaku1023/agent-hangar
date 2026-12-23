@@ -24,7 +24,8 @@ concurrency:
 # macOS の desktop と desktop-update は、変数 CI_RUNNER_MAC が self のとき、Mac の上の使い捨ての VM（ラベル hangar-vm）が取る（2026-12-24）。
 # VM はジョブ 1 本ごとに作り直すので、まっさらな Mac に近い。Mac はノート PC で家を出ると止まるので、Linux とは別の変数で戻す。
 # voice-mac は完全な Xcode が要るので、GitHub の実行機に残す。
-# 並走（2026-12-24）。check、check-2、node24、desktop、desktop-update は、変数が self のとき GitHub の実行機（hosted）と手元（self）の 2 本で同時に走る。
+# windows-test と windows-test-2 は、変数 CI_RUNNER_WIN が self のとき、家の Windows の専用の利用者（hangarci）のサービス（ラベル hangar-win）が取る（2026-12-24）。
+# 並走（2026-12-24）。check、check-2、node24、desktop、desktop-update、windows-test、windows-test-2 は、変数が self のとき GitHub の実行機（hosted）と手元（self）の 2 本で同時に走る。
 # 2 本は「check (hosted)」「check (self)」のように名乗り、必須のチェックの名前（check など）は判定のジョブ race が名乗る。
 # race は先に結果を出した方の合否をそのまま返す（.github/actions/race-gate/gate.mjs）。取り消しと飛ばしは結果に数えず、もう 1 本を待つ。
 # race は GitHub の実行機で走らせる。家の機械が止まっていても、hosted の leg の結果で必須のチェックが決まる。
@@ -42,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [check, check-2, node24, desktop, desktop-update]
+        target: [check, check-2, node24, desktop, desktop-update, windows-test, windows-test-2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -212,7 +213,14 @@ jobs:
   # さらに vitest の --shard で windows-test と windows-test-2 に半分ずつ分ける。Windows のランナーでは同じ試験が Linux の 2〜4 倍かかり、
   # server だけで 340 秒、ジョブで 6.5 分と、Rust のキャッシュを直したあとの律速になる（2026-11-21 の実測）。
   windows-test:
-    runs-on: windows-latest
+    name: windows-test (${{ matrix.where }})
+    strategy:
+      fail-fast: false
+      matrix:
+        where: ${{ fromJSON((vars.CI_RUNNER_WIN == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && '["hosted","self"]' || '["hosted"]') }}
+    runs-on: ${{ matrix.where == 'self' && fromJSON('["self-hosted","Windows","hangar-win"]') || 'windows-latest' }}
+    # 負けた leg の失敗で ci の実行全体を赤にしない。合否は同じ名前の判定のジョブ（race）が出す。
+    continue-on-error: true
     # 試験が固まったときの上限。ふつうは 3〜4 分で終わる。
     timeout-minutes: 30
     steps:
@@ -249,7 +257,14 @@ jobs:
       - run: npm test -- --project server --maxWorkers=4 --shard=1/2
   # windows-test の試験の残りの半分。手順は windows-test と同じにする。
   windows-test-2:
-    runs-on: windows-latest
+    name: windows-test-2 (${{ matrix.where }})
+    strategy:
+      fail-fast: false
+      matrix:
+        where: ${{ fromJSON((vars.CI_RUNNER_WIN == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && '["hosted","self"]' || '["hosted"]') }}
+    runs-on: ${{ matrix.where == 'self' && fromJSON('["self-hosted","Windows","hangar-win"]') || 'windows-latest' }}
+    # 負けた leg の失敗で ci の実行全体を赤にしない。合否は同じ名前の判定のジョブ（race）が出す。
+    continue-on-error: true
     # 試験が固まったときの上限。ふつうは 3〜4 分で終わる。
     timeout-minutes: 30
     steps:
