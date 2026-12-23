@@ -224,19 +224,55 @@ describe('CI の段', () => {
     expect(fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8')).not.toContain('opt-level = 0');
   });
   it('Linux の vitest は、Windows と同じくワーカーを 4 本にする', () => {
-    expect(job('check')).toContain('run: npm test -- --shard=1/2 --maxWorkers=4');
-    expect(job('check-2')).toContain('run: npm test -- --shard=2/2 --maxWorkers=4');
-    expect(job('node24')).toContain('run: npm test -- --project server --maxWorkers=4');
+    expect(job('check')).toContain('npm test -- --shard=1/2 --maxWorkers=4');
+    expect(job('check-2')).toContain('npm test -- --shard=2/2 --maxWorkers=4');
+    expect(job('node24')).toContain('npm test -- --project server --maxWorkers=4');
   });
   // vitest の --shard は重さでなくファイルで分けるので、後半（check-2）が 270 秒、前半（check）が 200 秒と偏っていた（2026-11-21）。
   // 型の確かめ（約 70 秒）は軽い側の check に置き、2 つの長さをそろえる。
   it('check の試験は 2 つのジョブに分け、型の確かめは check だけで回す', () => {
-    expect(job('check')).toContain('run: npm test -- --shard=1/2');
-    expect(job('check-2')).toContain('run: npm test -- --shard=2/2');
-    expect(job('check')).toContain('run: npm run typecheck');
+    expect(job('check')).toContain('npm test -- --shard=1/2');
+    expect(job('check-2')).toContain('npm test -- --shard=2/2');
+    expect(job('check')).toContain('npm run typecheck');
     expect(job('check-2')).not.toContain('typecheck');
-    // tmux が無いと、tmux に依存する試験が黙って飛ぶ。
-    for (const j of ['check', 'check-2']) expect(job(j)).toContain('sudo apt-get install -y tmux');
+    // tmux が無いと、tmux に依存する試験が黙って飛ぶ。cluster-run は既定で tmux を用意し、無ければ落とす。
+    for (const j of ['check', 'check-2', 'node24']) {
+      expect(job(j)).toContain('uses: ./.github/actions/cluster-run');
+      expect(job(j)).not.toContain("tmux: 'false'");
+    }
+    const action = read('.github/actions/cluster-run/action.yml');
+    expect(action).toContain('sudo apt-get install -y tmux');
+    expect(action).toMatch(/tmux:\n(?:.*\n)*?\s+default: 'true'/);
+    expect(read('.github/actions/cluster-run/job.sh')).toContain('tmux -V ||');
+  });
+  // CI_RUNNER が self のとき、Linux のジョブは自前の実行機（受け）が取り、計算は clu でクラスタへ送る（2026-12-23）。
+  // fork の PR と dependabot は、変数に関係なく GitHub の実行機に回す。arm64 は GitHub の実行機に残す。
+  it('Linux のジョブは CI_RUNNER で実行機を切り替え、fork の PR と dependabot は GitHub の実行機に回す', () => {
+    const cond = "vars.CI_RUNNER == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]'";
+    const self = `fromJSON('["self-hosted","linux","hangar-recv"]')`;
+    for (const j of ['check', 'check-2', 'node24', 'changes']) {
+      expect(job(j)).toContain(`runs-on: \${{ (${cond}) && ${self} || 'ubuntu-latest' }}`);
+    }
+    expect(job('linux-package')).toContain(`runs-on: \${{ (matrix.arch == 'x64' && ${cond}) && ${self} || matrix.runner }}`);
+    expect(job('linux-package')).toContain('runner: ubuntu-24.04-arm');
+    // 別のジョブと同じ計算機に乗ることがあるので、smoke のポートは毎回選ぶ。
+    expect(job('linux-package')).toMatch(/smoke-linux\.sh .* install\.sh "\$\(\(40000 \+ RANDOM % 20000\)\)"/);
+  });
+  it('cluster-run は、GitHub の token も secret もクラスタへ渡さず、取り消しをクラスタのジョブへ伝える', () => {
+    const action = read('.github/actions/cluster-run/action.yml');
+    const remote = read('.github/actions/cluster-run/remote.sh');
+    const jobSh = read('.github/actions/cluster-run/job.sh');
+    for (const t of [action, remote, jobSh]) {
+      expect(t).not.toMatch(/secrets\.|GITHUB_TOKEN|github\.token/);
+    }
+    // 自前の実行機のときだけクラスタへ送る。GitHub の実行機ではその場で走る。
+    expect(action).toContain("if: runner.environment == 'self-hosted'");
+    expect(action).toContain("if: runner.environment == 'github-hosted'");
+    expect(remote).toContain("trap '");
+    expect(remote).toContain('clu cancel');
+    // clu は .git を送らない。git の作業ツリーを前提にする試験のため、計算機で作り直す。
+    expect(jobSh).toContain('git init -q');
+    expect(jobSh).toContain('CLU_OUT}/rc');
   });
   // Windows と同じく、版 A と版 B の 2 回の build を .app の段（desktop ジョブ）と並べて別のジョブで回す（2026-10-29）。
   it('desktop-update ジョブは、UI を build してから、版 A から版 B への入れ替えを通す', () => {

@@ -1,0 +1,48 @@
+name: cluster-run
+description: >-
+  コマンドを実行する。GitHub の実行機ではその場で、自前の実行機では clu で計算機のクラスタへ送って実行し、
+  ログと終了コードを持ち帰る。入口をこの 1 つにして、実行場所を切り替えても手順が二通りにならないようにする。
+inputs:
+  run:
+    description: 実行するコマンド（bash。リポジトリの最上位で、-e と pipefail を付けて走る）
+    required: true
+  node-version:
+    description: Node の版（メジャー）
+    default: '22'
+  tmux:
+    description: tmux を前提にする試験があるか。true なら tmux を用意し、版を記録に残す
+    default: 'true'
+  cpus:
+    description: クラスタで頼む CPU の数
+    default: '8'
+  mem:
+    description: クラスタで頼むメモリ
+    default: 10G
+runs:
+  using: composite
+  steps:
+    - if: runner.environment == 'github-hosted'
+      uses: actions/setup-node@v7
+      with:
+        node-version: ${{ inputs.node-version }}
+    # tmux を入れないと、tmux に依存する試験が describe.skipIf で黙って飛ぶ。tmux -V を出して、入ったことを記録に残す。
+    - if: runner.environment == 'github-hosted' && inputs.tmux == 'true'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y tmux
+        tmux -V
+    - if: runner.environment == 'github-hosted'
+      shell: bash
+      env:
+        RUN: ${{ inputs.run }}
+      run: bash -eo pipefail -c "$RUN"
+    - if: runner.environment == 'self-hosted'
+      shell: bash
+      env:
+        RUN: ${{ inputs.run }}
+        NODE_MAJOR: ${{ inputs.node-version }}
+        TMUX_REQ: ${{ inputs.tmux }}
+        CPUS: ${{ inputs.cpus }}
+        MEM: ${{ inputs.mem }}
+      run: bash "$GITHUB_ACTION_PATH/remote.sh"
