@@ -4,6 +4,7 @@ import type { HostSession } from './hostTypes.ts';
 import { createPeerAnswerer, dialogMatches, parseDialog } from './answer.ts';
 import { pendingAskFrom } from './hostView.ts';
 import { LONG_QUESTION_TEXT, LONG_QUESTION_WIN, SHORT_QUESTION_MAC } from './questionDialogs.fixtures.ts';
+import { INDENT_QUESTION_ONE, INDENT_QUESTION_TAB1, INDENT_QUESTION_TEXT } from './questionDialogs.2357.fixtures.ts';
 
 // 質問を、実機のサンプル（questionDialogs.fixtures.ts）で読み、hook の問いの文と照合する試験。
 
@@ -59,5 +60,30 @@ describe('質問の縦線（Claude Code 2.1.325）', () => {
     const d = parseDialog(SHORT_QUESTION_MAC)!;
     expect(d.question).toBe('どちらにしますか');
     expect(dialogMatches(ask('どちらにしますか', ['A', 'B']), d)).toBe(true);
+  });
+});
+
+describe('字下げした質問の縦線（Claude Code 2.1.357）', () => {
+  const labels = ['週の要約で知らせる (推奨)', '欠けた問いを聞き直す', '今は何もしない'];
+
+  it('1 問だけの質問で、字下げした │ を外して問いの文を 1 つに読む', () => {
+    const d = parseDialog(INDENT_QUESTION_ONE)!;
+    expect(d.kind).toBe('question');
+    expect(d.question.replace(/\s+/g, '')).toBe(INDENT_QUESTION_TEXT.replace(/\s+/g, ''));
+    expect(dialogMatches(ask(INDENT_QUESTION_TEXT, labels), d)).toBe(true);
+  });
+
+  it('問いが複数ある質問のタブでも、問いの文を全部読む', () => {
+    const d = parseDialog(INDENT_QUESTION_TAB1)!;
+    expect(d.step).toEqual({ index: 1, total: 2, submit: false });
+    expect(d.question.replace(/\s+/g, '')).toBe(INDENT_QUESTION_TEXT.replace(/\s+/g, ''));
+    expect(d.options.map((o) => o.first)).toEqual([...labels, 'Type something else']);
+  });
+
+  it('タブの確認として載せる問いの文に、縦線と欠けが無い', () => {
+    const a = pendingAskFrom(session(INDENT_QUESTION_TEXT), INDENT_QUESTION_TAB1)!;
+    expect(a.input!.replace(/\s+/g, '')).toBe(INDENT_QUESTION_TEXT.replace(/\s+/g, ''));
+    expect(a.options.map((o) => o.label)).toEqual(labels);
+    expect(a.allowText).toBe(true);
   });
 });
