@@ -620,6 +620,27 @@ describe('HomeBand の仮に進んだ質問の行', () => {
     fireEvent.click(btn);
     await waitFor(() => expect(container.querySelector('.crow-held')).toBeNull());
   });
+  it('仮の答えを行に出し、「このまま」で見直しを開かずに keep を送る。続けて押しても 1 度だけ送る', () => {
+    const { onAction, container } = mount(input);
+    expect(container.querySelector('.c-ans')).toHaveTextContent('一致順');
+    const btn = screen.getByRole('button', { name: /^このまま/ });
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onAction).toHaveBeenCalledWith({ type: 'heldAsk.resolve', id: 'h1', body: { action: 'keep' } });
+    expect(container.querySelector('.crow-held')).toBeNull();
+  });
+  it('「このまま」が送れずに行が残ったら、しばらくしてまた押せる', () => {
+    vi.useFakeTimers();
+    try {
+      const { onAction } = mount(input);
+      const btn = screen.getByRole('button', { name: /^このまま/ });
+      fireEvent.click(btn);
+      act(() => { vi.advanceTimersByTime(5000); });
+      fireEvent.click(btn);
+      expect(onAction).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
   it('仮の先頭の行は区切りの印を持ち、紫の印を出す', () => {
     const { container } = mount(input);
     expect(container.querySelector('.crow[data-divider="true"] .held-mark')).not.toBeNull();

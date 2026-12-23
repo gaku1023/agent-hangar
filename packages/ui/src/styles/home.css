@@ -137,6 +137,11 @@
 /* 仮に進んだ質問（要対応の下の段）。紫は「仮に進んでいる」の色（--held）。 */
 .held-mark { display: inline-block; width: 8px; height: 8px; margin: 0 2px; border-radius: 50%; background: var(--held); flex: none; }
 .crow[data-divider='true'] { margin-top: calc(var(--u) * 1.5); border-top: 1px solid var(--line-strong); border-radius: 0; }
+/* 仮の答え。問いのすぐ後ろに置き、幅が足りないときは問いを先に省略する。 */
+.crow .c-held { display: flex; align-items: center; gap: calc(var(--u) * 2); }
+.crow .c-q { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.crow .c-answers { flex: 0 0 auto; display: flex; gap: calc(var(--u) * 1); max-width: 55%; min-width: 0; }
+.crow .c-ans { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 1px calc(var(--u) * 2); border-radius: 6px; background: var(--held-soft); color: color-mix(in srgb, var(--held) 80%, var(--ink)); font-size: var(--fs-sm); font-weight: 600; }
 .crow-held { background: color-mix(in srgb, var(--held) 5%, var(--surface)); }
 .held-review { display: flex; flex-direction: column; gap: calc(var(--u) * 2); }
 .held-ctx { margin: 0; padding: calc(var(--u) * 1.5) calc(var(--u) * 2.5); border-left: 3px solid var(--line-strong); color: var(--ink-2); font-size: var(--fs-sm); }
@@ -153,3 +158,6 @@
 .held-foot { display: flex; align-items: center; gap: calc(var(--u) * 1.5); }
 .held-foot .spacer { flex: 1; }
 .held-keep { color: var(--held); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--held) 45%, #ffffff); }
+.crow .held-keep:hover { background: var(--held-soft); }
+.crow .held-keep .icon { width: 13px; height: 13px; }
+.crow .held-keep[data-sent] { background: var(--held); color: #ffffff; box-shadow: none; }

@@ -1,4 +1,4 @@
-// away：離れているときは任せる。質問で止まった会話が、任せるを入にすると推奨の選択肢で仮に進み、ホームに紫の行が出る。見直しを開いて確定する。
+// away：離れているときは任せる。質問で止まった会話が、任せるを入にすると推奨の選択肢で仮に進み、ホームに紫の行が出る。見直しを開いて「このまま」を押す。
 import type { Scene } from '../kit.ts';
 
 const Q = '設定ファイルの形式を決める';
@@ -74,7 +74,7 @@ const scene: Scene = {
     // 紫の行の「見直す」で質問と選択肢を開く。
     await page.getByRole('button', { name: '見直す' }).first().click();
     await c.sleep(3200);
-    await page.getByRole('button', { name: '確定' }).first().click();
+    await page.locator('.held-review').getByRole('button', { name: 'このまま' }).click();
     await c.sleep(1800);
     await rec.save('away');
     await close();

@@ -35,9 +35,9 @@ describe('HeldReview（仮に進んだ質問の見直し）', () => {
     mount({ ...one, context: null });
     expect(document.querySelector('.held-ctx')).toBeNull();
   });
-  it('「このままにする」は keep を送る', () => {
+  it('「このまま」は keep を送る', () => {
     const onAction = mount(one);
-    fireEvent.click(screen.getByRole('button', { name: '確定' }));
+    fireEvent.click(screen.getByRole('button', { name: 'このまま' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'heldAsk.resolve', id: 'h1', body: { action: 'keep' } });
   });
   it('別の選択肢を押すと、1 問なら change をすぐ送る。仮の選択肢を押しても送らない', () => {
@@ -56,7 +56,7 @@ describe('HeldReview（仮に進んだ質問の見直し）', () => {
     expect(screen.queryByRole('button', { name: '変更を送信' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /960px/ }));
     expect(onAction).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: '確定' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'このまま' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '変更を送信' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'heldAsk.resolve', id: 'h1', body: { action: 'change', answers: ['一致順', '960px'] } });
   });
@@ -68,13 +68,13 @@ describe('HeldReview（仮に進んだ質問の見直し）', () => {
   it('chosen が null の問いは紫の枠を出さず、1 問なら選択肢を押すと change を送る', () => {
     const onAction = mount(unset);
     expect(document.querySelector('[data-pick="held"]')).toBeNull();
-    expect(screen.queryByRole('button', { name: '確定' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'このまま' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /一致順/ }));
     expect(onAction).toHaveBeenCalledWith({ type: 'heldAsk.resolve', id: 'h1', body: { action: 'change', answers: ['一致順'] } });
   });
-  it('複数の問いで 1 つでも null なら、選ぶまで「確定」を出さない', () => {
+  it('複数の問いで 1 つでも null なら、選ぶまで「このまま」を出さない', () => {
     const onAction = mount(mixed);
-    expect(screen.queryByRole('button', { name: '確定' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'このまま' })).toBeNull();
     expect(screen.queryByRole('button', { name: '変更を送信' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /960px/ }));
     fireEvent.click(screen.getByRole('button', { name: '変更を送信' }));

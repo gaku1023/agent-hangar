@@ -250,7 +250,9 @@ export type BandAction = { id: string; label: string; ariaLabel: string; primary
   /** send が clipboard.copy のとき、写せたら COPIED_MS のあいだ文字を「コピーしました」に替える（始める前の確認の「仕上げ」の行）。 */
   copyFeedback?: boolean;
   /** 押すと send を送らず、行の下のカード（BandRow.answerCard）を開閉する（要対応の「答える」）。 */
-  reveal?: 'ask' | 'held' | 'setup' };
+  reveal?: 'ask' | 'held' | 'setup';
+  /** 仮に進んだ質問の「このまま」。✓ を添えた紫のボタンで、続けて押しても 1 度だけ送る。 */
+  keep?: true };
 /**
  * 行頭の印。dot は状態の点、tag は戻る日や提案のラベル（tone の due は戻る時点を過ぎて塗る、soon は時刻の前で文字だけ、cand は提案）、todo は TODO の完了の提案の印である。
  * check は始める前の確認の印で、色だけでなく形（✓、ⓘ、!、✗）でも分ける。label は読み上げの名前に添える状態の語である。
@@ -283,6 +285,7 @@ export type BandTrail = { text: string; tone?: 'wait' | 'busy' | 'limit' };
  */
 export type BandRow = { /** 行の下に開く、Windows の翻訳の導入（同意、進み、中断）。 */ setupCard?: TranslateSetupDto; /** 行の下に開く確認（要対応の行）。 */ answerCard?: { sessionId: string; row: AskCardModel };
   /** 行の下に開く見直し（仮に進んだ質問の行）。 */ heldCard?: HeldReview;
+  /** 本文の後ろに紫で出す仮の答え（問いの順）。決まっていない問いがあれば持たない。 */ answers?: string[];
   /** 答え待ちの行の下に、仮に進んだ行が続くときの区切り（先頭の仮の行だけが持つ）。 */ divider?: true; key: string; lead: BandLead; name: string; badge?: string | null; context: string | null; text: string; detail: string | null; tone: 'wait' | null; trail: BandTrail[]; open: UiAction | null; actions: BandAction[]; ask?: { tool: string; input: string } | null; agent?: AgentIconKind | null;
   /** 名前を押すと統括のパネルを開く（統括の未読の行）。パネルの開閉は View の状態なので、open（UiAction）ではなく印で渡す。 */
   opensOrchestrator?: true;
@@ -371,9 +374,13 @@ function attentionRowBody(t: Translate, a: AttentionCard): BandRow {
   return { key: `wait:${a.id}`, lead: { kind: 'dot', live: 'waiting', aside: false }, name: a.name, context, text: a.question, detail: null, tone: 'wait', trail: [{ text: t('home.band.waited', { time: a.waited }), tone: 'wait' }], open, actions: [answer] };
 }
 
+/** 仮に進んだ質問の行。仮の答えが全部決まっていれば、答えを行に出して「このまま」を「見直す」の隣に置く。 */
 function heldRow(t: Translate, h: HeldCard, divider: boolean): BandRow {
+  const chosen = h.review.questions.map((q) => q.chosen);
+  const answers = chosen.every((c) => c !== null) ? chosen : null;
+  const keep: BandAction = { ...action(t, 'keep', t('home.held.keep'), h.name, { type: 'heldAsk.resolve', id: h.id, body: { action: 'keep' } }), keep: true };
   const review = action(t, 'review', t('home.held.review'), h.name, { type: 'session.open', id: h.sessionId }, 'primary');
-  return { key: `held:${h.id}`, lead: { kind: 'held' }, name: h.name, context: h.projectName, text: h.review.questions[0]?.question ?? '', detail: null, tone: null, trail: [{ text: h.age }], open: { type: 'session.open', id: h.sessionId }, actions: [{ ...review, primary: false, reveal: 'held' }], heldCard: h.review, ...(divider ? { divider: true as const } : {}) };
+  return { key: `held:${h.id}`, lead: { kind: 'held' }, name: h.name, context: h.projectName, text: h.review.questions[0]?.question ?? '', detail: null, tone: null, trail: [{ text: h.age }], open: { type: 'session.open', id: h.sessionId }, actions: [...(answers ? [keep] : []), { ...review, primary: false, reveal: 'held' }], heldCard: h.review, ...(answers ? { answers } : {}), ...(divider ? { divider: true as const } : {}) };
 }
 
 function returnRow(t: Translate, r: ReturnCard): BandRow {

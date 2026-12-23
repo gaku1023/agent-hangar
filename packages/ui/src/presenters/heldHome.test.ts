@@ -30,16 +30,29 @@ describe('要対応の中の、仮に進んだ質問（U3）', () => {
     const band = presentHomeBand({ ...none, attention: [waiting('a')], held: [held('h1'), held('h2')] }, ja);
     expect(band.groups[0]!.count).toBe(3);
   });
-  it('行は紫の印、問い、経過、「見直す」（行の下のカードを開閉する）を持つ', () => {
+  it('行は紫の印、問い、仮の答え、経過、「このまま」「見直す」（行の下のカードを開閉する）を持つ', () => {
     const row = presentHomeBand({ ...none, held: [held('h1')] }, ja).groups[0]!.rows[0]!;
     expect(row.lead).toEqual({ kind: 'held' });
     expect(row.name).toBe('仮 h1');
     expect(row.text).toBe('既定の並びは？');
     expect(row.trail).toEqual([{ text: '12 分' }]);
     expect(row.open).toEqual({ type: 'session.open', id: 's-h1' });
-    expect(row.actions).toHaveLength(1);
-    expect(row.actions[0]).toMatchObject({ id: 'review', label: '見直す', reveal: 'held' });
+    expect(row.answers).toEqual(['一致順']);
+    expect(row.actions).toHaveLength(2);
+    expect(row.actions[0]).toMatchObject({ id: 'keep', label: 'このまま', keep: true, send: { type: 'heldAsk.resolve', id: 'h1', body: { action: 'keep' } } });
+    expect(row.actions[1]).toMatchObject({ id: 'review', label: '見直す', reveal: 'held' });
     expect(row.heldCard).toEqual(held('h1').review);
+  });
+  it('複数の問いは、仮の答えを全部出す', () => {
+    const q = held('h1').review.questions[0]!;
+    const row = presentHomeBand({ ...none, held: [held('h1', { review: { ...held('h1').review, questions: [q, { ...q, chosen: '新しい順' }] } })] }, ja).groups[0]!.rows[0]!;
+    expect(row.answers).toEqual(['一致順', '新しい順']);
+  });
+  it('仮の答えが決まっていない問いが 1 つでもあれば、「見直す」だけにする', () => {
+    const q = held('h1').review.questions[0]!;
+    const row = presentHomeBand({ ...none, held: [held('h1', { review: { ...held('h1').review, questions: [q, { ...q, chosen: null }] } })] }, ja).groups[0]!.rows[0]!;
+    expect(row.answers).toBeUndefined();
+    expect(row.actions.map((a) => a.id)).toEqual(['review']);
   });
 });
 
