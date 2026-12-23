@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useEmit } from '../action/chain.tsx';
 import type { Toast } from '../mediator/types.ts';
 import type { LaunchApprovalAnswer } from '@agent-hangar/shared';
-import type { AttentionCard, TryNowCardProps, ContextShortCardProps, JoinCardProps, OpenPromptCardProps, ModelMissingCardProps, PhoneLaunchCardProps, PrepProgressCardProps, LaunchApprovalCardProps, ToastsProps, WaitingCardProps } from '../presenters/toasts.ts';
+import type { AttentionCard, TakeoverCardProps, TryNowCardProps, ContextShortCardProps, JoinCardProps, OpenPromptCardProps, ModelMissingCardProps, PhoneLaunchCardProps, PrepProgressCardProps, LaunchApprovalCardProps, ToastsProps, WaitingCardProps } from '../presenters/toasts.ts';
 import { newPrepKey } from '../lib/prepKey.ts';
 import { PrepLine } from './LaunchPrepBox.tsx';
 import { pillName } from '../lib/pcName.ts';
@@ -69,8 +69,8 @@ const CARD_MOTION = { enter: 'none', flip: false, exit: exitCard, exitWhenEmpty:
 type CardMotion = { ref: (el: HTMLElement | null) => void; leaving: boolean };
 const motionAttrs = (m: CardMotion) => ({ ref: m.ref, 'aria-hidden': m.leaving ? true : undefined, inert: m.leaving || undefined });
 
-type TopCard = { kind: 'toast'; toast: Toast } | { kind: 'update'; card: UpdateCardProps } | { kind: 'whatsNew'; card: WhatsNewCardProps } | { kind: 'opencodeVersion'; card: OpencodeVersionCardProps } | { kind: 'codexVersion'; card: CodexVersionCardProps } | { kind: 'arrived'; count: number } | { kind: 'phoneUndo'; name: string } | { kind: 'phoneLaunchMore'; n: number } | { kind: 'phoneLaunch'; card: PhoneLaunchCardProps } | { kind: 'prepProgress'; card: PrepProgressCardProps } | { kind: 'contextShort'; card: ContextShortCardProps } | { kind: 'modelMissing'; card: ModelMissingCardProps } | { kind: 'tryNow'; card: TryNowCardProps } | { kind: 'limitResume'; card: LimitResumeCardProps };
-const topKey = (c: TopCard) => (c.kind === 'toast' ? `toast:${c.toast.id}` : c.kind === 'phoneLaunch' ? `phoneLaunch:${c.card.sessionId}` : c.kind === 'contextShort' ? `contextShort:${c.card.sessionId}` : c.kind === 'modelMissing' ? `modelMissing:${c.card.sessionId}` : c.kind === 'tryNow' ? `tryNow:${c.card.sessionId}` : c.kind === 'limitResume' ? `limitResume:${c.card.id}` : c.kind);
+type TopCard = { kind: 'toast'; toast: Toast } | { kind: 'update'; card: UpdateCardProps } | { kind: 'whatsNew'; card: WhatsNewCardProps } | { kind: 'opencodeVersion'; card: OpencodeVersionCardProps } | { kind: 'codexVersion'; card: CodexVersionCardProps } | { kind: 'arrived'; count: number } | { kind: 'phoneUndo'; name: string } | { kind: 'phoneLaunchMore'; n: number } | { kind: 'phoneLaunch'; card: PhoneLaunchCardProps } | { kind: 'prepProgress'; card: PrepProgressCardProps } | { kind: 'contextShort'; card: ContextShortCardProps } | { kind: 'modelMissing'; card: ModelMissingCardProps } | { kind: 'tryNow'; card: TryNowCardProps } | { kind: 'takeover'; card: TakeoverCardProps } | { kind: 'limitResume'; card: LimitResumeCardProps };
+const topKey = (c: TopCard) => (c.kind === 'toast' ? `toast:${c.toast.id}` : c.kind === 'phoneLaunch' ? `phoneLaunch:${c.card.sessionId}` : c.kind === 'contextShort' ? `contextShort:${c.card.sessionId}` : c.kind === 'modelMissing' ? `modelMissing:${c.card.sessionId}` : c.kind === 'tryNow' ? `tryNow:${c.card.sessionId}` : c.kind === 'takeover' ? `takeover:${c.card.sessionId}` : c.kind === 'limitResume' ? `limitResume:${c.card.id}` : c.kind);
 
 /** スマホから起動した会話の通常の通知が出ている時間（Bypass permissions の通知は時間では消さない）。読む文が info より長いので、その 2 倍にする。 */
 export const PHONE_LAUNCH_TOAST_MS = INFO_TOAST_MS * 2;
@@ -107,6 +107,7 @@ export function ToastStack(props: ToastsProps) {
     ...(props.modelMissings ?? []).map((card) => ({ kind: 'modelMissing' as const, card })),
     ...(props.limitResumes ?? []).map((card) => ({ kind: 'limitResume' as const, card })),
     // 押したばかりの操作の結果なので、角に近い側に置く。
+    ...(props.takeovers ?? []).map((card) => ({ kind: 'takeover' as const, card })),
     ...(props.tryNows ?? []).map((card) => ({ kind: 'tryNow' as const, card })),
   ];
   const top = useMotionList(tops, topKey, CARD_MOTION);
@@ -129,6 +130,7 @@ export function ToastStack(props: ToastsProps) {
         if (item.kind === 'contextShort') return <ContextShortCard key={key} card={item.card} motion={m} />;
         if (item.kind === 'modelMissing') return <ModelMissingCard key={key} card={item.card} motion={m} />;
         if (item.kind === 'limitResume') return <LimitResumeCard key={key} card={item.card} motion={m} />;
+        if (item.kind === 'takeover') return <TakeoverCard key={key} card={item.card} blocked={props.blocked} motion={m} />;
         if (item.kind === 'tryNow') return <TryNowCard key={key} card={item.card} blocked={props.blocked} motion={m} />;
         // 並べきれないスマホからの通知の数。押す先は無いので、ボタンにせず文だけの 1 行にする。
         if (item.kind === 'phoneLaunchMore') return <div key={key} className="toast toast-pill" data-kind="phone-launch-more" {...motionAttrs(m)}>{t('phoneLaunch.notice.more', { n: item.n })}</div>;
@@ -486,6 +488,74 @@ function TryNowCard(props: { card: TryNowCardProps; blocked: boolean; motion: Ca
           <div className="notice-acts">
             <button type="button" className="btn btn-sm btn-primary" onClick={() => emit({ type: 'session.tryNow', id: c.sessionId })}>{t('home.tryNow.retry')}</button>
             {open(false)}
+          </div>
+        )}
+      </div>
+      {pause.timer}
+    </div>
+  );
+}
+
+/**
+ * 引き継ぎのカード（試作の案 A）。確認で「停止して引き継ぐ」を押したあと、裏で進む。
+ * 進行中は今の段の 1 行と、待ちの段の経過秒（1 秒ごとに描き直す）、90 秒の目安の細い線、「取り消す」を出す。
+ * 返事がないときは警告に替わり、「取り消す」「もう少し待つ」「このまま引き継ぐ」を選ばせる。済んだら「開く」を出し、PHONE_LAUNCH_TOAST_MS で下がる。
+ * 見せ方が変わるときは高さを補間し、中身を薄れから現す（今すぐ試すのカードと同じ）。
+ * 「取り消す」は鍵を付けて、進行中から返事なしへ変わっても作り直さない（フォーカスを保つ）。
+ * 「開く」は画面を移すので、確認や入力のあるダイアログが開いている間（blocked）は押せない。
+ */
+function TakeoverCard(props: { card: TakeoverCardProps; blocked: boolean; motion: CardMotion }) {
+  const emit = useEmit();
+  const t = useT();
+  const c = props.card;
+  const dismiss = () => emit({ type: 'takeover.dismiss', sessionId: c.sessionId });
+  const pause = useAutoDismiss(c.kind === 'done' ? PHONE_LAUNCH_TOAST_MS : null, dismiss);
+  const el = useRef<HTMLDivElement | null>(null);
+  const shown = useRef({ kind: c.kind, height: 0 });
+  const listRef = props.motion.ref;
+  useLayoutEffect(() => {
+    const box = el.current;
+    if (!box) return;
+    if (shown.current.kind !== c.kind) {
+      resizeFrom(box, shown.current.height);
+      for (const child of box.children) fadeIn(child as HTMLElement);
+    }
+    shown.current = { kind: c.kind, height: box.offsetHeight };
+  });
+  const timed = c.kind === 'progress' && c.deadline > c.startedAt;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!timed) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [timed]);
+  const seconds = Math.max(0, Math.floor((now - c.startedAt) / 1000));
+  const ratio = timed ? Math.min(1, Math.max(0, (now - c.startedAt) / (c.deadline - c.startedAt))) : 0;
+  const cancel = <button key="cancel" type="button" className="btn btn-sm" onClick={() => emit({ type: 'session.takeover.cancel', id: c.sessionId })}>{t('confirm.takeover.cancel')}</button>;
+  return (
+    <div className="toast notice" data-kind="takeover" data-tone={c.kind === 'timeout' ? 'err' : c.kind === 'done' ? 'ok' : undefined} role={c.kind === 'timeout' ? 'alert' : 'status'} aria-label={c.title} {...motionAttrs(props.motion)} ref={(node) => { el.current = node; listRef(node); }} {...pause.handlers}>
+      <div className="notice-head">
+        {c.kind === 'progress' ? <span className="btn-spin" aria-hidden="true" /> : <Icon name={c.kind === 'done' ? 'check' : 'alert'} />}
+        <span className="notice-label">{c.title}</span>
+        {c.kind === 'done' && <button type="button" className="notice-close" aria-label={t('common.button.close')} onClick={dismiss}><Icon name="close" /></button>}
+      </div>
+      <div className="notice-body">
+        <div className="notice-title">{c.name}</div>
+        {c.kind === 'progress' && <div className="notice-sub">{c.line}{c.elapsed && <> · {t('confirm.takeover.elapsed', { seconds })}</>}</div>}
+        {c.kind === 'progress' && timed && <div className="rh-meter" role="progressbar" aria-label={c.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}><i style={{ width: `${ratio * 100}%` }} /></div>}
+        {c.kind === 'timeout' && <div className="notice-reason">{c.strong}</div>}
+        {/* 進行中と返事なしで同じ位置に置き、「取り消す」を作り直さない。 */}
+        {c.kind !== 'done' && c.cancellable && (
+          <div className="notice-acts">
+            {cancel}
+            {c.kind === 'timeout' && <button key="wait" type="button" className="btn btn-sm" onClick={() => emit({ type: 'session.takeover.extend', id: c.sessionId })}>{t('confirm.takeover.wait')}</button>}
+            {c.kind === 'timeout' && <button key="force" type="button" className="btn btn-sm btn-primary" onClick={() => emit({ type: 'session.takeover.start', id: c.sessionId, force: true })}>{t('confirm.takeover.forceAction')}</button>}
+          </div>
+        )}
+        {c.kind === 'done' && (
+          <div className="notice-acts">
+            <button type="button" className="btn btn-sm btn-primary" disabled={props.blocked} title={props.blocked ? t('toasts.blocked.title') : undefined} onClick={() => { emit({ type: 'session.open', id: c.sessionId }); dismiss(); }}>{t('home.band.open')}</button>
           </div>
         )}
       </div>

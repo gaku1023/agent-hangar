@@ -74,6 +74,7 @@
 @media (prefers-reduced-motion: reduce) { .rh-steps li[data-state='active'] .rh-mark::after { animation: none; border-color: var(--accent); } }
 .rh-meter { position: relative; height: 4px; border-radius: var(--r-pill); background: var(--line-strong); overflow: hidden; }
 .rh-meter > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-hi), var(--accent)); transition: width var(--dur) linear; }
+.notice .rh-meter { margin-top: calc(var(--u) * 2); }
 .rh-dialog .btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 @media (max-width: 560px) {
   .rh-cards { grid-template-columns: minmax(0, 1fr); }

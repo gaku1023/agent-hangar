@@ -139,10 +139,11 @@ describe('引き継ぎ（session.takeover.start）も止める', () => {
     const g = transition(confirming, storeWith(MISSING), action({ type: 'session.takeover.start', id: 's1', force: false })).state;
     expect(transition(g, storeWith(MISSING), action({ type: 'overlay.close' })).state.overlay).toEqual(confirm);
   });
-  it('見つかったあとの「開始」で確認の 1 枚へ戻してから頼みを送り、1 枚が進み具合に変わる', () => {
+  it('見つかったあとの「開始」で確認の 1 枚へ戻してから頼みを送り、カードに移る', () => {
     const g = transition(confirming, storeWith(MISSING), action({ type: 'session.takeover.start', id: 's1', force: true })).state;
     const r = transition(g, storeWith(READY), action({ type: 'mux.guide.proceed' }));
-    expect(r.state.overlay).toEqual({ kind: 'confirm', confirm: { kind: 'takeover', sessionId: 's1', plan, takeover: null } });
+    expect(r.state.overlay).toEqual({ kind: 'none' });
+    expect(r.state.takeovers).toEqual([{ sessionId: 's1', plan, takeover: null, phase: 'waiting' }]);
     expect(r.effects).toEqual([{ kind: 'api.takeoverStart', sessionId: 's1', force: true }]);
   });
   it('見つかっていれば止めずに頼みを送る', () => {

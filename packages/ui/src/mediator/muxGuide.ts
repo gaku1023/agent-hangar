@@ -59,7 +59,7 @@ export function muxGuideStep(state: State, store: Store, input: Input): Step | n
   if (pending === null || !muxMissing(store)) return null;
   // 送信中の重ね押しは、受け持つ領域の歯止めに任せる。
   if (state.launch.kind === 'submitting') return null;
-  // 引き継ぎは確認の 1 枚（または返事がない 1 枚）から来るので、そこへ戻す。戻ってから送ると、resumeHere の領域が 1 枚を進み具合に変える。
-  const back = o.kind === 'newSession' || (pending.type === 'session.takeover.start' && o.kind === 'confirm' && (o.confirm.kind === 'resumeHere' || o.confirm.kind === 'takeover')) ? o : null;
+  // 引き継ぎは確認の 1 枚から来るので、そこへ戻す。戻ってから送ると、resumeHere の領域が確認を閉じてカードに移す。
+  const back = o.kind === 'newSession' || (pending.type === 'session.takeover.start' && o.kind === 'confirm' && o.confirm.kind === 'resumeHere') ? o : null;
   return { state: { ...state, overlay: { kind: 'muxGuide', pending, back } }, effects: [] };
 }
