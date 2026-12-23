@@ -124,7 +124,8 @@ if on_actions; then
   # codesign が「no identity found」で落ちる（docs/signing.md の「署名する機械の前提」）。
   # 信頼は機械全体の設定を書き換えるので、使い捨てのランナーの中でだけ行い、終わりに外す。利用者のローカル環境ではこの道を通らない。
   "$OSSL" x509 -in "$TMP/cert.pem" -outform DER -out "$TMP/cert.cer"
-  TRUSTED=1
+  # macOS 27 以降は prepare-signing-keychain.sh が信頼を足さないので、外す処理も要らない（外す操作も認可のダイアログで止まる）。
+  case "$(sw_vers -productVersion 2>/dev/null | cut -d. -f1)" in ''|*[!0-9]*|1?|2[0-6]) TRUSTED=1 ;; esac
   LISTED=1
   bounded 120 bash "$HERE/prepare-signing-keychain.sh" --cer "$TMP/cert.cer" --keychain "$KC"
 fi
