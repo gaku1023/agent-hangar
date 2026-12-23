@@ -272,10 +272,18 @@ describe('CI の段', () => {
       expect(ci).toContain(`name: ${n}-\${{ matrix.where }}`);
     }
   });
+  it('windows-test と windows-test-2 は hosted と手元の Windows（hangarci のサービス）で並走する', () => {
+    for (const j of ['windows-test', 'windows-test-2']) {
+      expect(job(j)).toContain(`name: ${j} (\${{ matrix.where }})`);
+      expect(job(j)).toContain(legs('CI_RUNNER_WIN'));
+      expect(job(j)).toContain(`runs-on: \${{ matrix.where == 'self' && fromJSON('["self-hosted","Windows","hangar-win"]') || 'windows-latest' }}`);
+      expect(job(j)).toContain('continue-on-error: true');
+    }
+  });
   it('判定のジョブが必須のチェックの名前を名乗り、家の機械が止まっても動くよう GitHub の実行機で走る', () => {
     const g = job('race');
     expect(g).toContain('name: ${{ matrix.target }}');
-    expect(g).toMatch(/target: \[check, check-2, node24, desktop, desktop-update\]/);
+    expect(g).toMatch(/target: \[check, check-2, node24, desktop, desktop-update, windows-test, windows-test-2\]/);
     expect(g).toContain('runs-on: ubuntu-latest');
     expect(g).toContain('actions: read');
     expect(g).toContain('run: node .github/actions/race-gate/gate.mjs');
