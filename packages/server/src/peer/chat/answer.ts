@@ -284,6 +284,25 @@ const QUOTE_BAR_RE = /^\s*│ ?/;
  */
 const GAP_NOTICE_RE = /^\s*this command requires approval\s*$/i;
 /**
+ * auto mode が続けて止めたあとの確認（2.1.357）で、下の罫線と問いの間に出る案内の塊。
+ * 頭の行は決まった文で、続く行は縦線（│）で始まる。頭の行のない縦線の塊は許さない。
+ */
+const ESCALATION_HEAD_RE = /^\s*│\s*auto mode needs your confirmation for this tool\.\s*$/i;
+const BAR_LINE_RE = /^\s*│/;
+
+/** 下の罫線と問いの間が、空行と決まった案内の行と auto mode の案内の塊だけか。 */
+function gapIsNotice(gap: string[]): boolean {
+  let inEscalation = false;
+  for (const l of gap) {
+    if (l.trim() === '') { inEscalation = false; continue; }
+    if (GAP_NOTICE_RE.test(l)) { inEscalation = false; continue; }
+    if (ESCALATION_HEAD_RE.test(l)) { inEscalation = true; continue; }
+    if (inEscalation && BAR_LINE_RE.test(l)) continue;
+    return false;
+  }
+  return true;
+}
+/**
  * 確認の見出しは、画面いっぱいの実線（─）の下に始まり、差分や引数を挟む破線（╌）の上で終わる。
  * 3 本の罫線は左端から始まり、同じ幅である。
  */
@@ -302,6 +321,17 @@ const TITLE_LINES = 8;
  */
 const COMMAND_TITLES = new Set(['bash command']);
 export const isCommandTitle = (title: string): boolean => COMMAND_TITLES.has(title);
+/**
+ * 子エージェントが Agent ツールで別のエージェントを立てる確認（題は Tool use に出どころ、罫線の間は Agent(説明) の 1 行）。
+ * 子エージェントの許可は hook が来ないので、ツールと input はこの形のときだけ画面から組む。
+ * 2.1.357 の実機（Windows）で確かめた。
+ */
+const AGENT_LAUNCH_RE = /^Agent\([^\n]*\)$/;
+export const agentLaunchOf = (d: Dialog): string | null => {
+  if (!d.fromAgent || d.title !== 'tool use' || d.ruled === null) return null;
+  const body = d.ruled.trim();
+  return AGENT_LAUNCH_RE.test(body) ? body : null;
+};
 /**
  * 見出しの範囲の行数（確認の最初の罫線の上）。
  */
@@ -408,12 +438,12 @@ function fileDialogOf(lines: string[], qTop: number): DialogFile | null {
   }
   if (solid < 0 || head.length === 0) return null;
   // 子エージェントの確認は、題の後ろに出どころ（「· from the 〜 agent」）が付くので、除いてから引く。
-  const spec = FILE_TITLES[splitSource(head[0]!.toLowerCase().replace(/\s+/g, ' ')).title!];
+  const spec = FILE_TITLES[splitSource(titleKey(head[0]!)).title!];
   if (!spec) return null;
   if (spec.lead === null) {
     const body = lines.slice(top + 1, bottom).filter((l) => l.trim() !== '');
     const m = body.length === 1 ? CALL_RE.exec(body[0]!.trim()) : null;
-    return { tools: spec.tools, lead: null, path: m && m[1] === spec.tools[0] ? m[2]!.trim() : '' };
+    return { tools: spec.tools, lead: null, path: m && m[1] === spec.tools[0] ? m[2]!.trim().replace(READ_PAGES_RE, '') : '' };
   }
   return { tools: spec.tools, lead: spec.lead, path: head[1] ?? '' };
 }
@@ -427,6 +457,19 @@ function fileDialogOf(lines: string[], qTop: number): DialogFile | null {
  * 題は小文字にしてから当てる。担い手の名前は空白を含まない。
  */
 const SOURCE_SUFFIX_RE = / · from (?:the \S+ agent|a subagent|the ".+" workflow|a workflow|a remote cloud agent|the \S+ plugin|a plugin)$/;
+
+/**
+ * 確認が複数並ぶとき（2.1.357）、題の行の右端に出る並びの数（「1 of 4」）。
+ * 題は小文字にし、空白を 1 つにつめてから当てる。
+ */
+const QUEUE_COUNT_RE = / \d+ of \d+$/;
+/** 題の行を比較用の形（小文字、空白をつめ、並びの数を除く）にする。 */
+const titleKey = (line: string): string => line.trim().replace(/\s+/g, ' ').toLowerCase().replace(QUEUE_COUNT_RE, '');
+/**
+ * PDF の Read の確認で、パスの後ろに出るページの範囲（「 · pages 1-4」）。
+ * この形だけを外し、ほかの後ろの文字はパスに残す（照合が断る）。
+ */
+const READ_PAGES_RE = / · pages \d+(?:-\d+)?$/;
 
 /** 題から出どころを除いたものと、出どころが付いていたか。 */
 function splitSource(title: string | null): { title: string | null; fromAgent: boolean } {
@@ -444,7 +487,7 @@ function titleAbove(lines: string[], topAbs: number): string | null {
     head.unshift(l.trim());
     if (head.length > TITLE_LINES) return null;
   }
-  return head.length > 0 ? head[0]!.replace(/\s+/g, ' ').toLowerCase() : null;
+  return head.length > 0 ? titleKey(head[0]!) : null;
 }
 
 /**
@@ -532,7 +575,7 @@ export function parseDialog(screen: string): Dialog | null {
     const rb = rules[rules.length - 1]!;
     const base = Math.max(0, first.i - ABOVE_LINES);
     const gap = lines.slice(base + rb + 1, qTop);
-    if (ruleWidth(aboveLines[rt]!) === ruleWidth(aboveLines[rb]!) && gap.every((l) => l.trim() === '' || GAP_NOTICE_RE.test(l))) {
+    if (ruleWidth(aboveLines[rt]!) === ruleWidth(aboveLines[rb]!) && gapIsNotice(gap)) {
       ruled = aboveLines.slice(rt + 1, rb).join('\n');
     }
   }
@@ -774,6 +817,8 @@ export function dialogMatches(ask: PeerChatAsk, d: Dialog, cwd: string | null = 
   // hook の許可が無い ask（ツールが無い）は、命令の確認にだけ当てる。
   // 知らない題の確認は、画面の本体を input にしても答えさせない。
   if (ask.kind === 'permission' && !ask.tool && !(d.title !== null && isCommandTitle(d.title))) return false;
+  // Agent の許可は、子エージェントの Agent の起動の形の確認にだけ当てる（題の語の部分一致には頼らない）。
+  if (ask.kind === 'permission' && ask.tool === 'Agent' && agentLaunchOf(d) === null) return false;
   return toolMatches(ask, d) && inputMatches(ask, d);
 }
 
