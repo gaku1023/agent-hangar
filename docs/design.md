@@ -7862,7 +7862,7 @@ OS で切られているときの案内は、許可する場所の名前を OS �
 ［許可する］を押したときだけ OS に尋ねる（`notify.set` の on から `notify.request`）。答えが出れば行は消える。
 ［要らない］は `notify.set` の off で、受け取らないにして `notify.waiting` に覚え、`ask` を下ろして行を消す。OS には尋ねない。
 許可済み、切られている、受け取らないと選んだときは行を出さない。
-通知の行と同じ作りの任意の行に「翻訳」もある（英語の返答を日本語で見る。Windows 以外で、翻訳が切で、「使わない」を選んでいないとき。「英語の返答の翻訳」の節）。
+通知の行と同じ作りの任意の行に「翻訳」もある（英語の返答を日本語で見る。翻訳が切で、「使わない」を選んでいないとき。「英語の返答の翻訳」の節）。
 ほかの任意の行と違い、この行だけは答えるまで確認の群を残す（ほかの必須の行が済んでも群を出す）。放っておくと、スイッチがオンに見えたまま OS に一度も尋ねず、通知が到達しないことに気付けないからである。
 設定の一般の通知の欄にも、尋ねていない間は「まだ許可していません。」と［許可する］を添え、押せば同じ道で尋ねる。
 システム設定で切られていれば（denied）、受け取らないにし、設定の通知の節に「システム設定の「通知」で Hangar を許可してください」と出す。
@@ -12247,7 +12247,7 @@ MLX の build の中間物（DerivedData）は `~/Library/Caches/agent-hangar/vo
 AI が英語で書いた返答と思考を、表示する側でローカルの翻訳にかけて日本語で見せる（設定 `translateEnglish`、この PC だけで同期しない、既定は切）。
 AI に「日本語で書き直して」と頼むと、その指摘と書き直しの分だけ会話の文脈が増える。表示する側で訳せば、エージェントには何も到着しない。
 
-- 翻訳は PFN の `plamo-translate`（PLaMo 翻訳の CLI、既定のモデルは PLaMo 3 Translate 2B）に任せる。モデルは同梱しない（PLaMo Community License）。利用者が `uv tool install plamo-translate` などで入れておく。Windows は plamo-translate が動かない（WSL だけ）ので、使えないものとして扱う。
+- 翻訳は PFN の `plamo-translate`（PLaMo 翻訳の CLI、既定のモデルは PLaMo 3 Translate 2B）に任せる。モデルは同梱しない（PLaMo Community License）。利用者が `uv tool install plamo-translate` などで入れておく。Windows は plamo-translate が動かない（WSL だけ）ので、下の「Windows の翻訳」の作りにする。
 - `plamo-translate server` は MCP のサーバ（streamable-http）で、ツール `plamo-translate` を 1 つ持つ。ポートはモデルを載せ終えてから決まり、一時フォルダ（`TMPDIR`、無ければ一時フォルダの下の `plamo-translate-<uid>`）の `plamo-translate-config.json` に書かれる。サーバ（`translate/plamo.ts`）はそのファイルからポートを読み、MCP のクライアントでツールを呼ぶ。入力は CLI と同じく、`input lang=English` と `output lang=Japanese` を頭に書いた 2 通で渡す。
 - 利用者が自分で起動したサーバが居れば、それを使い、止めない。居なければ hangar が初めて訳すときに起動し（`detached`、`HANGAR_` の環境変数は渡さない）、10 分使わないか設定を切にしたら、1 分ごとの見回りで止める。止めないとモデルがメモリに残るためである。hangar の終わりにも止める。
 - hangar が起動したサーバの PID は、設定ファイルと同じ一時フォルダの `agent-hangar-plamo-server.json` に書き、同じ利用者の hangar 同士で共有する（#928）。前の hangar が止め損ねたサーバは、記録の PID が plamo-translate のサーバとして動いていれば、次の hangar が見回りか翻訳のときに引き継ぎ、引き継いだ時刻から 10 分使わなければ止める。PID が動いていない、または別のプロセスに使い回されていれば、触らずに記録を消す。記録の無いサーバは利用者のものとして扱い、止めない。
@@ -12262,8 +12262,16 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
 - 気付いてもらう入口（2026-11-25 の試作の H1）。既定が切なので、ホームの始める前の確認に、通知の行（9c）と同じ作りの任意の行「翻訳」を足した（`presenters/readiness.ts`）。名前に「任意」のラベルを付け、直すものの件数と分母に数え、答える（有効にするか使わないを押す）まで群を残す。
   - 出す条件（`translateAskOf`）は、Windows 以外で、設定 `translateEnglish` が切で、設定 `translateHintDeclined`（「使わない」を選んだ印。この PC だけで同期しない、既定は偽、MCP からは書けない）が偽で、サーバが `ReadinessDto.translate` を返していること。入にした行は消え、使わないを選んだ行は二度と出ない。
   - 文は「英語の返答を日本語で見る」の 1 行だけ。plamo-translate が無いときは、薄い欄に `uv tool install plamo-translate` を添え、主ボタンは「エージェントで導入…」（tmux と claude があるとき。`translate.install` が、入れて入にしてよいかを聞く依頼と、入れるコマンドの引用を入れた新しいセッションのダイアログを開く。すゝめの `setupGuide.launch` と同じ作り）か、無ければ「コマンドをコピー」にする。あるときは主ボタン「有効にする」で `translateEnglish` を入にする。控えめなボタン「使わない」は `translateHintDeclined` を立てる。
-  - サーバの準備の確かめ（`createReadiness`）は、`translate: { installed }` を返す。探すのは `translate/plamo.ts` の `findPlamoTranslate`（`~/.local/bin`、PATH、既知の保存先）で、Windows は見つかっても偽にする。
+  - サーバの準備の確かめ（`createReadiness`）は、`translate: { installed }` を返す。探すのは `translate/plamo.ts` の `findPlamoTranslate`（`~/.local/bin`、PATH、既知の保存先）で、Windows では `boot/http.ts` が導入の状態（`setup`）に置き換える。
   - `docs/setup-guide.md` の 3d にも、macOS と Linux で plamo-translate を入れて翻訳を入にするかを聞く項を足した（初回のモデルの取得は約 5.8GB。入にするのは MCP の `update_settings`）。
+- Windows の翻訳（`translate/winLlama.ts`、2026-12-24）。hangar が llama.cpp の Windows 版（Vulkan、x64、MIT）と、PFN が公開する PLaMo 3 Translate 2B の GGUF（Q4_K_M、1.8GB、PLaMo Community License）を配布元からダウンロードし、`llama-server` を直接起動する。アプリには同梱しない。
+  - 待ち行列、10 分での停止、引き継ぎ、RAM の上限は `PlamoTranslator` のものをそのまま使い、`PlamoDeps` の口だけを差し替える（`winLlamaDeps`）。
+  - 導入（`WinLlamaInstaller`）：置き場は hangar のホームの `translate/`。URL の版と sha256 を固定し、確かめてから本来の名前にする。受信の途中は `.part` に置き、中断した後と hangar の再起動の後は Range で続きから受信する。中止は `.part` を消す。60 秒受信が無ければ中断とみなす。llama.cpp を先に受信して `llama-server --version` を動かし、起動できない PC（Visual C++ のランタイムが無いなど）はモデルを受信する前に断る。
+  - 口は `POST /api/translate/setup`（開始と再開）と `POST /api/translate/setup/cancel`。状態は `GET /api/readiness` の `translate.setup` と、事象 `translate.setup`（0.5 秒に間引く）で配る。済んだらサーバが `translateEnglish` を入にする。
+  - `llama-server` は 127.0.0.1 の空いているポートで待ち受け、毎回作る合言葉（環境変数 `LLAMA_API_KEY`）を求める。llama-server は既定でどのページからの要求も受け付けるので、ブラウザで開いたページに使われないようにするためである。PID、ポート、合言葉は `translate/server.json` に書き、次の hangar が引き継ぐ。引き継ぐ前に、その PID の実行ファイルの場所が hangar のものかを見る。
+  - GPU で起動できなければ、CPU だけで 1 度起動し直す。入力は plamo-translate と同じ PFML の形で `/completion` に渡す（`plamoPrompt`）。
+  - 実測（RTX 3060 Ti、i7-12700K、約 1,200 字の英文）：GPU で 1.4 秒、CPU で 13.6 秒。GPU のメモリは約 2GB。
+  - 画面（`views/TranslateSetup.tsx`、2026-12-24 の試作の A）：ホームの翻訳の行と設定の行の下に同じものを開き、同意、進み、中断と再開をその中で行う。
 - 画面（`views/translateMsg.tsx`、2026-11-25 の試作の A）：返答と思考の 1 通ごとに訳文に置き換え、右上の翻訳のアイコンで、その 1 通だけ原文に戻す。訳はターミナルと同じ段落（`splitBlocks`）ごとに頼み、到着した段落から訳文にする（2026-11-26 の試作の「段落ずつ」）。訳の覚えはターミナルと共有になる。下の段落から頼むので（後入れ先出し）、上の段落から到着する。訳を待つ段落は文字の上に薄い光を流し、到着した段落は高さを滑らせながら（`resizeFrom`）、薄れから浮かび上がる（`riseIn` を `--dur-reveal` の 840ms で。利用者が試作で「ゆっくり」を選んだ）。最初から覚えていた段落は動かさずに訳文で出す。段落を 1 つでも訳文にしたら段落ごとに別々に描き（`data-split`）、まだ訳がなければ 1 通をまとめて描く。
   思考は数が多く、返答の翻訳の順番を食うので、自動では訳さず原文のまま出す。Clamp の「すべて表示」で開いたとき（part `msg`）に訳しに行く。折りたたまれない短い思考は、翻訳のアイコンを「訳す」状態（`aria-pressed` が false）で出し、押したら訳す（押したかは part `go`）。訳が到着してからの動きは返答と同じで、覚えている訳があれば最初から訳文で出す。
   返答（`.msg-assistant`）と思考（`.msg-thinking`）の幅は `min(100%, 62em)` にした（日本語で約 60 字）。2026-10-01 に決めた 76ch は英語の読みやすさだけで決めた値で、`ch` は半角 1 字なので日本語は約 38 字で折り返し、広いウィンドウで左半分しか使わなかったためである。利用者の吹き出しは 80ch のまま。原文に戻したかは行の開閉と同じ保存先（part `orig`）に持つ。`useOpen` は使わない。検索や会話を開いたときの跳び先（revealed）で開いた扱いになり、最新の返答が原文のまま出てしまうからである。

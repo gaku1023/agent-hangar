@@ -492,8 +492,8 @@ export type ReadinessDto = {
    */
   projects?: { resolved: number; candidates: number };
   mcp: { registered: boolean; file: string };
-  /** plamo-translate（英語の返答の翻訳）がこの PC で見つかるか。Windows は常に false。始める前の確認の任意の行「翻訳」が読む。この項目を知らない古いサーバは返さない。 */
-  translate?: { installed: boolean };
+  /** 英語の返答の翻訳のプログラムがこの PC にあるか（plamo-translate、Windows は llama.cpp とモデル）。setup は Windows だけが持つ導入の状態。始める前の確認の任意の行「翻訳」と設定が読む。この項目を知らない古いサーバは返さない。 */
+  translate?: { installed: boolean; setup?: import('./translate.ts').TranslateSetupDto };
   statusline: StatuslineStatusDto;
   commands: { mcp: string; statusline: string; shell: string; join: string };
   compat: CompatSummaryDto;

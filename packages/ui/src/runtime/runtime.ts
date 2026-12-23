@@ -1057,6 +1057,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
         loadReadiness();
         return;
       // RAM の節。数秒ごとの取り直しなので、取れなくても知らせは出さない（サーバが古い、止まっているなど）。止める操作は、返った snapshot で置き換える。断られた（409、404）ときは取り直す。
+      case 'api.translateSetup': deps.api.translateSetup(e.op).then((setup) => setStore(applyServerEvent(store, { type: 'translate.setup', setup }))).catch(fail); return;
       case 'api.loadRam': deps.api.ram().then((r) => setStore({ ...store, ram: r })).catch(() => undefined); return;
       case 'api.stopRam':
         deps.api.stopRam(e.id).then((r) => setStore({ ...store, ram: r })).catch(() => { deps.api.ram().then((r) => setStore({ ...store, ram: r })).catch(() => undefined); });

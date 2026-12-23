@@ -34,7 +34,15 @@ export function isEnglishText(text: string): boolean {
   return cjk / (letters + cjk) <= MAX_CJK_RATIO;
 }
 
-/** POST /api/translate の答え。off は設定が切、unavailable は plamo-translate が無い（Windows も）。 */
+/** Windows の翻訳の導入に失敗した理由。network は再開できる中断、disk は空き不足、corrupt はハッシュの不一致、runtime は llama-server を起動できないこと。 */
+export type TranslateSetupError = 'network' | 'disk' | 'corrupt' | 'runtime';
+/**
+ * Windows の翻訳の導入（llama.cpp とモデルのダウンロード）の状態。received と total はバイト。
+ * unsupported は x64 でない Windows。
+ */
+export type TranslateSetupDto = { state: 'unsupported' | 'none' | 'downloading' | 'failed' | 'ready'; received: number; total: number; error?: TranslateSetupError };
+
+/** POST /api/translate の答え。off は設定が切、unavailable は翻訳のプログラム（plamo-translate、Windows は llama.cpp とモデル）が無い。 */
 export type TranslateResultDto =
   | { status: 'ok'; text: string }
   | { status: 'off' }

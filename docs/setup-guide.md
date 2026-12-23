@@ -129,7 +129,7 @@ Claude Code はまだ信頼していないディレクトリで起動すると�
 
 - git（任意）：無くても動く。ブランチと未コミットの件数が出るようになる。macOS は `xcode-select --install`、Windows は `winget install --id Git.Git -e`。
 - Codex・opencode（任意）：hangar で Codex や opencode の会話も起動したいときだけインストールする。インストール方法はバージョンで変わるので、公式の手順を確認してから実行する。opencode を npm でインストールするときは、2.x のパッケージ `@opencode/cli` を使う（`npm install -g @opencode/cli`）。`opencode-ai` は 1.x のパッケージで、hangar は対応していない。1.x が入っていれば、先に `npm uninstall -g opencode-ai` でアンインストールする。インストールしたら、アプリの設定の各節で「有効にする」をオンにしてもらう（Claude は書かない）。
-- plamo-translate（任意、macOS と Linux だけ。Windows は動かないので聞かない）：AI の英語の返答と思考を、この PC で日本語に訳して見せる。インストールには `uv tool install plamo-translate` を使う（uv が無ければ先に uv をインストールするかを聞く）。モデルは初回の翻訳のときに取得し、約 5.8GB ある。インストールしたら、アプリの翻訳をオンにするかを聞き、承認を取ってから MCP の `update_settings` で `translateEnglish` を `true` にする（画面の承認が表示される）。すでにインストール済みでオンにもなっていれば聞かない。
+- plamo-translate（任意、macOS と Linux だけ。Windows はアプリの画面でライセンスに同意してダウンロードするので、ここでは聞かない）：AI の英語の返答と思考を、この PC で日本語に訳して見せる。インストールには `uv tool install plamo-translate` を使う（uv が無ければ先に uv をインストールするかを聞く）。モデルは初回の翻訳のときに取得し、約 5.8GB ある。Linux と Intel の Mac では、別に llama.cpp の `llama-server`（b11960 以降）を PATH に置く必要があり、モデルは約 1.8GB になる。インストールしたら、アプリの翻訳をオンにするかを聞き、承認を取ってから MCP の `update_settings` で `translateEnglish` を `true` にする（画面の承認が表示される）。すでにインストール済みでオンにもなっていれば聞かない。
 - 古いバージョン：Claude Code、Codex、opencode が古いときは、更新方法を伝える。Windows の psmux は、更新するとこの会話も含めてすべてのセッションが停止するので、Claude は実行せず、ユーザーに実行してもらう。
 
 インストールするときは、実行するコマンドと、何がインストールされるかを先に見せ、承認を取ってから実行する。管理者の権限（`sudo`、管理者の PowerShell）が必要なものは実行せず、コマンドを渡してユーザーに実行してもらう。

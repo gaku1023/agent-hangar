@@ -142,11 +142,12 @@ export const READINESS_AT: Record<ReadinessKey, SettingsAt> = {
 export const PLAMO_INSTALL_COMMAND = 'uv tool install plamo-translate';
 
 /**
- * 任意の行「翻訳」を出すか。Windows 以外で、翻訳が切で、「使わない」をまだ選んでいなくて、サーバが翻訳の確かめを返しているとき（古いサーバは返さない）。
+ * 任意の行「翻訳」を出すか。翻訳が切で、「使わない」をまだ選んでいなくて、サーバが翻訳の確かめを返しているとき（古いサーバは返さない）。Windows は、導入の状態を返すサーバで、対応している PC のときだけ出す。
  * 入にした行は消え、使わないを選んだ行は二度と出ない。
  */
 export function translateAskOf(settings: { translateEnglish?: boolean; translateHintDeclined?: boolean } | null | undefined, r: ReadinessDto, platform: string): boolean {
-  return platform !== 'win32' && !!settings && settings.translateEnglish !== true && settings.translateHintDeclined !== true && r.translate !== undefined;
+  if (platform === 'win32' && (!r.translate?.setup || r.translate.setup.state === 'unsupported')) return false;
+  return !!settings && settings.translateEnglish !== true && settings.translateHintDeclined !== true && r.translate !== undefined;
 }
 
 /** 任意の行。無くても始められるので、残りがこれだけになったらバナーごと消す（設計書 2.11.4）。通知の行だけは例外で、答えるまで群を残す（presentReadiness）。 */
@@ -253,6 +254,7 @@ function readinessRows(r: ReadinessDto, t: Translate, platform: string, check: M
     let detail: string | null = null;
     let act: BandAction;
     let extra: BandAction[] = [];
+    let setupCard: BandRow['setupCard'];
     switch (c.key) {
       case 'tmux':
       case 'claude': {
@@ -326,6 +328,12 @@ function readinessRows(r: ReadinessDto, t: Translate, platform: string, check: M
           act = action(t('home.ready.translate.enable'), name('translate'), { type: 'settings.update', patch: { translateEnglish: true } }, true);
           break;
         }
+        // Windows は、行の下で同意からダウンロードまでを行う。始めた後は、行の下の操作だけにする。
+        if (r.translate?.setup) {
+          act = { ...action(t('home.ready.translate.setup.start'), name('translate'), { type: 'translate.setup', op: 'start' }, true), reveal: 'setup' };
+          setupCard = r.translate.setup;
+          break;
+        }
         // 無いときは入れるコマンドを添える。tmux と claude があれば、エージェントに入れてもらうダイアログを開く。
         detail = PLAMO_INSTALL_COMMAND;
         act = r.tools.tmux.ok && r.tools.claude.ok ? action(t('home.ready.translate.install'), name('translate'), { type: 'translate.install' }, true) : { ...copy('translate', PLAMO_INSTALL_COMMAND), primary: true };
@@ -338,7 +346,7 @@ function readinessRows(r: ReadinessDto, t: Translate, platform: string, check: M
         extra = [{ id: 'decline', label: t('home.ready.notify.decline'), ariaLabel: t('home.band.actionFor', { action: t('home.ready.notify.decline'), name: name('notify') }), primary: false, ghost: true, send: { type: 'notify.set', on: false } }];
         break;
     }
-    return { key: `ready:${c.key}`, lead: { kind: 'check', tone: c.tone === 'ng' ? 'ng' : 'soft', label: t(c.key === 'compat' ? 'home.ready.state.drift' : c.tone === 'ng' ? 'home.ready.state.ng' : 'home.ready.state.soft') }, name: name(c.key), badge: OPTIONAL.has(c.key) ? t('home.ready.optional') : null, context: null, text, detail, tone: null, trail: [], open: null, actions: [act, ...extra] };
+    return { key: `ready:${c.key}`, lead: { kind: 'check', tone: c.tone === 'ng' ? 'ng' : 'soft', label: t(c.key === 'compat' ? 'home.ready.state.drift' : c.tone === 'ng' ? 'home.ready.state.ng' : 'home.ready.state.soft') }, name: name(c.key), badge: OPTIONAL.has(c.key) ? t('home.ready.optional') : null, context: null, text, detail, tone: null, trail: [], open: null, actions: setupCard && setupCard.state !== 'none' ? [] : [act, ...extra], ...(setupCard ? { setupCard } : {}) };
   };
 
   /** 済んだものの行。折りたたんだ行を開いたときに出す。 */
@@ -399,7 +407,7 @@ export function presentReadiness(r: ReadinessDto, t: Translate, platform: string
   // OS の通知の許可をまだ尋ねていなければ、任意の行「通知」を足す。押したときだけ OS に尋ねる（notify.set の on）。
   // この行だけは、答える（許可するか要らないを押す）まで群を残す。ほかの任意の行と違い、放っておくと通知が到着しないまま気付けないからである。
   // 翻訳の行も同じ扱いで、答える（有効にするか使わないを押す）まで群を残す。
-  const translateRow = setup.translateAsk === true && platform !== 'win32';
+  const translateRow = setup.translateAsk === true;
   if (!readinessPending(r) && !setup.notifyAsk && !translateRow) return null;
   const checks: Check[] = [...checksOf(r), ...(setup.notifyAsk ? [{ key: 'notify' as const, ok: false, tone: 'soft' as const }] : []), ...(translateRow ? [{ key: 'translate' as const, ok: false, tone: 'soft' as const }] : [])];
   const { name, fixRow, doneRow } = readinessRows(r, t, platform, check, setup);

@@ -1,5 +1,5 @@
 import type { RemoteTabDto, AutoApprovalDto, OrchestratorOrigin, OrchestratorStateDto, PeerChatOpIn, PeerChatOpResult, PeerChatViewDto, ScheduleInput, SchedulePatch, PeerDeviceDto, PeerLaunchBody, PeerLaunchOutcomeDto } from '@agent-hangar/shared';
-import type { RamSnapshot, TranslateResultDto, AwayDto, HeldAskDto, HeldResolveBody } from '@agent-hangar/shared';
+import type { RamSnapshot, TranslateResultDto, TranslateSetupDto, AwayDto, HeldAskDto, HeldResolveBody } from '@agent-hangar/shared';
 import { LAUNCH_PREP_ASK_CODE, LAUNCH_PREP_CANCELLED_CODE } from '@agent-hangar/shared';
 import type { AccountLinkConflictDto, LinkConflictsDto, EditorMissingDto, EditorsDto, EditorTestDto, JoinApproverState, KnownEditorId, RecoveryKeyDraftDto, SetupGuideDto } from '@agent-hangar/shared';
 import type { GitDiffDto, GitDto, HeadlessPageDto, ProjectGitDto, SessionChangesDto, LocalPathDto, LocalPathOpenMode, LocalPathOpenWith, OpenPathResultDto, OpenTargetsDto, SessionEditsDto, SessionLaunchSettingsDto } from '@agent-hangar/shared';
@@ -190,6 +190,8 @@ export type ApiClient = {
   voiceSpeak(id: string, text: string): Promise<unknown>;
   /** AI の英語の返答と思考を訳す（POST /api/translate）。 */
   translate(text: string): Promise<TranslateResultDto>;
+  /** Windows の翻訳の導入を始める・中止する。 */
+  translateSetup(op: 'start' | 'cancel'): Promise<TranslateSetupDto>;
   voiceStop(): Promise<unknown>;
   /** 声の一覧（出どころごとの話者）。補助が無ければ 409 で投げる。 */
   voiceVoices(): Promise<import('@agent-hangar/shared').VoiceCatalog>;
@@ -516,6 +518,7 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): ApiCli
     voiceToggle: (on) => post('/api/voice/toggle', { on }),
     voiceSpeak: (id, text) => post('/api/voice/speak', { id, text }),
     translate: (text) => post<TranslateResultDto>('/api/translate', { text }),
+    translateSetup: (op) => post<TranslateSetupDto>(op === 'start' ? '/api/translate/setup' : '/api/translate/setup/cancel'),
     voiceStop: () => post('/api/voice/stop'),
     voiceVoices: () => call('/api/voice/voices'),
     voicePreview: (voice, speed) => post('/api/voice/preview', { voice, speed }),

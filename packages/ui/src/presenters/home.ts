@@ -2,7 +2,7 @@ import { presentLocalAsk } from './localAsk.ts';
 import type { AskCardModel } from './peerChat.ts';
 import { asideFree, asideHead, asideOf } from '../lib/aside.ts';
 import { presentGitChip, type GitChipProps } from './git.ts';
-import { permissionToolLabel, setupGuidePrompt, isReturnOn, isReturnTime, limitKindText, liveWithLimit, overdueDays, quietLive, resetAtText, returnDue, returnPastMinutes, stopReasonOf, type UiAction, type LiveStatus, type AgentIconKind, type PermissionAskDto, type ProjectStatus, type SessionDto, type StopReason, type Translate } from '@agent-hangar/shared';
+import { type TranslateSetupDto, permissionToolLabel, setupGuidePrompt, isReturnOn, isReturnTime, limitKindText, liveWithLimit, overdueDays, quietLive, resetAtText, returnDue, returnPastMinutes, stopReasonOf, type UiAction, type LiveStatus, type AgentIconKind, type PermissionAskDto, type ProjectStatus, type SessionDto, type StopReason, type Translate } from '@agent-hangar/shared';
 import { SEARCH_STEP, usesServerSearch } from '../mediator/screen.ts';
 import type { State, TryNow } from '../mediator/types.ts';
 import type { IconName } from '../views/primitives/Icon.tsx';
@@ -250,7 +250,7 @@ export type BandAction = { id: string; label: string; ariaLabel: string; primary
   /** send が clipboard.copy のとき、写せたら COPIED_MS のあいだ文字を「コピーしました」に替える（始める前の確認の「仕上げ」の行）。 */
   copyFeedback?: boolean;
   /** 押すと send を送らず、行の下のカード（BandRow.answerCard）を開閉する（要対応の「答える」）。 */
-  reveal?: 'ask' | 'held' };
+  reveal?: 'ask' | 'held' | 'setup' };
 /**
  * 行頭の印。dot は状態の点、tag は戻る日や提案のラベル（tone の due は戻る時点を過ぎて塗る、soon は時刻の前で文字だけ、cand は提案）、todo は TODO の完了の提案の印である。
  * check は始める前の確認の印で、色だけでなく形（✓、ⓘ、!、✗）でも分ける。label は読み上げの名前に添える状態の語である。
@@ -281,7 +281,7 @@ export type BandTrail = { text: string; tone?: 'wait' | 'busy' | 'limit' };
  * agent はセッションの行のエージェントの絵の種類で、行頭の印と名前の間に同じ幅の枠で置く（null は空の枠）。省けば枠ごと置かない。
  * どの群の行もこの形にするので、群を足すときに View を触らずに済む。
  */
-export type BandRow = { /** 行の下に開く確認（要対応の行）。 */ answerCard?: { sessionId: string; row: AskCardModel };
+export type BandRow = { /** 行の下に開く、Windows の翻訳の導入（同意、進み、中断）。 */ setupCard?: TranslateSetupDto; /** 行の下に開く確認（要対応の行）。 */ answerCard?: { sessionId: string; row: AskCardModel };
   /** 行の下に開く見直し（仮に進んだ質問の行）。 */ heldCard?: HeldReview;
   /** 答え待ちの行の下に、仮に進んだ行が続くときの区切り（先頭の仮の行だけが持つ）。 */ divider?: true; key: string; lead: BandLead; name: string; badge?: string | null; context: string | null; text: string; detail: string | null; tone: 'wait' | null; trail: BandTrail[]; open: UiAction | null; actions: BandAction[]; ask?: { tool: string; input: string } | null; agent?: AgentIconKind | null;
   /** 名前を押すと統括のパネルを開く（統括の未読の行）。パネルの開閉は View の状態なので、open（UiAction）ではなく印で渡す。 */

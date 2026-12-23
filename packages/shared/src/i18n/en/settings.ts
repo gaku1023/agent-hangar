@@ -146,7 +146,7 @@ export const settingsEn: AreaDictionary<typeof settingsKeys> = {
   'settings.cloud.legacy.doc': 'Open the rebuild steps (docs/cloud-sync.md)',
   'settings.cloud.state': 'State',
   'settings.cloud.eventTrigger.info': 'Start sessions or send messages when something happens on GitHub or through an external webhook. Turning it on adds an Events section to the Schedules screen. While off, this PC does not check the cloud.',
-  'settings.general.translateEnglish.info': 'Translate replies and thinking that the AI writes in English into Japanese with plamo-translate on this PC. Nothing is sent to the AI, so the conversation context does not grow. Requires plamo-translate on Mac or Linux. The translation server starts when needed and stops after 10 minutes without use.',
+  'settings.general.translateEnglish.info': 'Translate replies and thinking that the AI writes in English into Japanese on this PC. Nothing is sent to the AI, so the conversation context does not grow. Mac and Linux require plamo-translate. On Windows, turning this on downloads the translation model (about 1.8 GB). The translation server starts when needed and stops after 10 minutes without use.',
   'settings.cloud.peerLaunch.info': 'PCs in the same group can start sessions on this PC. When off, new sessions, resuming stopped sessions, and "Try now" are refused.',
   'settings.cloud.peerChat.info': 'PCs in the same group can send text to Claude Code sessions on this PC, answer prompts and questions, and interrupt them. When off, sending, answering, and interrupting are refused.',
   'settings.cloud.lastReceived': 'Last received',

@@ -9,8 +9,8 @@ function mark(state: State, field: string, next: SaveMark | undefined): State {
   return { ...state, settingsSave: next ? { ...rest, [field]: next } : rest };
 }
 
-/** 変わると準備の確かめ（ツールのパス、作業フォルダ、claude のディレクトリ）の答えが変わる欄。 */
-const READINESS_KEYS: ReadonlySet<string> = new Set(['claudePath', 'tmuxPath', 'nodePath', 'editor', 'workspaceRoot', 'claudeDir']);
+/** 変わると準備の確かめ（ツールのパス、作業フォルダ、claude のディレクトリ、Windows の翻訳の導入）の答えが変わる欄。 */
+const READINESS_KEYS: ReadonlySet<string> = new Set(['claudePath', 'tmuxPath', 'nodePath', 'editor', 'workspaceRoot', 'claudeDir', 'translateEnglish']);
 
 /**
  * settings 領域：設定の保存と、準備の確かめと、Rust 側に頼む操作。
@@ -42,6 +42,7 @@ export function settingsStep(state: State, store: Store, input: Input): Step | n
       const next = i.field && state.settingsSave[i.field]?.kind === 'error' ? mark(state, i.field, undefined) : state;
       return { state: next, effects };
     }
+    case 'translate.setup': return { state, effects: [{ kind: 'api.translateSetup', op: i.op }] };
     case 'ram.load': return { state, effects: [{ kind: 'api.loadRam' }] };
     case 'ram.stop': return { state, effects: [{ kind: 'api.stopRam', id: i.id }] };
     case 'readiness.check': return { state, effects: [{ kind: 'api.readiness' }] };
