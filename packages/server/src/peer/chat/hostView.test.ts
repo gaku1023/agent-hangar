@@ -6,7 +6,7 @@ import { readPermissionHook } from '../../provider/claude-code/hooks/permission.
 import { ChatView, pendingAskFrom, UNANSWERABLE_RECHECK_MS } from './hostView.ts';
 import { REAL_MANY_MULTI_TAB1 } from './questionDialogs.real.fixtures.ts';
 import { MCP_WITH_ARGS } from './mcpDialogs.fixtures.ts';
-import { AGENT_EDIT, AGENT_LAUNCH_ESCALATED, AGENT_READ_NAS, BG_AGENT_BASH, BG_AGENT_BASH_ESCALATED, TEAM_AGENT_BASH } from './sourceDialogs.fixtures.ts';
+import { AGENT_EDIT, AGENT_LAUNCH_ESCALATED, AGENT_READ_NAS, AGENT_READ_PAGES_QUEUED, BG_AGENT_BASH, BG_AGENT_BASH_ESCALATED, TEAM_AGENT_BASH } from './sourceDialogs.fixtures.ts';
 import type { HostSession } from './hostTypes.ts';
 import { currentPendingAsk, peerAskId } from './tail.ts';
 import { createHash } from 'node:crypto';
@@ -747,6 +747,7 @@ describe('子エージェントの許可（題に出どころが付き、hook �
   const files = [
     { name: 'Read（NAS のパス）', screen: AGENT_READ_NAS, tool: 'Read', path: '\\\\nas\\share\\work\\pdfs\\3227_2015-07-22.pdf' },
     { name: 'Edit（相対のパス）', screen: AGENT_EDIT, tool: 'Edit', path: 'notes\\a.txt' },
+    { name: 'Read（並びの数とページの範囲つき、実機）', screen: AGENT_READ_PAGES_QUEUED, tool: 'Read', path: '\\\\nas\\share\\work\\pdfs\\9252_2025-06-20_board.pdf' },
   ];
   for (const c of files) {
     it(`ファイルの確認 ${c.name}: hook が無くても、画面の題とパスで答えられる印のままにする`, () => {
@@ -820,6 +821,21 @@ describe('子エージェントの許可（題に出どころが付き、hook �
     const a = pendingAskFrom(session(), screen)!;
     expect(a.tool).toBeUndefined();
     expect(a.answerable).toBe(false);
+  });
+
+  it('並びの数の付いた命令の確認も、題を命令の確認として読む', () => {
+    const screen = BG_AGENT_BASH.replace('Bash command · from the probe agent', `Bash command · from the probe agent${' '.repeat(60)}2 of 3`);
+    const a = pendingAskFrom(session(), screen)!;
+    expect(a).toMatchObject({ input: 'touch ./probe-a.txt && echo done' });
+    expect(a.answerable).toBeUndefined();
+  });
+
+  it('Read のパスから外すのはページの範囲の形だけで、ほかの後ろの文字はパスに残す', () => {
+    const base = '\\\\nas\\share\\work\\pdfs\\9252_2025-06-20_board.pdf';
+    for (const [tail, input] of [[' · pages 7', base], [' · pages all', `${base} · pages all`], [' · pages 1-4 · x', `${base} · pages 1-4 · x`]] as const) {
+      const screen = AGENT_READ_PAGES_QUEUED.replace(' · pages 1-4)', `${tail})`);
+      expect(pendingAskFrom(session(), screen)!.input).toBe(input);
+    }
   });
 
   it('auto mode の案内でない縦線の行が罫線と問いの間に挟まれば、本体を読まない', () => {

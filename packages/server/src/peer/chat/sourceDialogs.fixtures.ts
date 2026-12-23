@@ -119,3 +119,23 @@ export const BG_AGENT_BASH_ESCALATED = BG_AGENT_BASH.replace(
   ` touch ./probe-a.txt && echo done\n${RULE}\n`,
   ` touch ./probe-a.txt && echo done\n${RULE}\n │ Auto mode needs your confirmation for this tool.\n │ 3 consecutive actions were blocked. Please review the transcript before continuing.\n │\n │ Latest blocked action: [Data Exfiltration]\n`,
 );
+
+/**
+ * 子エージェント general-purpose の Read の許可が 4 件並んだときの 1 件目（実機、Claude Code 2.1.357、psmux、Windows、幅 120）。
+ * 題の行の右端に並びの数（1 of 4）が付き、PDF の Read は罫線の間のパスの後ろに「 · pages 1-4」が付く。
+ * NAS のパスは \\\\nas\\share\\work に置き換えた。
+ */
+export const AGENT_READ_PAGES_QUEUED = `
+✻ Waiting for 4 background agents to finish
+
+${SOLID}
+ Read file · from the general-purpose agent                                                                      1 of 4
+${RULE}
+ Read(\\\\nas\\share\\work\\pdfs\\9252_2025-06-20_board.pdf · pages 1-4)
+${RULE}
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No
+
+ tab to amend · ctrl+x ctrl+k twice to stop background agents · esc to cancel
+`;

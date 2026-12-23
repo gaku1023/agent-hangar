@@ -436,12 +436,12 @@ function fileDialogOf(lines: string[], qTop: number): DialogFile | null {
   }
   if (solid < 0 || head.length === 0) return null;
   // 子エージェントの確認は、題の後ろに出どころ（「· from the 〜 agent」）が付くので、除いてから引く。
-  const spec = FILE_TITLES[splitSource(head[0]!.toLowerCase().replace(/\s+/g, ' ')).title!];
+  const spec = FILE_TITLES[splitSource(titleKey(head[0]!)).title!];
   if (!spec) return null;
   if (spec.lead === null) {
     const body = lines.slice(top + 1, bottom).filter((l) => l.trim() !== '');
     const m = body.length === 1 ? CALL_RE.exec(body[0]!.trim()) : null;
-    return { tools: spec.tools, lead: null, path: m && m[1] === spec.tools[0] ? m[2]!.trim() : '' };
+    return { tools: spec.tools, lead: null, path: m && m[1] === spec.tools[0] ? m[2]!.trim().replace(READ_PAGES_RE, '') : '' };
   }
   return { tools: spec.tools, lead: spec.lead, path: head[1] ?? '' };
 }
@@ -455,6 +455,19 @@ function fileDialogOf(lines: string[], qTop: number): DialogFile | null {
  * 題は小文字にしてから当てる。担い手の名前は空白を含まない。
  */
 const SOURCE_SUFFIX_RE = / · from (?:the \S+ agent|a subagent|the ".+" workflow|a workflow|a remote cloud agent|the \S+ plugin|a plugin)$/;
+
+/**
+ * 確認が複数並ぶとき（2.1.357）、題の行の右端に出る並びの数（「1 of 4」）。
+ * 題は小文字にし、空白を 1 つにつめてから当てる。
+ */
+const QUEUE_COUNT_RE = / \d+ of \d+$/;
+/** 題の行を比較用の形（小文字、空白をつめ、並びの数を除く）にする。 */
+const titleKey = (line: string): string => line.trim().replace(/\s+/g, ' ').toLowerCase().replace(QUEUE_COUNT_RE, '');
+/**
+ * PDF の Read の確認で、パスの後ろに出るページの範囲（「 · pages 1-4」）。
+ * この形だけを外し、ほかの後ろの文字はパスに残す（照合が断る）。
+ */
+const READ_PAGES_RE = / · pages \d+(?:-\d+)?$/;
 
 /** 題から出どころを除いたものと、出どころが付いていたか。 */
 function splitSource(title: string | null): { title: string | null; fromAgent: boolean } {
@@ -472,7 +485,7 @@ function titleAbove(lines: string[], topAbs: number): string | null {
     head.unshift(l.trim());
     if (head.length > TITLE_LINES) return null;
   }
-  return head.length > 0 ? head[0]!.replace(/\s+/g, ' ').toLowerCase() : null;
+  return head.length > 0 ? titleKey(head[0]!) : null;
 }
 
 /**
