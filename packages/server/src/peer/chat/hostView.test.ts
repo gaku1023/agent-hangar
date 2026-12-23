@@ -6,7 +6,7 @@ import { readPermissionHook } from '../../provider/claude-code/hooks/permission.
 import { ChatView, pendingAskFrom, UNANSWERABLE_RECHECK_MS } from './hostView.ts';
 import { REAL_MANY_MULTI_TAB1 } from './questionDialogs.real.fixtures.ts';
 import { MCP_WITH_ARGS } from './mcpDialogs.fixtures.ts';
-import { AGENT_EDIT, AGENT_LAUNCH_ESCALATED, AGENT_READ_NAS, AGENT_READ_PAGES_QUEUED, BG_AGENT_BASH, BG_AGENT_BASH_ESCALATED, TEAM_AGENT_BASH } from './sourceDialogs.fixtures.ts';
+import { AGENT_EDIT, AGENT_LAUNCH_ESCALATED, AGENT_READ_NAS, AGENT_READ_PAGES_QUEUED, AGENT_READ_REPORT_HINT, BG_AGENT_BASH, BG_AGENT_BASH_ESCALATED, TEAM_AGENT_BASH } from './sourceDialogs.fixtures.ts';
 import type { HostSession } from './hostTypes.ts';
 import { currentPendingAsk, peerAskId } from './tail.ts';
 import { createHash } from 'node:crypto';
@@ -856,6 +856,40 @@ describe('子エージェントの許可（題に出どころが付き、hook �
     expect(pendingAskFrom(session(), queued)!.screen).toBe(a.screen);
     expect(pendingAskFrom(session(), moved)!.screen).toBe(a.screen);
     expect(pendingAskFrom(session(), screen.replace('example.com', 'example.org'))!.screen).not.toBe(a.screen);
+  });
+
+  const HINT = 'ctrl+x r to report unwanted prompt';
+  const askPermission = { tool: 'AskUserQuestion', input: '', description: null };
+
+  it('題の右端に報告の案内が付いた子エージェントの確認に、後ろで待つ親の質問の登録を当てない（実機）', async () => {
+    const p = pendingAskFrom(session({ permission: askPermission }), AGENT_READ_REPORT_HINT)!;
+    expect(p.answerable).toBeUndefined();
+    expect(p.tool).toBeUndefined();
+    expect(p.screen!.split('\n')[0]).toBe(' Read file · from the general-purpose agent');
+    expect(p.screen).toContain('CATALOG.md');
+    const sent: string[] = [];
+    const pane: AnswerPane = { capture: () => (sent.length > 0 ? '● done\n' : AGENT_READ_REPORT_HINT), sendKey: () => {}, sendText: (t) => { sent.push(t); } };
+    const r = await createPeerAnswerer({ pane: () => pane, cwd: () => '/p', sleep: async () => {} }).answerAsk('r', { askId: 'x', ...p } as PeerChatAsk, ['1']);
+    expect(r).toMatchObject({ ok: true });
+    expect(sent).toEqual(['1']);
+  });
+
+  it('報告の案内は、並びの数とどちらの順で並んでも題と枠の文字から除く', () => {
+    const title = ' Bash command · from the probe agent';
+    const plain = pendingAskFrom(session(), BG_AGENT_BASH)!;
+    for (const right of [HINT, `1 of 3  ${HINT}`, `${HINT}  1 of 3`]) {
+      const p = pendingAskFrom(session({ permission: askPermission }), BG_AGENT_BASH.replace(title, `${title}${' '.repeat(20)}${right}`))!;
+      expect(p).toEqual(plain);
+    }
+    const base = pendingAskFrom(session(), AGENT_READ_REPORT_HINT)!;
+    expect(pendingAskFrom(session(), AGENT_READ_REPORT_HINT.replace(HINT, `1 of 3  ${HINT}`))!.screen).toBe(base.screen);
+  });
+
+  it('題の右端に知らない案内が付いても、ツールの確認に質問の登録を当てず、画面の枠の文字で見せる', () => {
+    const p = pendingAskFrom(session({ permission: askPermission }), AGENT_READ_REPORT_HINT.replace(HINT, 'some new hint'))!;
+    expect(p.answerable).toBeUndefined();
+    expect(p.tool).toBeUndefined();
+    expect(p.screen).toContain('CATALOG.md');
   });
 
   it('画面の枠の文字で見せた確認は、カーソルが動いた画面にも答え、本体が変わった画面には何も打たない', async () => {

@@ -464,12 +464,12 @@ function fileDialogOf(lines: string[], qTop: number): DialogFile | null {
 const SOURCE_SUFFIX_RE = / · from (?:the \S+ agent|a subagent|the ".+" workflow|a workflow|a remote cloud agent|the \S+ plugin|a plugin)$/;
 
 /**
- * 確認が複数並ぶとき（2.1.357）、題の行の右端に出る並びの数（「1 of 4」）。
- * 題は小文字にし、空白を 1 つにつめてから当てる。
+ * 題の行の右端に出る、題ではない文字（2.1.357）。
+ * 確認が複数並ぶときの並びの数（「1 of 4」）と、報告の案内（「ctrl+x r to report unwanted prompt」）で、両方が並ぶこともある。
  */
-const QUEUE_COUNT_RE = / \d+ of \d+$/;
-/** 題の行を比較用の形（小文字、空白をつめ、並びの数を除く）にする。 */
-const titleKey = (line: string): string => line.trim().replace(/\s+/g, ' ').toLowerCase().replace(QUEUE_COUNT_RE, '');
+const TITLE_RIGHT_RE = /(?:\s+(?:\d+ of \d+|ctrl\+x r to report unwanted prompt))+\s*$/i;
+/** 題の行を比較用の形（小文字、空白をつめ、右端の題ではない文字を除く）にする。 */
+const titleKey = (line: string): string => line.replace(TITLE_RIGHT_RE, '').trim().replace(/\s+/g, ' ').toLowerCase();
 /**
  * PDF の Read の確認で、パスの後ろに出るページの範囲（「 · pages 1-4」）。
  * この形だけを外し、ほかの後ろの文字はパスに残す（照合が断る）。
@@ -503,7 +503,7 @@ const CURSOR_RE = /^(\s*)❯ /;
 /**
  * 画面の確認の枠の文字を、照合と表示の形にして返す。
  * 確認の頭の実線（最初の選択肢から ABOVE_LINES 行以内）の下から、最後の選択肢とその続きの行までを取る。
- * 各行の右の空白を除き、罫線の行は短い罫線に、カーソルは空白にし、題の行の並びの数（「1 of 4」）は除く。
+ * 各行の右の空白を除き、罫線の行は短い罫線に、カーソルは空白にし、題の行の右端の並びの数と報告の案内（TITLE_RIGHT_RE）は除く。
  * 前後の空行は除く。頭の実線が無ければ null。
  */
 function screenBlockOf(lines: string[], firstOption: number, lastOption: number): string | null {
@@ -517,7 +517,7 @@ function screenBlockOf(lines: string[], firstOption: number, lastOption: number)
   const out = lines.slice(top + 1, end).map((l) => (RULE_RE.test(l) ? SCREEN_RULE : l.trimEnd().replace(CURSOR_RE, '$1  ')));
   const firstText = out.findIndex((l) => l.trim() !== '');
   if (firstText < 0) return null;
-  out[firstText] = out[firstText]!.replace(/\s+\d+ of \d+$/, '');
+  out[firstText] = out[firstText]!.replace(TITLE_RIGHT_RE, '');
   while (out.length > 0 && out[out.length - 1]!.trim() === '') out.pop();
   return out.slice(firstText).join('\n');
 }

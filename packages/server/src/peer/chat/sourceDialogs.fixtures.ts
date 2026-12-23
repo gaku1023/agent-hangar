@@ -139,3 +139,25 @@ ${RULE}
 
  tab to amend · ctrl+x ctrl+k twice to stop background agents · esc to cancel
 `;
+
+/**
+ * 子エージェント general-purpose の Read の許可（実機、Claude Code 2.1.357、psmux、Windows、幅 198）。
+ * 題の行の右端に「ctrl+x r to report unwanted prompt」の案内が付き、罫線の間は縦線つきの、引数の名前を書いた形になる。
+ * 親の AskUserQuestion が後ろで待っているときに出た。NAS のパスは \\\\nas\\share\\work に置き換えた。
+ */
+export const AGENT_READ_REPORT_HINT = `
+● The background agents are still running.
+
+${'─'.repeat(198)}
+ Read file · from the general-purpose agent${' '.repeat(120)}ctrl+x r to report unwanted prompt
+
+${'╌'.repeat(198)}
+ │ Read(file_path: "\\\\nas\\share\\work\\CATALOG.md", allow_large: true)
+${'╌'.repeat(198)}
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No
+
+ tab to amend · ctrl+x ctrl+k twice to stop background agents · esc to cancel
+`;
