@@ -4,7 +4,7 @@ import { translatorOf } from '../../i18n/message.ts';
 import type { AppDeps, LanguageDeps } from '../deps.ts';
 import { BODY_LIMITS, readJson, tooLargeResult } from './common.ts';
 
-export type TranslateRouteDeps = Pick<AppDeps, 'translate'> & LanguageDeps;
+export type TranslateRouteDeps = Pick<AppDeps, 'translate' | 'translateSetup'> & LanguageDeps;
 
 /**
  * AI の英語の返答と思考を訳す口（docs/design.md「英語の返答の翻訳」）。
@@ -20,4 +20,7 @@ export function translateRoutes(api: Hono, deps: TranslateRouteDeps): void {
     const res: TranslateResultDto = deps.translate ? await deps.translate.translate(text) : { status: 'unavailable' };
     return c.json(res);
   });
+  // Windows の翻訳の導入。始める（中断からの再開も同じ）と、中止する。進みは事象 translate.setup で配る。
+  api.post('/translate/setup', (c) => (deps.translateSetup ? c.json(deps.translateSetup.start()) : c.json({ code: 'missing' }, 404)));
+  api.post('/translate/setup/cancel', async (c) => (deps.translateSetup ? c.json(await deps.translateSetup.cancel()) : c.json({ code: 'missing' }, 404)));
 }

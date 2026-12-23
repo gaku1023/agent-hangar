@@ -344,6 +344,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
       web.orchestrator.stop();
       await web.voice.stop();
       web.translator.stop();
+      web.translateSetup?.stop();
       // 本文をゴミ箱へ移している最中の回は、DB を閉じる前に待ち切る。
       await trash.stop();
       // 起動した opencode の serve を止める（interrupt、SIGTERM、間をおいて SIGKILL）。

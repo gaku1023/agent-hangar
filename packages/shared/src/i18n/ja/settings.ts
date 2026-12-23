@@ -146,7 +146,7 @@ export const settingsJa: AreaDictionary<typeof settingsKeys> = {
   'settings.cloud.legacy.doc': '再構築の手順を開く（docs/cloud-sync.md）',
   'settings.cloud.state': '状態',
   'settings.cloud.eventTrigger.info': 'GitHub のイベントや外部の webhook で、会話を起動・再開したり、メッセージを送信したりします。オンにすると、予定の画面に「イベント」の節が表示されます。オフの間はクラウドに問い合わせません。',
-  'settings.general.translateEnglish.info': 'AI が英語で書いた返答と思考を、この PC の plamo-translate で日本語にして表示します。AI には何も送らないので、会話の文脈は増えません。Mac と Linux で、plamo-translate をインストールしておく必要があります。翻訳のサーバーは必要なときに起動し、10 分使わなければ停止します。',
+  'settings.general.translateEnglish.info': 'AI が英語で書いた返答と思考を、この PC の中で日本語に翻訳して表示します。AI には何も送らないので、会話の文脈は増えません。Mac と Linux では、plamo-translate のインストールが必要です。Windows では、有効にすると翻訳モデル（約 1.8 GB）をダウンロードします。翻訳のサーバーは必要なときに起動し、10 分使わなければ停止します。',
   'settings.cloud.peerLaunch.info': '同じグループの PC から、この PC で会話を起動できます。オフにすると、新しい会話の起動、Paused の会話の再開、「今すぐ試す」を受け付けません。',
   'settings.cloud.peerChat.info': '同じグループの PC から、この PC の Claude Code の会話へメッセージを送信し、許可や質問に回答し、作業を中断できます。オフにすると、送信、回答、中断を受け付けません。',
   'settings.cloud.lastReceived': '最終受信',

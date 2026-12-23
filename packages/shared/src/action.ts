@@ -159,6 +159,8 @@ export type UiAction =
   | { type: 'setupGuide.launch' }
   // ホームの始める前の確認の翻訳の行から。plamo-translate を入れる依頼を入れたクイックセッションのダイアログを開く（tmux と claude があるときだけ置く）。
   | { type: 'translate.install' }
+  // Windows の翻訳の導入。始める（中断からの再開も同じ）、中止する。
+  | { type: 'translate.setup'; op: 'start' | 'cancel' }
   | { type: 'artifact.open'; id: ArtifactId } | { type: 'artifact.add'; projectId: ProjectId; url: string } | { type: 'artifact.openEditor'; id: ArtifactId; once?: KnownEditorId }
   // seq と q は検索の結果から開くときの跳び先（抜粋の seq と検索語）。
   | { type: 'session.open'; id: SessionId; focus?: 'terminal'; seq?: number; q?: string }

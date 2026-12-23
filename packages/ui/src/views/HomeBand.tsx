@@ -16,6 +16,8 @@ import { useMotionList } from './primitives/useMotionList.ts';
 import type { MenuAnchor, MenuCloseHow } from './primitives/MenuButton.tsx';
 import { boxAnchor, pointAnchor, SessionMenuPop } from './sessionMenu.tsx';
 import { usePresence } from './primitives/usePresence.ts';
+import { TranslateSetup } from './TranslateSetup.tsx';
+import type { TranslateSetupDto } from '@agent-hangar/shared';
 import { setOrchestratorOpen } from './orchestratorOpen.ts';
 
 /** 開いてから、遅れて届いた朝の群を受け付ける長さ（ms）。 */
@@ -325,6 +327,7 @@ function BandRowView(props: { row: BandRow; leaving?: boolean; rowRef?: (el: HTM
     </li>
     {r.answerCard && !props.leaving && <RowAsk card={r.answerCard} open={askOpen} />}
     {r.heldCard && !props.leaving && <RowHeld card={r.heldCard} open={askOpen} />}
+    {r.setupCard && !props.leaving && <RowSetup setup={r.setupCard} open={askOpen || r.setupCard.state !== 'none'} onClose={() => setAskOpen(false)} />}
     </>
   );
 }
@@ -361,6 +364,18 @@ function RowHeld(props: { card: NonNullable<BandRow['heldCard']>; open: boolean 
       <HeldReview card={props.card} />
     </li>
   );
+}
+
+/** 行の下に開く、Windows の翻訳の導入。 */
+function RowSetup(props: { setup: TranslateSetupDto; open: boolean; onClose: () => void }) {
+  const box = usePresence<HTMLLIElement>(props.open, (el) => collapseOut(el));
+  const born = useRef(props.open);
+  useLayoutEffect(() => {
+    if (props.open && !born.current && box.ref.current) growIn(box.ref.current);
+    born.current = props.open;
+  }, [props.open]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!box.mounted) return null;
+  return <li ref={box.ref} className="crow-setup"><TranslateSetup setup={props.setup} onClose={props.onClose} /></li>;
 }
 
 /** 行の下に開く確認。開くと growIn、閉じると collapseOut。選択肢は横並びの丸ボタン（styles/home.css）。 */

@@ -121,6 +121,7 @@ hangar が自分で通信するのは、次の宛先だけです。
 | --- | --- | --- |
 | GitHub（このリポジトリの Releases の `latest.json`） | デスクトップアプリが、起動時とその後 6 時間ごとに、更新を確認します。設定の更新の節で「更新を通知する」をオフにすると、自動の確認は停止します。起動に失敗したときにも 1 度だけ確認します。 | 更新のマニフェストを取得する要求だけです。更新ファイルは署名を確認してから適用します。 |
 | GitHub の検索 API（`api.github.com`） | 作者への報告の下書き（MCP の `draft_issue_report`）を作成するとき。重複する issue が開いていないかを確認します。 | 伏せ字にした後の題名の語で、最大 6 語です。ログインは使わず、issue は作成しません。issue は、あなたが全文を確認してから送る `submit_issue_report` で作成し、通信は `gh` かブラウザが行います。 |
+| GitHub（`ggml-org/llama.cpp` の Releases）と Hugging Face（`pfnet/plamo-3-translate-2b-GGUF`） | Windows だけ。返答の翻訳を有効にするため、「同意してダウンロード」を押したとき。 | llama.cpp と翻訳モデルを取得する要求だけです。ファイルはハッシュを確認してから使い、`~/.agent-hangar/translate/` に保存します。翻訳はこの PC の中で行い、会話の内容は送りません。 |
 | あなたの Cloudflare アカウントの Worker | クラウド同期を設定した PC と、接続したスマホ（Worker が配信する画面）だけ。 | 「[クラウド同期](cloud-sync.md#クラウド同期上級者向けのベータ)」の節に記載した内容（トランスクリプトもメタデータも暗号化。平文はキー名、時刻、サイズなどだけ）。 |
 | Cloudflare の API（`api.cloudflare.com`） | 使用量の API トークンを設定した場合に、Worker が読み取り専用で使用量と料金を問い合わせます。`hangar setup cloud` も Worker などを作成するときに wrangler を経由して使い、使用量のトークンの確認でも呼びます。 | 使用量と料金の問い合わせ。会話の内容は送りません。 |
 | GitHub の API（`gh api`）と、あなたの Worker の webhook 受信用エンドポイント | 予定の画面で「イベント」を作成したとき、またはエージェントが下書きしたイベントを承認したときだけ。クラウド同期が必要です。GitHub のイベントでは選んだ repo に webhook を `gh` で登録し、イベントを削除すると解除します。その repo の CI が終わったときは、コミットの check suite を `gh` で読みます。 | webhook の登録（宛先はあなたの Worker の webhook 受信用エンドポイントの URL）と、check suite の読み取り。GitHub や外部のサービスが webhook 受信用エンドポイントへ送った内容は、Worker が PC の webhook 受信用の鍵で暗号化してから保存するので、Worker は読み取れません。 |

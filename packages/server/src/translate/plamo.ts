@@ -59,6 +59,10 @@ export type PlamoDeps = {
   platform: NodeJS.Platform;
   /** plamo-translate の場所。無ければ null。 */
   find(): string | null;
+  /** 起動の直前の用意（Windows の空いているポート）。 */
+  prepare?(): Promise<void>;
+  /** 起動中に終わったとき、条件を変えて（Windows の CPU だけ）もう一度起動するなら true。 */
+  fallback?(): boolean;
   /** `plamo-translate server` を起動する。 */
   spawn(bin: string): PlamoProc;
   /** 一時フォルダの設定ファイルに書かれたポート。無ければ null。 */
@@ -169,7 +173,7 @@ export class PlamoTranslator {
   constructor(private readonly deps: PlamoDeps, private readonly enabled: () => boolean = () => true, private readonly guard?: () => Promise<RamLimitRefusal | null>) {}
 
   available(): boolean {
-    return this.deps.platform !== 'win32' && this.deps.find() !== null;
+    return this.deps.find() !== null;
   }
 
   /**
@@ -239,13 +243,16 @@ export class PlamoTranslator {
   }
 
   private async start(): Promise<number> {
-    if (this.deps.platform === 'win32') throw new PlamoUnavailableError();
     const bin = this.deps.find();
     if (!bin) throw new PlamoUnavailableError();
     // 前に起動したものが残っていれば止めてから起動する（応答しなくなったサーバ）。
     this.stopOwned();
     const refusal = this.guard ? await this.guard() : null;
     if (refusal) throw new RamLimitError(refusal);
+    if (this.deps.prepare) {
+      await this.deps.prepare();
+      if (this.closed) throw new PlamoClosedError();
+    }
     const proc = this.deps.spawn(bin);
     this.owned = proc;
     this.deps.writeOwner(proc.pid);
@@ -256,7 +263,10 @@ export class PlamoTranslator {
     });
     const until = this.deps.now() + START_TIMEOUT_MS;
     while (this.deps.now() < until) {
-      if (gone) throw new Error('plamo-translate server exited while starting');
+      if (gone) {
+        if (!this.closed && this.deps.fallback?.()) return this.start();
+        throw new Error('plamo-translate server exited while starting');
+      }
       // 起動を待つ間に hangar が終わった。サーバは stop() が止めている。
       if (this.closed) throw new PlamoClosedError();
       const port = this.deps.readPort();

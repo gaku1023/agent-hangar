@@ -14,6 +14,7 @@ import { ramGuard } from '../ram/guard.ts';
 import { ramLink } from '../ram/link.ts';
 import { RamWatch } from '../ram/watch.ts';
 import { TranslateService } from '../translate/service.ts';
+import { WinLlamaInstaller, winLlamaDeps } from '../translate/winLlama.ts';
 import { bootRam } from './ram.ts';
 import type { IdleUnloadWatch } from '../provider/opencode/localModels/idleUnload.ts';
 import { toSettingsDto } from '../http/routes/settings.ts';
@@ -115,6 +116,8 @@ export type HttpParts = {
   voice: VoiceService;
   /** 翻訳のサーバの監視。閉じるときに stop() を呼び、hangar が起動した plamo-translate を止める。 */
   translator: PlamoTranslator;
+  /** Windows の翻訳の導入。閉じるときにダウンロードを止める（途中のファイルは残す）。 */
+  translateSetup?: WinLlamaInstaller;
   /** RAM の動作中の見回り（30 秒ごと）。動かすのと止めるのは server.ts。 */
   ramWatch: RamWatch;
 };
@@ -222,7 +225,19 @@ export function bootHttp(p: {
   // 監視の状態（止まった、切り替え中）が変わったら、全部の画面へ配る。パネルのメニューと上端の棒が読む。
   orchestrator.onState((state) => { delivery.hub.broadcast({ type: 'orchestrator.state', state }); });
   // AI の英語の返答と思考の翻訳（translate/）。plamo-translate のサーバは訳すときに起動し、使わなければ止める。
-  const plamo = new PlamoTranslator(realPlamoDeps((m) => { console.log(`[translate] ${m}`); }), () => translateEnglishOf(home.settings.current), ramGuard(() => ramLink.port, TRANSLATE_START_ESTIMATE_BYTES));
+  // Windows では plamo-translate が動かないので、ダウンロードした llama.cpp とモデルを直接使う（translate/winLlama.ts）。
+  const translateLog = (m: string) => { console.log(`[translate] ${m}`); };
+  const winTranslateDir = process.platform === 'win32' ? path.join(home.home, 'translate') : null;
+  const translateSetup = winTranslateDir === null ? undefined : new WinLlamaInstaller({
+    dir: winTranslateDir, supported: process.arch === 'x64', log: translateLog,
+    publish: (setup) => { delivery.hub.broadcast({ type: 'translate.setup', setup }); },
+    // 利用者は「同意してダウンロード」で翻訳を頼んでいるので、済んだら入にする。
+    onReady: () => {
+      updateSettings({ translateEnglish: true });
+      delivery.hub.broadcast({ type: 'settings.changed', settings: toSettingsDto(settings.current), keys: ['translateEnglish'] });
+    },
+  });
+  const plamo = new PlamoTranslator(winTranslateDir === null ? realPlamoDeps(translateLog) : winLlamaDeps(winTranslateDir, translateLog), () => translateEnglishOf(home.settings.current), ramGuard(() => ramLink.port, TRANSLATE_START_ESTIMATE_BYTES));
   plamo.startWatch();
   const translate = new TranslateService(plamo, () => translateEnglishOf(home.settings.current));
   // 机の音声（voice/service.ts）。補助は常に聞くのときと、押す・切り替え・読み上げ・準備が来たときだけ起動する。
@@ -284,6 +299,7 @@ export function bootHttp(p: {
   const app = createApp({
     voice,
     translate,
+    ...(translateSetup ? { translateSetup } : {}),
     ram,
     orchestratorKeeper: orchestrator,
     peerChat,
@@ -355,7 +371,11 @@ export function bootHttp(p: {
     mobileLink: sync.mobileLink,
     shellHook: runs.shellHook,
     retention: sync.retention,
-    readiness: runs.readiness,
+    readiness: translateSetup ? async () => {
+      const r = await runs.readiness();
+      const setup = translateSetup.state();
+      return { ...r, translate: { installed: setup.state === 'ready', setup } };
+    } : runs.readiness,
     findMux: () => whichMux(),
     compat: runs.compat,
     // 利用者の opencode.json が許可を決めているかも、聞かれるたびに読み直して添える（設定の画面の許可のひな形の行）。
@@ -382,5 +402,5 @@ export function bootHttp(p: {
   relay.attach(server, '/ws/pty');
   // 経路を握る側は path が違えば黙って返すので、最後に未知の経路を切る番人を置く。
   guardUpgrades(server);
-  return { stopRelay: () => { remoteShell.stop(); relay.close(); }, stopPeerChat: () => peerChat.stop(), orchestrator, voice, translator: plamo, ramWatch };
+  return { stopRelay: () => { remoteShell.stop(); relay.close(); }, stopPeerChat: () => peerChat.stop(), orchestrator, voice, translator: plamo, translateSetup, ramWatch };
 }

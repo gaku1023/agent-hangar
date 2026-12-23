@@ -40,6 +40,16 @@
 .crow + .crow { border-top: 1px solid var(--line); border-radius: 0; }
 /* 要対応の行の下に開く確認（views/HomeBand.tsx の RowAsk）。選択肢は横並びの丸ボタンで、説明は出さない。 */
 .crow-ask { list-style: none; padding: calc(var(--u) * 1.5) calc(var(--u) * 2) calc(var(--u) * 2.5) calc(var(--u) * 2.5); background: color-mix(in srgb, var(--waiting) 5%, var(--surface)); white-space: normal; min-width: 0; }
+.crow-setup { list-style: none; padding: 0 calc(var(--u) * 2) calc(var(--u) * 2.5) calc(var(--u) * 8); white-space: normal; min-width: 0; }
+/* Windows の翻訳の導入（TranslateSetup）。設定の行の下でも使う。 */
+.tl-setup { font-size: var(--fs-sm); line-height: 1.65; color: var(--ink-2); }
+.tl-setup > p { margin: 0; }
+.tl-setup a { color: var(--accent); }
+.tl-setup .update-bar { display: block; }
+.tl-setup .update-bar[data-failed] > i { background: var(--error); }
+.tl-setup-acts { display: flex; align-items: center; gap: calc(var(--u) * 2); margin-top: calc(var(--u) * 2); }
+.tl-setup-text { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+.tl-setup-text[data-failed] { color: var(--error); }
 .crow + .crow-ask, .crow-ask + .crow { border-top: 1px solid var(--line); border-radius: 0; }
 .crow-ask .pchat-ask { padding: 0; background: transparent; box-shadow: none; gap: calc(var(--u) * 1.5); }
 .crow-ask .pchat-ask-head { display: none; }

@@ -248,11 +248,19 @@ describe('PlamoTranslator', () => {
     expect(out).toBe(sent.map((s) => `訳:${s}`).join('\n\n'));
   });
 
-  it('plamo-translate が無ければ PlamoUnavailableError で断り、Windows では使えないとみなす', async () => {
+  it('plamo-translate が無ければ PlamoUnavailableError で断る', async () => {
     const none = new PlamoTranslator(world({ find: () => null }).deps);
     expect(none.available()).toBe(false);
     await expect(none.translate('Hello')).rejects.toBeInstanceOf(PlamoUnavailableError);
-    expect(new PlamoTranslator(world({ platform: 'win32' }).deps).available()).toBe(false);
+  });
+
+  it('起動中に終わり、fallback が true を返せば、1 度だけ起動し直す', async () => {
+    let left = 1;
+    const w = world({ fallback: () => left-- > 0 });
+    const spawnReal = w.deps.spawn;
+    w.deps.spawn = (bin) => { const p = spawnReal(bin); if (w.spawned.length === 1) { w.deps.sleep = async () => undefined; w.exit(0); } return p; };
+    expect(await new PlamoTranslator(w.deps).translate('Hello')).toBe('訳:Hello');
+    expect(w.spawned).toHaveLength(2);
   });
 
   it('起動中にサーバが終わったら断る', async () => {

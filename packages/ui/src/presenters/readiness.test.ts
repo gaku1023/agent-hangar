@@ -346,6 +346,7 @@ describe('始める前の確認の通知の行（9c）', () => {
 describe('始める前の確認の翻訳の行', () => {
   const NO = { ...READY, translate: { installed: false } };
   const HAS = { ...READY, translate: { installed: true } };
+  const win = (state: 'unsupported' | 'none' | 'downloading' | 'failed' | 'ready'): ReadinessDto => ({ ...READY, translate: { installed: state === 'ready', setup: { state, received: 0, total: 100 } } });
   const setup = (translateAsk: boolean) => ({ desktop: true, running: null, translateAsk });
   const rowOf = (r: ReadinessDto, tr = ja, platform = 'darwin', ask = true) => presentReadiness(r, tr, platform, 'idle', setup(ask))!.group.rows.find((x) => x.key === 'ready:translate');
   it('plamo-translate が無く tmux と claude があれば、入れるコマンドを薄く添え、主ボタンは「エージェントで導入…」で種付きのダイアログを開く', () => {
@@ -371,9 +372,8 @@ describe('始める前の確認の翻訳の行', () => {
       ['使わない', false, true, { type: 'settings.update', patch: { translateHintDeclined: true } }],
     ]);
   });
-  it('出す条件を満たさない（translateAsk が偽、または Windows）ときは行を出さない', () => {
+  it('出す条件を満たさない（translateAsk が偽）ときは行を出さない', () => {
     expect(rowOf(NO, ja, 'darwin', false)).toBeUndefined();
-    expect(presentReadiness(NO, ja, 'win32', 'idle', setup(true))?.group.rows.some((r) => r.key === 'ready:translate') ?? false).toBe(false);
     expect(presentReadiness(READY, ja)!.group.rows.some((r) => r.key === 'ready:translate')).toBe(false);
   });
   it('通知の行と同じく、ほかが全部済んでも答えるまで群を残し、件数に数える', () => {
@@ -388,14 +388,29 @@ describe('始める前の確認の翻訳の行', () => {
     expect(row.actions.map((a) => a.label)).toEqual(['Turn on', 'No thanks']);
     expect(rowOf(NO, en)!.actions[0]!.label).toBe('Install with an agent…');
   });
-  it('translateAskOf：Windows 以外で、翻訳が切で、断っておらず、サーバが翻訳の確かめを返すときだけ真', () => {
+  it('translateAskOf：翻訳が切で、断っておらず、サーバが翻訳の確かめを返すときだけ真', () => {
     expect(translateAskOf({}, HAS, 'darwin')).toBe(true);
     expect(translateAskOf({}, HAS, 'linux')).toBe(true);
+    // Windows は、導入の状態を返すサーバで、対応している PC のときだけ出す。
     expect(translateAskOf({}, HAS, 'win32')).toBe(false);
+    expect(translateAskOf({}, win('none'), 'win32')).toBe(true);
+    expect(translateAskOf({}, win('downloading'), 'win32')).toBe(true);
+    expect(translateAskOf({}, win('unsupported'), 'win32')).toBe(false);
     expect(translateAskOf({ translateEnglish: true }, HAS, 'darwin')).toBe(false);
     expect(translateAskOf({ translateHintDeclined: true }, HAS, 'darwin')).toBe(false);
     expect(translateAskOf({}, READY, 'darwin')).toBe(false);
     expect(translateAskOf(null, HAS, 'darwin')).toBe(false);
+  });
+  it('Windows では、行の下に導入を開く。始めた後は行のボタンを出さず、済んで切なら「有効にする」にする', () => {
+    const none = rowOf(win('none'), ja, 'win32')!;
+    expect(none.detail).toBeNull();
+    expect(none.setupCard).toMatchObject({ state: 'none' });
+    expect(none.actions.map((a) => [a.label, a.reveal])).toEqual([['導入…', 'setup'], ['使わない', undefined]]);
+    expect(rowOf(win('downloading'), ja, 'win32')).toMatchObject({ actions: [], setupCard: { state: 'downloading' } });
+    expect(rowOf(win('failed'), ja, 'win32')).toMatchObject({ actions: [], setupCard: { state: 'failed' } });
+    const ready = rowOf(win('ready'), ja, 'win32')!;
+    expect(ready.setupCard).toBeUndefined();
+    expect(ready.actions[0]!.label).toBe('有効にする');
   });
   it('設定の一般の節を指す', () => {
     expect(READINESS_AT.translate).toBe('general');

@@ -424,6 +424,8 @@ export function applyServerEvent(store: Store, ev: ServerEvent): Store {
     case 'limitResume.update': return sameValue(store.limitResumes, ev.batches) ? store : { ...store, limitResumes: ev.batches };
     case 'interrupted.update': return sameValue(store.interrupted, ev.interrupted) ? store : { ...store, interrupted: ev.interrupted };
     case 'git.upsert': return applyGit(store, ev.git);
+    // 導入の状態は準備の確かめの一部なので、そこへ重ねる。
+    case 'translate.setup': return store.readiness ? { ...store, readiness: { ...store.readiness, translate: { installed: ev.setup.state === 'ready', setup: ev.setup } } } : store;
     case 'settings.changed': {
       if (sameValue(store.settings, ev.settings)) return store;
       // 統括が新しい会話に切り替わったら、前の会話の本文を捨てる（読み直しは Runtime が頼む）。監視の状態は残す。
