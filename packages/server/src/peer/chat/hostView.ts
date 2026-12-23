@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { buildPeerChatCard } from './hostCard.ts';
 import { parseLoginCode } from '../../provider/claude-code/screen/loginCode.ts';
 import { parseTrustDialog } from '../../provider/claude-code/screen/trustDialog.ts';
-import { dialogMatches, isCommandTitle, parseDialog, strip, type Dialog, type DialogStep } from './answer.ts';
+import { agentLaunchOf, dialogMatches, isCommandTitle, parseDialog, strip, type Dialog, type DialogStep } from './answer.ts';
 import type { HostPane, HostSession } from './hostTypes.ts';
 import type { LiveDigestDto, PeerChatCard, TranscriptEvent } from '@agent-hangar/shared';
 import type { AgentAsks } from './agentAsk.ts';
@@ -152,11 +152,14 @@ export function pendingAskFrom(session: HostSession, screen: string): PeerPendin
   // 子エージェントのファイルの確認は hook が来ないので、ツールは題（Read file なら Read）、input は画面のパスにする。
   // パスが左で … に切れていれば、答えるときの照合（fileMatches）が断るので、答えられない印になる。
   const agentFile = d.fromAgent && d.file && d.file.path !== '' ? { tool: d.file.tools[0]!, input: d.file.path } : null;
+  // 子エージェントが別のエージェントを立てる確認は、ツールを Agent、input を罫線の間の Agent(説明) にする。
+  const launch = agentLaunchOf(d);
+  const agentLaunch = launch !== null ? { tool: 'Agent', input: launch } : null;
   // MCP のツールの確認は、画面の引数を input にする。hook の入力（inputOf）は命令やパスの引数しか拾わず、MCP の引数とは形が合わないためである。
   // ツールは hook の許可にだけあり（画面の表示名からは戻せない）、無ければ答えられない（answer.ts の mcpMatches）。
-  const input = d.mcp ? d.mcp.args || undefined : agentFile?.input || p?.input || fromScreen || undefined;
+  const input = d.mcp ? d.mcp.args || undefined : agentFile?.input || agentLaunch?.input || p?.input || fromScreen || undefined;
   const out: PeerPendingAsk = { kind: 'permission', description: p?.description ?? null, options, multi: false, allowText: false };
-  const tool = agentFile?.tool ?? p?.tool;
+  const tool = agentFile?.tool ?? agentLaunch?.tool ?? p?.tool;
   if (tool) out.tool = tool;
   if (input) out.input = input;
   return markUnanswerable(out, d, session.cwd);

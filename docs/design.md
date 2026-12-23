@@ -2880,6 +2880,9 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
   題の後ろに出どころ（「Bash command · from the probe agent」）が付き、チームの担い手の許可は選択肢が Yes と No だけになる（`peer/chat/sourceDialogs.fixtures.ts`）。
   題の比較は出どころを除いてから行い（`answer.ts` の `splitSource`、`Dialog.fromAgent`）、命令の確認なら罫線の間の命令を `input` にして画面のキーで答える。
   登録の許可の中身は親の別の確認のものなので、この確認には当てない。それまでは題が命令の確認と一致せず、別の PC からは `answerable: false` になり、元の PC の画面でしか答えられなかった。
+- 子エージェントのエージェントの起動（2026-12-23）：子エージェントが Agent ツールで別のエージェントを立てる確認は、題が「Tool use · from the 〜 agent」、罫線の間が `Agent(説明)` の 1 行になる（2.1.357 の実機、Windows）。
+  この形のときだけ、ツールを `Agent`、`input` を罫線の間の 1 行にして答える（`answer.ts` の `agentLaunchOf`）。`Agent` の許可は、題の語の部分一致ではなく、この形の確認にだけ当てる。
+  auto mode が続けて止めたあとの確認では、下の罫線と問いの間に「│ Auto mode needs your confirmation for this tool.」で始まる縦線の塊が挟まる。頭の行のある塊だけを決まった案内として読み飛ばし（`gapIsNotice`）、ほかの行が挟まれば本体を読まない。
 - 利用者の設定の `PermissionRequest` の hook が先に決定を返したときは、そちらが効き、hangar の待ちは登録が待ちを抜けて閉じる。
 - 本物の claude を偽の API で動かす試験（`launch/hookWait.real.test.ts`）が、allow、No、質問の答え、画面で先に答えたときの待ちの閉じ方を確かめる。claude と tmux が無い環境では飛ばす。
 - Codex と opencode には hook が無い。確認の答えは、provider の口（Codex は app-server の応答、opencode は serve の reply）から、peer chat の宿主が送る。

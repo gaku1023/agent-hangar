@@ -282,6 +282,25 @@ const QUOTE_BAR_RE = /^│ ?/;
  */
 const GAP_NOTICE_RE = /^\s*this command requires approval\s*$/i;
 /**
+ * auto mode が続けて止めたあとの確認（2.1.357）で、下の罫線と問いの間に出る案内の塊。
+ * 頭の行は決まった文で、続く行は縦線（│）で始まる。頭の行のない縦線の塊は許さない。
+ */
+const ESCALATION_HEAD_RE = /^\s*│\s*auto mode needs your confirmation for this tool\.\s*$/i;
+const BAR_LINE_RE = /^\s*│/;
+
+/** 下の罫線と問いの間が、空行と決まった案内の行と auto mode の案内の塊だけか。 */
+function gapIsNotice(gap: string[]): boolean {
+  let inEscalation = false;
+  for (const l of gap) {
+    if (l.trim() === '') { inEscalation = false; continue; }
+    if (GAP_NOTICE_RE.test(l)) { inEscalation = false; continue; }
+    if (ESCALATION_HEAD_RE.test(l)) { inEscalation = true; continue; }
+    if (inEscalation && BAR_LINE_RE.test(l)) continue;
+    return false;
+  }
+  return true;
+}
+/**
  * 確認の見出しは、画面いっぱいの実線（─）の下に始まり、差分や引数を挟む破線（╌）の上で終わる。
  * 3 本の罫線は左端から始まり、同じ幅である。
  */
@@ -300,6 +319,17 @@ const TITLE_LINES = 8;
  */
 const COMMAND_TITLES = new Set(['bash command']);
 export const isCommandTitle = (title: string): boolean => COMMAND_TITLES.has(title);
+/**
+ * 子エージェントが Agent ツールで別のエージェントを立てる確認（題は Tool use に出どころ、罫線の間は Agent(説明) の 1 行）。
+ * 子エージェントの許可は hook が来ないので、ツールと input はこの形のときだけ画面から組む。
+ * 2.1.357 の実機（Windows）で確かめた。
+ */
+const AGENT_LAUNCH_RE = /^Agent\([^\n]*\)$/;
+export const agentLaunchOf = (d: Dialog): string | null => {
+  if (!d.fromAgent || d.title !== 'tool use' || d.ruled === null) return null;
+  const body = d.ruled.trim();
+  return AGENT_LAUNCH_RE.test(body) ? body : null;
+};
 /**
  * 見出しの範囲の行数（確認の最初の罫線の上）。
  */
@@ -530,7 +560,7 @@ export function parseDialog(screen: string): Dialog | null {
     const rb = rules[rules.length - 1]!;
     const base = Math.max(0, first.i - ABOVE_LINES);
     const gap = lines.slice(base + rb + 1, qTop);
-    if (ruleWidth(aboveLines[rt]!) === ruleWidth(aboveLines[rb]!) && gap.every((l) => l.trim() === '' || GAP_NOTICE_RE.test(l))) {
+    if (ruleWidth(aboveLines[rt]!) === ruleWidth(aboveLines[rb]!) && gapIsNotice(gap)) {
       ruled = aboveLines.slice(rt + 1, rb).join('\n');
     }
   }
@@ -772,6 +802,8 @@ export function dialogMatches(ask: PeerChatAsk, d: Dialog, cwd: string | null = 
   // hook の許可が無い ask（ツールが無い）は、命令の確認にだけ当てる。
   // 知らない題の確認は、画面の本体を input にしても答えさせない。
   if (ask.kind === 'permission' && !ask.tool && !(d.title !== null && isCommandTitle(d.title))) return false;
+  // Agent の許可は、子エージェントの Agent の起動の形の確認にだけ当てる（題の語の部分一致には頼らない）。
+  if (ask.kind === 'permission' && ask.tool === 'Agent' && agentLaunchOf(d) === null) return false;
   return toolMatches(ask, d) && inputMatches(ask, d);
 }
 

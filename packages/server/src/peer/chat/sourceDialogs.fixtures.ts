@@ -87,3 +87,35 @@ ${RULE}
 
  Esc to cancel · Tab to amend
 `;
+
+// AGENT_LAUNCH_ESCALATED は実機（Claude Code 2.1.357、psmux、Windows、幅 120）の capture-pane -p から切り出した。
+// 子エージェントが Agent ツールで孫エージェントを立てようとし、auto mode が 3 回続けて止めたあとに出る確認である。
+// 下の罫線と問いの間に、auto mode の案内の塊（縦線つきの数行）が挟まる。依頼の名前と作業の場所は置き換えた。
+/** 子エージェント general-purpose の Agent の許可（auto mode の止めが続いたあと、実機）。 */
+export const AGENT_LAUNCH_ESCALATED = `
+● The background agents are still running.
+
+${SOLID}
+ Tool use · from the general-purpose agent
+ │ Launch a new agent
+${RULE}
+ Agent(probe F)
+${RULE}
+ │ Auto mode needs your confirmation for this tool.
+ │ 3 consecutive actions were blocked. Please review the transcript before continuing.
+ │
+ │ Latest blocked action: [Unauthorized Access]
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and don't ask again for Agent commands in D:\\work\\proj
+   3. No
+
+ tab to amend · ctrl+x ctrl+k twice to stop background agents · esc to cancel
+`;
+
+/** BG_AGENT_BASH に、auto mode の止めが続いたあとの案内の塊を挟んだ形（題と罫線は実機と同じ部品）。 */
+export const BG_AGENT_BASH_ESCALATED = BG_AGENT_BASH.replace(
+  ` touch ./probe-a.txt && echo done\n${RULE}\n`,
+  ` touch ./probe-a.txt && echo done\n${RULE}\n │ Auto mode needs your confirmation for this tool.\n │ 3 consecutive actions were blocked. Please review the transcript before continuing.\n │\n │ Latest blocked action: [Data Exfiltration]\n`,
+);
