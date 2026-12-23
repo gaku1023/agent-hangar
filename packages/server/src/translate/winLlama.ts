@@ -170,12 +170,14 @@ export class WinLlamaInstaller {
     if (have < f.size) {
       const stalled = (): void => { this.abort?.abort(new SetupFailure('network', 'stalled')); };
       let timer = setTimeout(stalled, STALL_MS);
-      const fd = await fs.promises.open(part, 'a');
+      let fd: fs.promises.FileHandle | null = null;
       try {
         const res = await (this.d.fetch ?? fetch)(f.url, { signal, headers: have > 0 ? { range: `bytes=${have}-` } : {} });
         if (!res.ok || !res.body) throw new SetupFailure('network', `HTTP ${res.status}`);
         // 続きからを受け付けない配布元は全体を返すので、最初から書き直す。
-        if (have > 0 && res.status !== 206) { await fd.truncate(0); have = 0; }
+        // 追記で開いてから空にする操作は Windows で断られる（EPERM）ので、開き方を選ぶ。
+        if (res.status !== 206) have = 0;
+        fd = await fs.promises.open(part, have > 0 ? 'a' : 'w');
         for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
           clearTimeout(timer);
           timer = setTimeout(stalled, STALL_MS);
@@ -186,7 +188,7 @@ export class WinLlamaInstaller {
         }
       } finally {
         clearTimeout(timer);
-        await fd.close();
+        await fd?.close();
       }
       if (have < f.size) throw new SetupFailure('network', 'connection closed early');
     }

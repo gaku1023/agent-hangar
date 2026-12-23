@@ -108,12 +108,16 @@ describe('WinLlamaInstaller', () => {
 
   it('中止すると none に戻り、途中のファイルを消す', async () => {
     const { make } = installer();
-    const hang = ((url: string, init?: RequestInit) => (url.endsWith('.zip') ? source().fetch(url, init) : new Promise((_r, reject) => { init!.signal!.addEventListener('abort', () => { reject(new Error('aborted')); }); }))) as unknown as typeof fetch;
+    const part = path.join(dir, `${MODEL_FILE.name}.part`);
+    fs.writeFileSync(part, MODEL.slice(0, 4));
+    const asked = vi.fn();
+    const hang = ((url: string, init?: RequestInit) => (url.endsWith('.zip') ? source().fetch(url, init) : new Promise((_r, reject) => { asked(); init!.signal!.addEventListener('abort', () => { reject(new Error('aborted')); }); }))) as unknown as typeof fetch;
     const i = make({ fetch: hang });
     i.start();
-    await vi.waitFor(() => { expect(fs.existsSync(path.join(dir, `${MODEL_FILE.name}.part`))).toBe(true); });
+    await vi.waitFor(() => { expect(asked).toHaveBeenCalled(); });
+    expect(fs.existsSync(part)).toBe(true);
     expect((await i.cancel()).state).toBe('none');
-    expect(fs.existsSync(path.join(dir, `${MODEL_FILE.name}.part`))).toBe(false);
+    expect(fs.existsSync(part)).toBe(false);
   });
 
   it('対応していない PC では始めない', () => {
