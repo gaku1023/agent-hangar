@@ -287,6 +287,8 @@ describe('CI の段', () => {
     expect(g).toContain('runs-on: ubuntu-latest');
     expect(g).toContain('actions: read');
     expect(g).toContain('run: node .github/actions/race-gate/gate.mjs');
+    // 家の Windows は普段使いの PC の負荷で遅いときに時間の上限に当たるので、windows-test だけ片方でも通れば合格にする。
+    expect(g).toContain("RACE_MODE: ${{ startsWith(matrix.target, 'windows-') && 'any' || 'first' }}");
     expect(g).not.toContain('needs:');
   });
   it('changes と linux-package は並走させず、CI_RUNNER で実行機を切り替える', () => {

@@ -8,4 +8,4 @@ export type Job = {
   steps?: { name: string; conclusion: string | null }[];
 };
 export type Decision = { state: 'wait' } | { state: 'pass' | 'fail'; by: string; url?: string };
-export function decide(jobs: Job[], target: string): Decision;
+export function decide(jobs: Job[], target: string, mode?: 'first' | 'any'): Decision;
