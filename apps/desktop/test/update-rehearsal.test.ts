@@ -245,28 +245,49 @@ describe('CI の段', () => {
     expect(action).toMatch(/tmux:\n(?:.*\n)*?\s+default: 'true'/);
     expect(read('.github/actions/cluster-run/job.sh')).toContain('tmux -V ||');
   });
-  // CI_RUNNER が self のとき、Linux のジョブは自前の実行機（受け）が取り、計算は clu でクラスタへ送る（2026-12-23）。
-  // fork の PR と dependabot は、変数に関係なく GitHub の実行機に回す。arm64 は GitHub の実行機に残す。
-  it('Linux のジョブは CI_RUNNER で実行機を切り替え、fork の PR と dependabot は GitHub の実行機に回す', () => {
-    const cond = "vars.CI_RUNNER == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]'";
-    const self = `fromJSON('["self-hosted","linux","hangar-recv"]')`;
-    for (const j of ['check', 'check-2', 'node24', 'changes']) {
-      expect(job(j)).toContain(`runs-on: \${{ (${cond}) && ${self} || 'ubuntu-latest' }}`);
+  // 並走（2026-12-24）。必須のチェックの中身は hosted と手元（self）の 2 本で同時に走り、同じ名前の判定のジョブが先に結果を出した方で決める。
+  // 手元の leg は CI_RUNNER（Linux）・CI_RUNNER_MAC（macOS）が self のときだけ足す。fork の PR と dependabot は hosted の 1 本だけにする。
+  const cond = (v: string) => `vars.${v} == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]'`;
+  const legs = (v: string) => `where: \${{ fromJSON((${cond(v)}) && '["hosted","self"]' || '["hosted"]') }}`;
+  it('check・check-2・node24 は hosted と手元の受け（クラスタ）で並走する', () => {
+    for (const j of ['check', 'check-2', 'node24']) {
+      expect(job(j)).toContain(`name: ${j} (\${{ matrix.where }})`);
+      expect(job(j)).toContain(legs('CI_RUNNER'));
+      expect(job(j)).toContain(`runs-on: \${{ matrix.where == 'self' && fromJSON('["self-hosted","linux","hangar-recv"]') || 'ubuntu-latest' }}`);
+      expect(job(j)).toContain('fail-fast: false');
+      // 負けた leg の失敗で ci 全体を赤にしない（release の関門は ci の実行の結論を見る）。合否は判定のジョブが出す。
+      expect(job(j)).toContain('continue-on-error: true');
     }
-    expect(job('linux-package')).toContain(`runs-on: \${{ (matrix.arch == 'x64' && ${cond}) && ${self} || matrix.runner }}`);
+  });
+  it('desktop と desktop-update は hosted と Mac の使い捨ての VM で並走し、voice-mac は hosted に残す', () => {
+    for (const j of ['desktop', 'desktop-update']) {
+      expect(job(j)).toContain(`name: ${j} (\${{ matrix.where }})`);
+      expect(job(j)).toContain(legs('CI_RUNNER_MAC'));
+      expect(job(j)).toContain(`runs-on: \${{ matrix.where == 'self' && fromJSON('["self-hosted","macOS","hangar-vm"]') || 'macos-latest' }}`);
+      expect(job(j)).toContain('continue-on-error: true');
+    }
+    expect(job('voice-mac')).toContain('runs-on: macos-latest');
+    // 2 本が同じ名前の成果物を上げると衝突する。
+    for (const n of ['boot-probe-macos', 'boot-normal-macos', 'boot-normal-macos-node24', 'update-macos']) {
+      expect(ci).toContain(`name: ${n}-\${{ matrix.where }}`);
+    }
+  });
+  it('判定のジョブが必須のチェックの名前を名乗り、家の機械が止まっても動くよう GitHub の実行機で走る', () => {
+    const g = job('race');
+    expect(g).toContain('name: ${{ matrix.target }}');
+    expect(g).toMatch(/target: \[check, check-2, node24, desktop, desktop-update\]/);
+    expect(g).toContain('runs-on: ubuntu-latest');
+    expect(g).toContain('actions: read');
+    expect(g).toContain('run: node .github/actions/race-gate/gate.mjs');
+    expect(g).not.toContain('needs:');
+  });
+  it('changes と linux-package は並走させず、CI_RUNNER で実行機を切り替える', () => {
+    const self = `fromJSON('["self-hosted","linux","hangar-recv"]')`;
+    expect(job('changes')).toContain(`runs-on: \${{ (${cond('CI_RUNNER')}) && ${self} || 'ubuntu-latest' }}`);
+    expect(job('linux-package')).toContain(`runs-on: \${{ (matrix.arch == 'x64' && ${cond('CI_RUNNER')}) && ${self} || matrix.runner }}`);
     expect(job('linux-package')).toContain('runner: ubuntu-24.04-arm');
     // 別のジョブと同じ計算機に乗ることがあるので、smoke のポートは毎回選ぶ。
     expect(job('linux-package')).toMatch(/smoke-linux\.sh .* install\.sh "\$\(\(40000 \+ RANDOM % 20000\)\)"/);
-  });
-  // CI_RUNNER_MAC が self のとき、macOS の .app の段と更新の経路は、Mac の上の使い捨ての VM（ラベル hangar-vm）が取る（2026-12-24）。
-  // Mac はノート PC で家を出ると止まるので、Linux とは別の変数で戻せるようにする。voice-mac は完全な Xcode が要るので GitHub の実行機に残す。
-  it('macOS の desktop と desktop-update は CI_RUNNER_MAC で使い捨ての VM に回し、fork の PR と dependabot は GitHub の実行機に回す', () => {
-    const cond = "vars.CI_RUNNER_MAC == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]'";
-    const vm = `fromJSON('["self-hosted","macOS","hangar-vm"]')`;
-    for (const j of ['desktop', 'desktop-update']) {
-      expect(job(j)).toContain(`runs-on: \${{ (${cond}) && ${vm} || 'macos-latest' }}`);
-    }
-    expect(job('voice-mac')).toContain('runs-on: macos-latest');
   });
   it('cluster-run は、GitHub の token も secret もクラスタへ渡さず、取り消しをクラスタのジョブへ伝える', () => {
     const action = read('.github/actions/cluster-run/action.yml');
