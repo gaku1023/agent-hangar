@@ -133,6 +133,7 @@ export const homeKeys = {
   'home.ready.projects.ok': ['n'],
   'home.held.review': [],
   'home.held.keep': [],
+  'home.held.skip': [],
   'home.held.change': [],
   'home.held.openSession': [],
   'home.held.region': [],

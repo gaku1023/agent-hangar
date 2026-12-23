@@ -12,10 +12,10 @@
     "bytes": 1775070
   },
   "away": {
-    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
-    "shotAt": "2026-12-08T16:09:08.933Z",
+    "commit": "01d87eb2025a7ea25ab37e99fc617d2d492a2fcc",
+    "shotAt": "2026-12-23T18:02:42.095Z",
     "file": "docs/images/away.webp",
-    "bytes": 1125182
+    "bytes": 1138704
   },
   "drop": {
     "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",

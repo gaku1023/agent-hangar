@@ -207,7 +207,29 @@ function Lead(props: { lead: BandLead }) {
 function BandButton(props: { action: BandAction }) {
   const a = props.action;
   if (a.copyFeedback && a.send.type === 'clipboard.copy') return <BandCopyButton action={a} text={a.send.text} />;
+  if (a.keep) return <BandKeepButton action={a} />;
   return <BandPlainButton action={a} />;
+}
+
+/** 「このまま」を送ってから、行が残っていればまた押せるようにするまでの長さ（送れなかったとき）。 */
+const KEEP_RETRY_MS = 4000;
+
+/** 仮に進んだ質問の「このまま」と「回答しない」。押すと塗りつぶし、行が消えるまで 2 度目は送らない。 */
+function BandKeepButton(props: { action: BandAction }) {
+  const emit = useEmit();
+  const a = props.action;
+  const [sent, setSent] = useState(false);
+  useEffect(() => {
+    if (!sent) return;
+    const id = setTimeout(() => setSent(false), KEEP_RETRY_MS);
+    return () => clearTimeout(id);
+  }, [sent]);
+  const press = () => {
+    if (sent) return;
+    setSent(true);
+    emit(a.send);
+  };
+  return <button type="button" className={`btn btn-sm ${a.id === 'keep' ? 'held-keep' : 'held-skip'}`} data-sent={sent ? 'true' : undefined} aria-disabled={sent || undefined} aria-label={a.ariaLabel} onClick={press}>{a.id === 'keep' && <Icon name="check" />}{a.label}</button>;
 }
 
 const bandButtonClass = (a: BandAction) => `btn btn-sm${a.primary ? ' btn-primary' : ''}${a.ghost ? ' btn-ghost' : ''}${a.icon ? ' btn-icon' : ''}`;
@@ -315,6 +337,8 @@ function BandRowView(props: { row: BandRow; leaving?: boolean; rowRef?: (el: HTM
         : r.ask
           // 許可待ちは、ツールのラベルと命令（等幅）を先に、Claude の説明を後ろに置く（試作の B1）。
           ? <span className="c-text"><span className="c-tool">{r.ask.tool}</span>{r.ask.input !== '' && <code className="c-cmd">{r.ask.input}</code>}{r.text !== '' && <span className="c-why">{r.text}</span>}</span>
+          : r.answers
+          ? <span className="c-text c-held"><span className="c-q">{r.text}</span><span className="c-answers">{r.answers.map((a, i) => <span key={i} className="c-ans" title={a}>{a}</span>)}</span></span>
           : <span className="c-text">{r.text}{r.text !== '' && r.detail !== null && '　'}{r.detail !== null && <i>{r.detail}</i>}</span>}
       <span className="c-end">
         {r.overlap && <OverlapChip overlap={r.overlap} name={r.name} />}
