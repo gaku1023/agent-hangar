@@ -37,7 +37,11 @@ while :; do
     exit "${rc}"
   fi
   # rc が無いまま列からも消えたら、メモリ超過などで止められた。2 回続けて確かめてから落とす。
-  if clu st 2>/dev/null | grep -Eq "(^|[^0-9])${id}([^0-9]|$)"; then
+  # 一覧は変数に受けてから探す。pipefail の下で clu st を grep -q へ流すと、grep が先に抜けて clu st が SIGPIPE で終わり、
+  # 走っているジョブを「列に無い」と読んでしまう。一覧を取れなかった回（ssh の失敗など）は数えない。
+  st="$(clu st 2>/dev/null)" || continue
+  re="(^|[^0-9])${id}([^0-9]|\$)"
+  if [[ "${st}" =~ ${re} ]]; then
     gone=0
   else
     gone=$((gone + 1))
