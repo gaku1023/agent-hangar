@@ -329,6 +329,12 @@ describe('チャットを出さない会話は、今までの読み取り専用�
     expect(l.composer).toMatchObject({ kind: 'blocked', canInterrupt: false, offline: null, hint: 'Mac は、この操作を受け付けない設定です' });
   });
 
+  it('画面の枠の文字（screen）の付いた確認は、それを中身の箱に出し、選択肢で答えさせる', () => {
+    const screen = ' Tool use · from the general-purpose agent\n WebFetch(https://example.com)\n Do you want to proceed?';
+    const withScreen = { ...ask(), ask: { ...ask().ask!, input: undefined, screen } };
+    expect(view(store({ status: 'waiting', items: [withScreen] }))!.rows[0]).toMatchObject({ input: screen, hostOnly: null });
+  });
+
   it('元の PC が答えられないと印を付けた確認（answerable が false）は、元の PC で答える案内を出す。印の無い確認は出さない', () => {
     const unanswerable = { ...ask(), ask: { ...ask().ask!, answerable: false as const } };
     expect(view(store({ status: 'waiting', items: [unanswerable] }))!.rows[0]).toMatchObject({ hostOnly: 'この質問は中身をここから確認できないため、答えられません。Mac の画面で答えると進みます' });

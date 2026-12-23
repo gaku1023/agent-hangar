@@ -932,7 +932,7 @@ function AskCard({ item, ask, cls, style, input, hostOnly, unanswerable, busy, m
         {ask.step && ask.step.total > 1 ? ` ${ask.step.index}/${ask.step.total}` : ''}
       </div>
       {ask.header && <div className="ask-title">{ask.header}</div>}
-      {ask.input && <div className="ask-in">{ask.input}</div>}
+      {(ask.screen ?? ask.input) && <div className="ask-in">{ask.screen ?? ask.input}</div>}
       {ask.title && ask.title !== ask.input && <div className="ask-why">{ask.title}</div>}
       {!login && !ask.input && item.text && ask.kind === 'question' && <div className="ask-in">{item.text}</div>}
       {opts.map((p) => (

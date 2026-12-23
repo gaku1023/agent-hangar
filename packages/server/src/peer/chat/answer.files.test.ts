@@ -440,19 +440,25 @@ describe('実機の確認: 本文の行は左端から始まらず、罫線は 3
 describe('answerAsk: hook が無いとき、答えてよいのは命令の確認だけ', () => {
   const unknown = [SOLID, ' Delete thing', ' Tip: x', DASH, ' rm important', DASH, ...proceed].join('\n');
 
-  it('知らない題の確認は、画面の本体を input にしても答えさせない', async () => {
+  it('知らない題の確認は、画面の本体を input にしても答えさせない（画面の枠の文字で見せた確認だけ答える）', async () => {
     expect(parseDialog(unknown)?.title).toBe('delete thing');
     const p = pendingAskFrom(hostSession(), unknown)!;
     expect(p.tool).toBeUndefined();
     expect(p.input).toBeUndefined();
+    expect(p.screen).toContain('Delete thing');
     const t = typed(unknown);
-    // 画面から組んだ ask でも、手で組んだ本体だけの ask でも、断る。
-    expect(await t.answerer.answerAsk('r', { askId: 'u1', ...p } as PeerChatAsk, ['1'])).toEqual(MISMATCH);
+    // 手で組んだ本体だけの ask は断る。
     const noTool = { ...ask('Bash', 'rm important', { askId: 'u2' }) } as Partial<PeerChatAsk>;
     delete noTool.tool;
     expect(await t.answerer.answerAsk('r', noTool as PeerChatAsk, ['1'])).toEqual(MISMATCH);
     expect(await t.answerer.answerAsk('r', ask('Bash', 'rm important', { askId: 'u3' }), ['1'])).toEqual(MISMATCH);
     expect(t.sent).toEqual([]);
+    // 画面の枠が変われば、枠の文字で見せた確認も断る。
+    expect(await t.answerer.answerAsk('r', { askId: 'u4', ...p, screen: `${p.screen!} ` } as PeerChatAsk, ['1'])).toEqual(MISMATCH);
+    expect(t.sent).toEqual([]);
+    // 画面の枠が同じなら、番号を打つ。
+    await t.answerer.answerAsk('r', { askId: 'u1', ...p } as PeerChatAsk, ['1']);
+    expect(t.sent.length).toBeGreaterThan(0);
   });
 
   it('題が Bash command の確認は、hook が無くても画面の命令で答えられる', async () => {

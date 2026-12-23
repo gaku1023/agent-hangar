@@ -57,6 +57,8 @@ export { PEER_CHAT_INDEX_READ_MAX_EVENTS, PEER_CHAT_TAIL_READ_MAX_BYTES, dbTrans
 
 /** 確認の input の上限（UTF-8 のバイト）。 */
 export const PEER_CHAT_ASK_INPUT_MAX_BYTES = 2 * 1024;
+/** 画面の確認の枠の文字（PeerChatAsk.screen）の上限。超える確認は切らずに、答えられない確認にする（切ると照合できない）。 */
+export const PEER_CHAT_ASK_SCREEN_MAX_BYTES = 4 * 1024;
 /** 確認の選択肢の数の上限。超える分は落とす。 */
 export const PEER_CHAT_ASK_OPTIONS_MAX = 16;
 /** 確認の選択肢の label の上限（UTF-8 のバイト）。 */
@@ -94,6 +96,8 @@ export type PeerPendingAsk = {
   loginUrl?: string;
   /** 問いが複数ある質問の、今のタブ（PeerChatAsk.step）。問いが 1 つの確認は付けない。 */
   step?: PeerChatAskStep;
+  /** 中身を読み取れなかった確認の、画面の確認の枠の文字（PeerChatAsk.screen）。 */
+  screen?: string;
   /**
    * Codex と opencode の確認（agent/pendingAsk.ts の toPeerChatAsk）が作った、見せる確認そのもの。
    * あれば askId の計算と、選択肢以外の欄の組み立てはこれに任せる（拠り所は使わない）。
@@ -142,6 +146,7 @@ export function peerAskId(ask: PeerPendingAsk, anchor: string): string {
   const parts: unknown[] = [ask.kind, anchor, ask.tool ?? '', body];
   if (ask.step) parts.push(ask.step.index, ask.step.submit === true);
   if (ask.loginUrl !== undefined) parts.push(ask.loginUrl);
+  if (ask.screen !== undefined) parts.push(ask.screen);
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 24);
 }
 
@@ -184,13 +189,14 @@ function buildAsk(pending: PeerPendingAsk, waiting: { toolId: string; name: stri
   if (pending.answerable === false) ask.answerable = false;
   if (pending.loginUrl !== undefined) ask.loginUrl = pending.loginUrl;
   if (pending.step) ask.step = { ...pending.step };
+  if (pending.screen !== undefined) ask.screen = pending.screen;
   return ask;
 }
 
 const ASK_MARK = '@ask:';
 
 function askItem(ask: PeerChatAsk, pending: PeerPendingAsk, base: string | null, at: number): PeerChatItem {
-  const text = pending.text ?? (pending.kind === 'question' ? pending.question ?? '' : pending.description || pending.input || pending.tool || '');
+  const text = pending.text ?? (pending.kind === 'question' ? pending.question || pending.screen?.split('\n')[0] || '' : pending.description || pending.input || pending.tool || pending.screen?.split('\n')[0] || '');
   // 答えられない確認（answerable が false）の uuid には ! を付ける。印が変わると uuid が変わり、同じ確認でも after の続きとして流し直される（askId は変えない）。
   return { uuid: `${base ?? ''}${ASK_MARK}${ask.askId}${ask.answerable === false ? '!' : ''}`, at, kind: ask.kind, text: clipBytes(text, PEER_CHAT_ITEM_TEXT_MAX_BYTES), ask };
 }

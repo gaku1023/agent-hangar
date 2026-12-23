@@ -210,6 +210,11 @@ export type Dialog = {
    */
   fromAgent: boolean;
   /**
+   * 画面の確認の枠の文字（確認の頭の実線の下から、最後の選択肢まで）。照合用の形にそろえる（screenBlockOf）。
+   * 頭の実線が見つからなければ null。
+   */
+  screen: string | null;
+  /**
    * ファイルのツール（Edit、Write、NotebookEdit、Read）の確認のとき、その中身。
    * 見出しの題で決める（Bash などの命令の確認は null）。
    * 罫線の間は差分で引数ではないので、パスは見出しの 2 行目（Read は罫線の間の Read(パス)）から読む。
@@ -490,12 +495,41 @@ function titleAbove(lines: string[], topAbs: number): string | null {
   return head.length > 0 ? titleKey(head[0]!) : null;
 }
 
+/** 照合用にそろえた罫線の行。 */
+const SCREEN_RULE = '╌'.repeat(8);
+/** 選択肢の行のカーソル（❯）。押す前に矢印で動くので、照合では空白にする。 */
+const CURSOR_RE = /^(\s*)❯ /;
+
+/**
+ * 画面の確認の枠の文字を、照合と表示の形にして返す。
+ * 確認の頭の実線（最初の選択肢から ABOVE_LINES 行以内）の下から、最後の選択肢とその続きの行までを取る。
+ * 各行の右の空白を除き、罫線の行は短い罫線に、カーソルは空白にし、題の行の並びの数（「1 of 4」）は除く。
+ * 前後の空行は除く。頭の実線が無ければ null。
+ */
+function screenBlockOf(lines: string[], firstOption: number, lastOption: number): string | null {
+  let top = -1;
+  for (let k = firstOption - 1; k >= Math.max(0, firstOption - ABOVE_LINES); k--) {
+    if (SOLID_RE.test(lines[k]!)) { top = k; break; }
+  }
+  if (top < 0) return null;
+  let end = lastOption + 1;
+  while (end < lines.length && /^ {3,}\S/.test(lines[end]!) && !RULE_RE.test(lines[end]!) && !FOOTER_RE.test(lines[end]!)) end++;
+  const out = lines.slice(top + 1, end).map((l) => (RULE_RE.test(l) ? SCREEN_RULE : l.trimEnd().replace(CURSOR_RE, '$1  ')));
+  const firstText = out.findIndex((l) => l.trim() !== '');
+  if (firstText < 0) return null;
+  out[firstText] = out[firstText]!.replace(/\s+\d+ of \d+$/, '');
+  while (out.length > 0 && out[out.length - 1]!.trim() === '') out.pop();
+  return out.slice(firstText).join('\n');
+}
+
 /**
  * 画面から、出ている確認（番号つきの選択肢と下の案内の行がある塊）を読む。
  * 無ければ null。
  */
 export function parseDialog(screen: string): Dialog | null {
   const lines = screen.replace(/\r/g, '').split('\n');
+  // 問いの縦線を外す前の行（画面の枠の文字に使う）。
+  const orig = lines.slice();
   const optionAt: { i: number; n: number; text: string; checked: boolean | null; here: boolean }[] = [];
   lines.forEach((line, i) => {
     const m = OPTION_RE.exec(line);
@@ -599,6 +633,7 @@ export function parseDialog(screen: string): Dialog | null {
     header: headerLines.join(' ').toLowerCase(),
     title,
     fromAgent,
+    screen: screenBlockOf(orig, first.i, last.i),
     manyQuestions: step !== null,
     step,
     unanswered: chipLine && step ? questionTabs(chipLine).filter((t) => t.mark === '☐').length : 0,
@@ -811,6 +846,8 @@ function fileMatches(ask: PeerChatAsk, f: DialogFile, d: Dialog, cwd: string | n
  */
 export function dialogMatches(ask: PeerChatAsk, d: Dialog, cwd: string | null = null): boolean {
   if (d.kind !== ask.kind || d.multi !== ask.multi) return false;
+  // 中身を読み取れなかった確認は、画面の枠の文字が一字一句同じときだけ当てる。
+  if (ask.screen !== undefined) return d.screen !== null && d.screen === ask.screen;
   if (d.step) return stepMatches(ask, d, d.step);
   if (d.file) return ask.kind === 'permission' && fileMatches(ask, d.file, d, cwd);
   if (d.mcp) return ask.kind === 'permission' && mcpMatches(ask, d.mcp);
@@ -980,6 +1017,8 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
     const dialog = parseDialog(pane.capture());
     const cwd = deps.cwd?.(runId) ?? null;
     if (!dialog || !dialogMatches(ask, dialog, cwd)) {
+      // 画面の枠で見せた確認は、画面が変わっていれば断る（hook の待ちには当てない）。
+      if (ask.screen !== undefined) return refuse('ask-mismatch');
       // 画面から読めない確認（ファイルのツールの確認など）は、hook の待ちが同じ確認なら、hook で答える。待ちが無ければ断る。
       // 待ちはツールと主な引数（質問は問いの文）で確認と突き合わせる。待ちは登録が許可の待ちを抜けたら閉じるので、古い確認には合わない。
       const choice = deps.hook ? hookChoiceOf(ask, labels, hasText ? text : undefined) : null;
@@ -999,7 +1038,7 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
     const other = hasText ? otherRow(dialog) : null;
     if (hasText && !other) return refuse('ask-mismatch');
     // hook の待ちがあり、答えが hook で言えるなら、キーを打たずに hook で答える。
-    const choice = deps.hook && !dialog.step ? hookChoiceOf(ask, labels, hasText ? text : undefined) : null;
+    const choice = deps.hook && !dialog.step && ask.screen === undefined ? hookChoiceOf(ask, labels, hasText ? text : undefined) : null;
     // ここでは画面の確認と照合済みなので、MCP のツールは hook の待ちにツールの名前で当ててよい（sessions/hookDecisions.ts の screenChecked）。
     const hooked = choice ? deps.hook!.decide(runId, { ...ask, screenChecked: true }, choice) : null;
     if (hooked) {
