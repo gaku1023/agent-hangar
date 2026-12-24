@@ -280,8 +280,11 @@ describe('CI の段', () => {
       expect(job(j)).toContain('continue-on-error: true');
     }
   });
-  it('windows と windows-update は CI_RUNNER_WIN_APP で並走し、手元の leg だけ待ち受けの番号を変える', () => {
-    for (const j of ['windows', 'windows-update']) {
+  it('windows は CI_RUNNER_WIN_APP で並走し、手元の leg だけ待ち受けの番号を変える', () => {
+    // windows-update は手元のサービス（セッション 0）では版 B が起き直さないので、hosted だけで走る。
+    expect(job('windows-update')).toContain('runs-on: windows-latest');
+    expect(job('windows-update')).not.toContain('matrix.where');
+    for (const j of ['windows']) {
       expect(job(j)).toContain(`name: ${j} (\${{ matrix.where }})`);
       expect(job(j)).toContain(legs('CI_RUNNER_WIN_APP'));
       // 2 本の実行機が同時に入れると衝突するので、1 本だけに付けたラベルで取る。
@@ -299,7 +302,7 @@ describe('CI の段', () => {
   it('判定のジョブが必須のチェックの名前を名乗り、家の機械が止まっても動くよう GitHub の実行機で走る', () => {
     const g = job('race');
     expect(g).toContain('name: ${{ matrix.target }}');
-    expect(g).toMatch(/target: \[check, check-2, node24, desktop, desktop-update, windows-test, windows-test-2, windows, windows-update\]/);
+    expect(g).toMatch(/target: \[check, check-2, node24, desktop, desktop-update, windows-test, windows-test-2, windows\]/);
     expect(g).toContain('runs-on: ubuntu-latest');
     expect(g).toContain('actions: read');
     expect(g).toContain('run: node .github/actions/race-gate/gate.mjs');
