@@ -70,6 +70,7 @@ pnpm はローカルで壊れているため使わない。
 ### プロセスと通信
 
 サーバは 127.0.0.1 の固定ポート 4177 で待つ。
+例外は試験の build だけである。Rust 側の feature `boot-probe` を立てた build は、環境変数 `HANGAR_PROBE_PORT` があればその番号で待ち、サーバの UI に Rust 側の命令を許す権限（`capabilities/remote-*.json`）も、同じ番号の宛先の写しを起動のときに足す（`probeport.rs`）。CI の Windows のジョブを、利用者の hangar が 4177 で動いている PC の別の利用者で回すための口で、配布の build は feature を立てないので常に 4177 である。
 UI は同じサーバから配信され、HTTP で読み書きし、WebSocket でイベントを受ける。
 ターミナルは WebSocket 上の別チャネルで、node-pty の入出力をそのまま流す。
 MCP は Streamable HTTP で、共通の `/mcp` とセッション別の `/mcp/s/<sessionId>` を持つ。

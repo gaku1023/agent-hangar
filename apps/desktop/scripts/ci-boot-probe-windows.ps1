@@ -19,10 +19,12 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 $check = Join-Path $PSScriptRoot 'boot-probe-check.ts'
 
-# 誰かが既に 4177 で応えていると、Rust 側はそれを採って Node を探さない。
+# 待ち受けの番号。CI の手元の leg は、利用者の hangar（4177）とぶつからないよう HANGAR_PROBE_PORT で変える（probeport.rs。boot-probe の build だけが読む）。
+$port = if ($env:HANGAR_PROBE_PORT) { [int]$env:HANGAR_PROBE_PORT } else { 4177 }
+# 誰かが既にその番号で応えていると、Rust 側はそれを採って Node を探さない。
 $busy = $false
-try { Invoke-RestMethod -Uri 'http://127.0.0.1:4177/health' -TimeoutSec 2 | Out-Null; $busy = $true } catch { }
-if ($busy) { throw 'アプリ本体を起動する前から 4177 が応えている' }
+try { Invoke-RestMethod -Uri "http://127.0.0.1:$port/health" -TimeoutSec 2 | Out-Null; $busy = $true } catch { }
+if ($busy) { throw "アプリ本体を起動する前から $port が応えている" }
 
 $p = Start-Process -FilePath (Resolve-Path $Setup).Path -ArgumentList '/S' -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "インストーラが終了コード $($p.ExitCode) で終わった" }

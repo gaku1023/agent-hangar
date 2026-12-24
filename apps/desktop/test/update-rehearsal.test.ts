@@ -280,15 +280,29 @@ describe('CI の段', () => {
       expect(job(j)).toContain('continue-on-error: true');
     }
   });
+  it('windows と windows-update は CI_RUNNER_WIN_APP で並走し、手元の leg だけ待ち受けの番号を変える', () => {
+    for (const j of ['windows', 'windows-update']) {
+      expect(job(j)).toContain(`name: ${j} (\${{ matrix.where }})`);
+      expect(job(j)).toContain(legs('CI_RUNNER_WIN_APP'));
+      // 2 本の実行機が同時に入れると衝突するので、1 本だけに付けたラベルで取る。
+      expect(job(j)).toContain(`runs-on: \${{ matrix.where == 'self' && fromJSON('["self-hosted","Windows","hangar-win-app"]') || 'windows-latest' }}`);
+      expect(job(j)).toContain('continue-on-error: true');
+      expect(job(j)).toContain("HANGAR_PROBE_PORT: ${{ matrix.where == 'self' && '4277' || '' }}");
+    }
+    // 番号を読むのは boot-probe の build だけなので、更新の試しの版 A・版 B も feature を立てて作る。
+    const script = fs.readFileSync(path.resolve(app, 'scripts/ci-update-windows.ps1'), 'utf8');
+    expect(script).toContain('--features boot-probe');
+    expect(script).toContain('$health = "http://127.0.0.1:$port/health"');
+  });
   it('判定のジョブが必須のチェックの名前を名乗り、家の機械が止まっても動くよう GitHub の実行機で走る', () => {
     const g = job('race');
     expect(g).toContain('name: ${{ matrix.target }}');
-    expect(g).toMatch(/target: \[check, check-2, node24, desktop, desktop-update, windows-test, windows-test-2\]/);
+    expect(g).toMatch(/target: \[check, check-2, node24, desktop, desktop-update, windows-test, windows-test-2, windows, windows-update\]/);
     expect(g).toContain('runs-on: ubuntu-latest');
     expect(g).toContain('actions: read');
     expect(g).toContain('run: node .github/actions/race-gate/gate.mjs');
-    // 家の Windows は普段使いの PC の負荷で遅いときに時間の上限に当たるので、windows-test だけ片方でも通れば合格にする。
-    expect(g).toContain("RACE_MODE: ${{ startsWith(matrix.target, 'windows-') && 'any' || 'first' }}");
+    // 家の Windows は普段使いの PC の負荷で遅いときに時間の上限に当たるので、Windows のジョブは片方でも通れば合格にする。
+    expect(g).toContain("RACE_MODE: ${{ startsWith(matrix.target, 'windows') && 'any' || 'first' }}");
     expect(g).not.toContain('needs:');
   });
   it('changes と linux-package は並走させず、CI_RUNNER で実行機を切り替える', () => {

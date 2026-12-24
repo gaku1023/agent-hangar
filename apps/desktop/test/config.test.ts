@@ -223,7 +223,9 @@ describe('tauri.conf.json', () => {
 describe('Windows のインストーラの action', () => {
   const action = fs.readFileSync(path.resolve(app, '../../.github/actions/windows-installer/action.yml'), 'utf8');
   it('入れたアプリ本体を起動し、同梱のサーバが /health に応えるまで待ってから止める', () => {
-    expect(action).toContain("http://127.0.0.1:4177/health");
+    expect(action).toContain('$health = "http://127.0.0.1:$port/health"');
+    // 既定は 4177。CI の手元の leg だけ HANGAR_PROBE_PORT で変える（release は変数を渡さない）。
+    expect(action).toContain('$port = if ($env:HANGAR_PROBE_PORT) { [int]$env:HANGAR_PROBE_PORT } else { 4177 }');
     expect(action).toMatch(/\$app = Start-Process -FilePath \$exe\.FullName -PassThru/);
     expect(action).toContain('Stop-Process -Id $app.Id -Force');
     // 止めるのはアンインストールの前でなければならない（動いているRust 側の exe は消せない）。
