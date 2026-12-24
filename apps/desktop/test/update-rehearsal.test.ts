@@ -289,10 +289,12 @@ describe('CI の段', () => {
       expect(job(j)).toContain('continue-on-error: true');
       expect(job(j)).toContain("HANGAR_PROBE_PORT: ${{ matrix.where == 'self' && '4277' || '' }}");
     }
-    // 番号を読むのは boot-probe の build だけなので、更新の試しの版 A・版 B も feature を立てて作る。
+    // 番号を読むのは boot-probe の build だけなので、更新の試しで作る版 A・版 B も feature を立てて作る。
     const script = fs.readFileSync(path.resolve(app, 'scripts/ci-update-windows.ps1'), 'utf8');
     expect(script).toContain('--features boot-probe');
-    expect(script).toContain('$health = "http://127.0.0.1:$port/health"');
+    expect(script).toContain('$health = "http://127.0.0.1:$appPort/health"');
+    // 更新物を配る番号（$port）を上書きしない。上書きすると配る側がアプリ本体と同じ番号で待ち受けてぶつかる。
+    expect(script.match(/^\$port = .*$/gm)).toEqual(['$port = 47180']);
   });
   it('判定のジョブが必須のチェックの名前を名乗り、家の機械が止まっても動くよう GitHub の実行機で走る', () => {
     const g = job('race');

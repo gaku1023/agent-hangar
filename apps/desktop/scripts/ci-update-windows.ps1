@@ -29,9 +29,9 @@ $Out = (Resolve-Path $Out).Path
 $work = Join-Path ([IO.Path]::GetTempPath()) ('hangar-update-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $port = 47180
-# 待ち受けの番号。CI の手元の leg は、利用者の hangar（4177）とぶつからないよう HANGAR_PROBE_PORT で変える（probeport.rs。boot-probe の build だけが読む）。
-$port = if ($env:HANGAR_PROBE_PORT) { [int]$env:HANGAR_PROBE_PORT } else { 4177 }
-$health = "http://127.0.0.1:$port/health"
+# アプリ本体の待ち受けの番号（上の $port は更新物を配る番号で、別のもの）。CI の手元の leg は、利用者の hangar（4177）とぶつからないよう HANGAR_PROBE_PORT で変える（probeport.rs。boot-probe の build だけが読む）。
+$appPort = if ($env:HANGAR_PROBE_PORT) { [int]$env:HANGAR_PROBE_PORT } else { 4177 }
+$health = "http://127.0.0.1:$appPort/health"
 $dir = Join-Path $env:LOCALAPPDATA 'Hangar'
 $bin = Join-Path $dir 'server\bin'
 $hangarHome = Join-Path $env:USERPROFILE '.agent-hangar'
@@ -127,7 +127,7 @@ try {
   while ((Get-Date) -lt $deadline -and -not ((Test-Path $serveLog) -and (Get-Content $serveLog -Raw) -match 'listening on')) { Start-Sleep -Milliseconds 200 }
   if (-not ((Get-Content $serveLog -Raw) -match 'listening on')) { throw 'マニフェストを配る HTTP が起動しない' }
 
-  if (Get-Health) { throw "版 A を起動する前から $port が応えている" }
+  if (Get-Health) { throw "版 A を起動する前から $appPort が応えている" }
   if (Get-Shell) { throw '版 A を入れる前からアプリ本体が動いている' }
   $p = Start-Process -FilePath $setupA -ArgumentList '/S' -Wait -PassThru
   if ($p.ExitCode -ne 0) { throw "版 A のインストーラが終了コード $($p.ExitCode) で終わった" }
@@ -165,7 +165,7 @@ try {
       $h = Get-Health
       if ($h -and $h.version -eq $versionA -and -not $sawA) {
         $sawA = $true
-        $serverA = (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess
+        $serverA = (Get-NetTCPConnection -LocalPort $appPort -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess
         "版 A のサーバーが応えた（pid ${serverA}）"
       }
       if ($h -and $h.version -eq $versionB) { break }
