@@ -6,6 +6,21 @@ use std::time::{Duration, Instant};
 
 pub const PORT: u16 = 4177;
 
+/// 待ち受けの番号。ふだんは `PORT`。試験の feature（`boot-probe`）を立てた build だけ、`HANGAR_PROBE_PORT` で変えられる（probeport.rs）。
+pub fn port() -> u16 {
+    #[cfg(feature = "boot-probe")]
+    {
+        static P: std::sync::OnceLock<u16> = std::sync::OnceLock::new();
+        *P.get_or_init(|| {
+            crate::probeport::port_from(std::env::var_os(crate::probeport::ENV).as_deref(), PORT)
+        })
+    }
+    #[cfg(not(feature = "boot-probe"))]
+    {
+        PORT
+    }
+}
+
 /// 同梱サーバのディレクトリ。開発時は `HANGAR_SERVER_DIR` で差し替える。
 /// ディレクトリは `tauri.conf.json` の `bundle.resources`（`"../server-dist": "server"`）で `server/` に決めてある。
 pub fn server_dir(resource_dir: &Path) -> Option<PathBuf> {
@@ -171,7 +186,7 @@ fn server_command(node: &Path, dir: &Path, hangar_home: &Path) -> Command {
     cmd.arg(dir.join("server.mjs"))
         .env("PATH", path)
         .env("HANGAR_PARENT_PID", std::process::id().to_string())
-        .env("HANGAR_PORT", PORT.to_string())
+        .env("HANGAR_PORT", port().to_string())
         .env("HANGAR_UI_DIST", dir.join("ui"))
         .env("HANGAR_HOME", plain(hangar_home));
     #[cfg(target_os = "macos")]

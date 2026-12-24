@@ -42,7 +42,9 @@ describe('アンインストールでトーストの履歴を消す', () => {
  * 1 行を、本物の Hangar の名前ではなく使い捨ての名前に向けて動かす。
  * 名前は登録（HKCU の AppUserModelId）があるものにする。アンインストールのフックも、登録を消す前に動かす。
  */
-describe.runIf(process.platform === 'win32')('トーストの履歴を消す PowerShell の 1 行（Windows）', () => {
+// 家の Windows の実行機はサービス（セッション 0）で動き、トーストの仕組みが無い（「通知プラットフォームを使用できません」）。
+// その leg だけ ci.yml が HANGAR_CI_NO_TOAST を立てて飛ばす。
+describe.runIf(process.platform === 'win32' && process.env.HANGAR_CI_NO_TOAST !== '1')('トーストの履歴を消す PowerShell の 1 行（Windows）', () => {
   const keys: string[] = [];
   afterEach(() => {
     for (const k of keys.splice(0)) spawnSync('reg.exe', ['delete', `HKCU\\${k}`, '/f'], { windowsHide: true });

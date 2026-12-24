@@ -141,11 +141,13 @@ runs:
         # 入れたアプリ本体を起動し、Rust 側が同梱のサーバを Node で起動して 127.0.0.1:4177 の /health が応えるまで待つ。
         # Rust 側は resource_dir（Windows では \\?\ 付きの verbatim の形）から server.mjs のパスを作って Node に渡す。
         # この経路は hangar.cmd では通らず、rc.1 は Node 22.20 以降でここが落ちて起動しなかった。
-        # 既に誰かが 4177 で応えていると、Rust 側はそれを採って自分のサーバを起動しないので、先に空いていることを見る。
-        $health = 'http://127.0.0.1:4177/health'
+        # 既に誰かがその番号で応えていると、Rust 側はそれを採って自分のサーバを起動しないので、先に空いていることを見る。
+        # CI の手元の leg は、利用者の hangar（4177）とぶつからないよう HANGAR_PROBE_PORT で番号を変える（boot-probe の build だけが読む。release は使わない）。
+        $port = if ($env:HANGAR_PROBE_PORT) { [int]$env:HANGAR_PROBE_PORT } else { 4177 }
+        $health = "http://127.0.0.1:$port/health"
         $busy = $false
         try { Invoke-RestMethod -Uri $health -TimeoutSec 2 | Out-Null; $busy = $true } catch { }
-        if ($busy) { throw 'アプリ本体を起動する前から 4177 が応えている' }
+        if ($busy) { throw "アプリ本体を起動する前から $port が応えている" }
         $exe = Get-ChildItem $dir -Filter *.exe | Where-Object { $_.Name -ne 'uninstall.exe' } | Select-Object -First 1
         if (-not $exe) { throw 'アプリ本体の exe が入っていない' }
         # Rust 側は Node を公式の入れ先（%ProgramFiles%\nodejs）から PATH より先に探すので、放っておくとランナーに初めから入っている Node を使う。

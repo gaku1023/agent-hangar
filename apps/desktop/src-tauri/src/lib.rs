@@ -22,6 +22,7 @@ pub mod node;
 pub mod notify;
 pub mod paths;
 pub mod placement;
+pub mod probeport;
 pub mod recoveryfile;
 pub mod resident;
 pub mod server;
@@ -594,7 +595,7 @@ fn apply_hash(app: &AppHandle, hash: String) {
 /// 読み込み画面は `tauri://localhost` から出るので、宛先で見分けられる。
 /// この URL には入場の鍵が載っているので、ホストとポート以外は見ないし、どこにも出さない。
 fn is_server_page(u: &url::Url) -> bool {
-    u.host_str() == Some("127.0.0.1") && u.port() == Some(server::PORT)
+    u.host_str() == Some("127.0.0.1") && u.port() == Some(server::port())
 }
 
 /// ページの読み込みが終わった合図。
@@ -932,7 +933,7 @@ fn boot(app: AppHandle) {
     // 初めての起動なら、OS の表示言語を設定の language に書く。サーバ、UI、カード、CLI がこの値を読む。
     let lang = bootfail::ensure_language(&hangar_home);
     log(&format!("language {lang}"));
-    let addr: SocketAddr = ([127, 0, 0, 1], server::PORT).into();
+    let addr: SocketAddr = ([127, 0, 0, 1], server::port()).into();
 
     if let Err(failure) = start_server(&app, &hangar_home, addr) {
         return fail(&app, failure);
@@ -979,7 +980,7 @@ fn boot(app: AppHandle) {
     let url = {
         let state = app.state::<AppState>();
         let mut ui = state.ui.lock().unwrap();
-        server::entry_url(server::PORT, &token, &ui.navigating())
+        server::entry_url(server::port(), &token, &ui.navigating())
     };
     // 鍵は URL に載るので、ログには載せない。行き先はハッシュだけを残して書く。
     log("navigating to the server");
@@ -995,7 +996,7 @@ fn boot(app: AppHandle) {
             .navigation_failed();
         // 例外の文言に URL が混じることがある。鍵を伏せてから出す。
         let msg = bootmsg::Msg::CannotNavigate {
-            port: server::PORT,
+            port: server::port(),
             err: redact(&e, &token),
         };
         fail(&app, bootfail::BootFailure::other(say(&hangar_home, msg)));
@@ -1480,7 +1481,7 @@ fn run_hangar_cli(app: &AppHandle, args: &[String], lang: &str) -> Result<String
 /// 連携の書き込みの流れ。見立てを出させ、済んでいれば知らせだけ、書けなければ理由を返し、書けるなら承認のウィンドウを開く。
 fn setup_flow(app: &AppHandle, target: &'static str, lang: &'static str) -> configapply::Outcome {
     let job = approve::Job::Setup(target);
-    let out = match run_hangar_cli(app, &approve::plan_args(&job, server::PORT), lang) {
+    let out = match run_hangar_cli(app, &approve::plan_args(&job, server::port()), lang) {
         Ok(o) => o,
         Err(e) => {
             log(&format!("setup {target}: {e}"));
@@ -1574,7 +1575,7 @@ async fn approve_answer(
                 return Ok(serde_json::Value::Null);
             }
             ("write", approve::Stage::Confirm) => {
-                match approve::write_args(&s.job, &s.plan, server::PORT) {
+                match approve::write_args(&s.job, &s.plan, server::port()) {
                     Some(a) => {
                         s.stage = approve::Stage::Writing;
                         (a, s.lang, false)
@@ -1591,7 +1592,7 @@ async fn approve_answer(
             }
             ("reload", approve::Stage::Confirm | approve::Stage::Fail) => {
                 s.stage = approve::Stage::Writing;
-                (approve::plan_args(&s.job, server::PORT), s.lang, true)
+                (approve::plan_args(&s.job, server::port()), s.lang, true)
             }
             ("write" | "reload", _) => {
                 drop(slot);
@@ -1977,7 +1978,7 @@ fn resume_after_failed_handover(app: &AppHandle, resume: updater::Resume) {
     let app = app.clone();
     std::thread::spawn(move || {
         let home = paths::hangar_home();
-        let addr: SocketAddr = ([127, 0, 0, 1], server::PORT).into();
+        let addr: SocketAddr = ([127, 0, 0, 1], server::port()).into();
         match start_server(&app, &home, addr) {
             Ok(()) => {
                 log("update: server is back");
@@ -2481,7 +2482,7 @@ fn give_up_restarting(app: &AppHandle) {
 /// 再起動が起動に失敗したときも 1 回に数え、上限まで続ける。
 fn respawn_server(app: AppHandle) {
     let home = paths::hangar_home();
-    let addr: SocketAddr = ([127, 0, 0, 1], server::PORT).into();
+    let addr: SocketAddr = ([127, 0, 0, 1], server::port()).into();
     loop {
         let state = app.state::<AppState>();
         if !resident::server_may_start(
@@ -2928,6 +2929,18 @@ pub fn run() {
         })
         .setup(|app| {
             log("setup");
+            // 試験で待ち受けの番号を変えたときは、サーバの UI の権限を同じ番号の宛先でも足す（probeport.rs）。
+            #[cfg(feature = "boot-probe")]
+            if server::port() != server::PORT {
+                for src in probeport::REMOTE_CAPABILITIES {
+                    let added = probeport::rewrite(src, server::PORT, server::port())
+                        .and_then(|c| app.add_capability(c).map_err(|e| e.to_string()));
+                    if let Err(e) = added {
+                        log(&format!("probe port capability: {e}"));
+                    }
+                }
+                log(&format!("listening port moved to {}", server::port()));
+            }
             #[cfg(not(target_os = "macos"))]
             fit_main_window(app.handle());
             watch_swipe_phase(app.handle());

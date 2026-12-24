@@ -25,7 +25,8 @@ concurrency:
 # VM はジョブ 1 本ごとに作り直すので、まっさらな Mac に近い。Mac はノート PC で家を出ると止まるので、Linux とは別の変数で戻す。
 # voice-mac は完全な Xcode が要るので、GitHub の実行機に残す。
 # windows-test と windows-test-2 は、変数 CI_RUNNER_WIN が self のとき、家の Windows の専用の利用者（hangarci）のサービス（ラベル hangar-win）が取る（2026-12-24）。
-# 並走（2026-12-24）。check、check-2、node24、desktop、desktop-update、windows-test、windows-test-2 は、変数が self のとき GitHub の実行機（hosted）と手元（self）の 2 本で同時に走る。
+# windows（Rust と配布物）は、別の変数 CI_RUNNER_WIN_APP が self のとき、同じ実行機が取る。アプリ本体は HANGAR_PROBE_PORT の番号で待ち受ける。windows-update は hosted だけ（ジョブの注記）。
+# 並走（2026-12-24）。check、check-2、node24、desktop、desktop-update、windows-test、windows-test-2、windows は、変数が self のとき GitHub の実行機（hosted）と手元（self）の 2 本で同時に走る。
 # 2 本は「check (hosted)」「check (self)」のように名乗り、必須のチェックの名前（check など）は判定のジョブ race が名乗る。
 # race は先に結果を出した方の合否をそのまま返す（.github/actions/race-gate/gate.mjs）。取り消しと飛ばしは結果に数えず、もう 1 本を待つ。
 # race は GitHub の実行機で走らせる。家の機械が止まっていても、hosted の leg の結果で必須のチェックが決まる。
@@ -43,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [check, check-2, node24, desktop, desktop-update, windows-test, windows-test-2]
+        target: [check, check-2, node24, desktop, desktop-update, windows-test, windows-test-2, windows]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,8 +54,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           TARGET: ${{ matrix.target }}
           # 家の Windows は普段使いの PC で、ほかの作業の負荷で試験が 1.3〜1.7 倍遅くなり、時間の上限に当たることがある（2026-12-24 の実測）。
-          # 手元が先に落ちても必須のチェックを赤にしないよう、windows-test だけはどれかが通れば合格にする。
-          RACE_MODE: ${{ startsWith(matrix.target, 'windows-') && 'any' || 'first' }}
+          # 手元が先に落ちても必須のチェックを赤にしないよう、Windows のジョブ（windows、windows-update、windows-test）はどれかが通れば合格にする。
+          RACE_MODE: ${{ startsWith(matrix.target, 'windows') && 'any' || 'first' }}
   check:
     name: check (${{ matrix.where }})
     strategy:
@@ -305,7 +306,18 @@ jobs:
   # 配布物の段。Rust 側（Tauri）が Windows で組み上がることを clippy と cargo test で見る作業（旧 windows-rust）も、ここで回す。ウィンドウや通知の振る舞いまでは見ない（段 6 の 6-2）。
   # 別のジョブにすると、Windows のランナーを PR ごとにもう 1 本取り、同時実行の上限に当たって待ちが出ていた（2026-11-18 の点検）。
   windows:
-    runs-on: windows-latest
+    name: windows (${{ matrix.where }})
+    strategy:
+      fail-fast: false
+      matrix:
+        where: ${{ fromJSON((vars.CI_RUNNER_WIN_APP == 'self' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]') && '["hosted","self"]' || '["hosted"]') }}
+    # 手元の leg は、実行機 2 本のうち 1 本だけに付けたラベル hangar-win-app で取る。2 本が同時にアプリ本体を同じ場所へ入れ、同じ番号で待ち受けると衝突するため。
+    runs-on: ${{ matrix.where == 'self' && fromJSON('["self-hosted","Windows","hangar-win-app"]') || 'windows-latest' }}
+    # 負けた leg の失敗で ci の実行全体を赤にしない。合否は同じ名前の判定のジョブ（race）が出す。
+    continue-on-error: true
+    # 手元の leg は、利用者の hangar（4177）とぶつからない番号でアプリ本体を待ち受けさせる（probeport.rs。boot-probe の build だけが読む）。
+    env:
+      HANGAR_PROBE_PORT: ${{ matrix.where == 'self' && '4277' || '' }}
     # ビルドが固まったときの上限。Rust のビルドがキャッシュ外れで数分、配布物のビルド（Rust と NSIS）に数分かかる。
     timeout-minutes: 40
     steps:
@@ -333,6 +345,17 @@ jobs:
           & (Join-Path $dir 'psmux.exe') -V
       # OS で結果が割れうる project のうち、desktop、cli、shared の試験をここで回す（server は windows-test）。windows-test が律速だったため。
       - run: npm test -- --project desktop --project cli --project shared --maxWorkers=4
+        # 手元の実行機はサービス（セッション 0）で動き、トーストの仕組みが無いので、トーストの履歴の試験だけ飛ばす（nsis-toasts.test.ts）。
+        env:
+          HANGAR_CI_NO_TOAST: ${{ matrix.where == 'self' && '1' || '' }}
+      # 手元の実行機には CARGO_HOME と RUSTUP_HOME が無い。rust-toolchain は rustup が無ければ入れるが、入れた先を CARGO_HOME から PATH に足すので、先に決める。
+      - name: 手元の実行機の Rust の置き場を決める
+        if: matrix.where == 'self'
+        shell: pwsh
+        run: |
+          "CARGO_HOME=$env:USERPROFILE\.cargo" >> $env:GITHUB_ENV
+          "RUSTUP_HOME=$env:USERPROFILE\.rustup" >> $env:GITHUB_ENV
+          "$env:USERPROFILE\.cargo\bin" >> $env:GITHUB_PATH
       # windows-latest に Rust は入っているが、版と components をここで決める。
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -350,7 +373,8 @@ jobs:
           shared-key: windows-release
           # 保存は main だけにする。PR は main のキャッシュを読める。PR ごとに 1GB 前後を保存すると、リポジトリの上限（10GB）を超えて
           # 古いものから消え、main のキャッシュまで当たらなくなっていた（2026-10-15、直近の実行がすべて No cache found）。
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # 手元の leg は保存しない（同じ鍵を 2 本で保存し合わないように）。
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.where == 'hosted' }}
       # CI の release の build は、Rust 側のクレート（hangar-desktop）だけ最適化を切る（opt-level 0）。Rust 側は薄く、試すのは起動と更新の経路なので、最適化の有無は結果に効かない。
       # 依存は最適化したままなので、rust-cache の中身はそのまま当たる。clippy と cargo test（dev と test の設定）には効かない。
       # ローカルの実測で、Rust 側だけの build が 10 秒から 4 秒になった（2026-11-21）。Windows の版 A・版 B・インストーラはそれぞれ 1.5〜2 分かかっていた。
@@ -384,7 +408,7 @@ jobs:
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
       - uses: actions/upload-artifact@v7
         with:
-          name: Hangar-windows-x64-setup
+          name: Hangar-windows-x64-setup-${{ matrix.where }}
           path: ${{ steps.installer.outputs.setup }}
           if-no-files-found: error
           retention-days: 7
@@ -400,12 +424,14 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: boot-probe-windows
+          name: boot-probe-windows-${{ matrix.where }}
           path: ${{ runner.temp }}/boot-probe-windows
           if-no-files-found: warn
           retention-days: 7
   # 本当の更新の経路の試し。版 A と版 B の 2 回の build に 2.5〜4 分かかるので、配布物の段（windows）と並べて別のジョブで回す（2026-10-29）。
   windows-update:
+    # 手元の Windows では走らせない。実行機はサービス（セッション 0）で動き、更新のあとのアプリ本体の起き直し（インストーラの /R、nsis_tauri_utils の RunAsUser）が
+    # デスクトップのシェルのウィンドウを借りられず、版 B が起動しない（2026-12-24 の実測。版 B は入るが起動しない）。起き直しを省くと試しの意味が無くなるので、hosted の 1 本だけにする。
     runs-on: windows-latest
     timeout-minutes: 40
     steps:

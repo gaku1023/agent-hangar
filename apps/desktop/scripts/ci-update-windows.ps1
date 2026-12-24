@@ -29,7 +29,9 @@ $Out = (Resolve-Path $Out).Path
 $work = Join-Path ([IO.Path]::GetTempPath()) ('hangar-update-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $port = 47180
-$health = 'http://127.0.0.1:4177/health'
+# アプリ本体の待ち受けの番号（上の $port は更新物を配る番号で、別のもの）。CI の手元の leg は、利用者の hangar（4177）とぶつからないよう HANGAR_PROBE_PORT で変える（probeport.rs。boot-probe の build だけが読む）。
+$appPort = if ($env:HANGAR_PROBE_PORT) { [int]$env:HANGAR_PROBE_PORT } else { 4177 }
+$health = "http://127.0.0.1:$appPort/health"
 $dir = Join-Path $env:LOCALAPPDATA 'Hangar'
 $bin = Join-Path $dir 'server\bin'
 $hangarHome = Join-Path $env:USERPROFILE '.agent-hangar'
@@ -67,7 +69,8 @@ function Build-Installer([string]$version, [string]$dest) {
   $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $password
   try {
     Push-Location $root
-    npm run tauri -w apps/desktop -- build --bundles nsis --target $Target --config $conf | Out-Host
+    # HANGAR_PROBE_PORT を読ませるため、試験の feature を立てる（配布の build は立てない）。
+    npm run tauri -w apps/desktop -- build --bundles nsis --target $Target --config $conf --features boot-probe | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "版 $version の build が終了コード $LASTEXITCODE で終わった" }
   } finally {
     Pop-Location
@@ -124,7 +127,7 @@ try {
   while ((Get-Date) -lt $deadline -and -not ((Test-Path $serveLog) -and (Get-Content $serveLog -Raw) -match 'listening on')) { Start-Sleep -Milliseconds 200 }
   if (-not ((Get-Content $serveLog -Raw) -match 'listening on')) { throw 'マニフェストを配る HTTP が起動しない' }
 
-  if (Get-Health) { throw '版 A を起動する前から 4177 が応えている' }
+  if (Get-Health) { throw "版 A を起動する前から $appPort が応えている" }
   if (Get-Shell) { throw '版 A を入れる前からアプリ本体が動いている' }
   $p = Start-Process -FilePath $setupA -ArgumentList '/S' -Wait -PassThru
   if ($p.ExitCode -ne 0) { throw "版 A のインストーラが終了コード $($p.ExitCode) で終わった" }
@@ -162,7 +165,7 @@ try {
       $h = Get-Health
       if ($h -and $h.version -eq $versionA -and -not $sawA) {
         $sawA = $true
-        $serverA = (Get-NetTCPConnection -LocalPort 4177 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess
+        $serverA = (Get-NetTCPConnection -LocalPort $appPort -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess
         "版 A のサーバーが応えた（pid ${serverA}）"
       }
       if ($h -and $h.version -eq $versionB) { break }
@@ -175,6 +178,14 @@ try {
   if (Test-Path $desktopLog) { Get-Content $desktopLog -Tail 60 }
   '--- serve.log ---'
   Get-Content $serveLog
+  if (-not ($h -and $h.version -eq $versionB)) {
+    # 版 B が起き直さなかったときの手がかり。インストーラが残っているか、入れた exe の版、入れた先で動いているもの。
+    '--- 版 B を待ち切れなかったときの様子 ---'
+    Get-CimInstance Win32_Process -Filter "Name LIKE '%-installer.exe'" -ErrorAction SilentlyContinue | ForEach-Object { "インストーラ: pid $($_.ProcessId) session $($_.SessionId) $($_.CommandLine)" }
+    Get-ChildItem $dir -Filter *.exe -ErrorAction SilentlyContinue | ForEach-Object { "exe: $($_.Name) $($_.VersionInfo.ProductVersion) $($_.LastWriteTime.ToString('o'))" }
+    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -like "$dir\*" } | ForEach-Object { "動いている: pid $($_.ProcessId) session $($_.SessionId) $($_.Name)" }
+    Get-NetTCPConnection -LocalPort $appPort -State Listen -ErrorAction SilentlyContinue | ForEach-Object { "待ち受け: $appPort pid $($_.OwningProcess)" }
+  }
   if (-not $sawA) { throw '版 A のサーバーが応えなかった' }
   if (-not ($h -and $h.version -eq $versionB)) { throw "更新のあと $health が版 $versionB を名乗らなかった（最後の答え: $($h | ConvertTo-Json -Compress)）" }
   "起き直したアプリ本体のサーバーが版 $versionB を名乗った"
