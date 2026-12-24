@@ -178,6 +178,14 @@ try {
   if (Test-Path $desktopLog) { Get-Content $desktopLog -Tail 60 }
   '--- serve.log ---'
   Get-Content $serveLog
+  if (-not ($h -and $h.version -eq $versionB)) {
+    # 版 B が起き直さなかったときの手がかり。インストーラが残っているか、入れた exe の版、入れた先で動いているもの。
+    '--- 版 B を待ち切れなかったときの様子 ---'
+    Get-CimInstance Win32_Process -Filter "Name LIKE '%-installer.exe'" -ErrorAction SilentlyContinue | ForEach-Object { "インストーラ: pid $($_.ProcessId) session $($_.SessionId) $($_.CommandLine)" }
+    Get-ChildItem $dir -Filter *.exe -ErrorAction SilentlyContinue | ForEach-Object { "exe: $($_.Name) $($_.VersionInfo.ProductVersion) $($_.LastWriteTime.ToString('o'))" }
+    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -like "$dir\*" } | ForEach-Object { "動いている: pid $($_.ProcessId) session $($_.SessionId) $($_.Name)" }
+    Get-NetTCPConnection -LocalPort $appPort -State Listen -ErrorAction SilentlyContinue | ForEach-Object { "待ち受け: $appPort pid $($_.OwningProcess)" }
+  }
   if (-not $sawA) { throw '版 A のサーバーが応えなかった' }
   if (-not ($h -and $h.version -eq $versionB)) { throw "更新のあと $health が版 $versionB を名乗らなかった（最後の答え: $($h | ConvertTo-Json -Compress)）" }
   "起き直したアプリ本体のサーバーが版 $versionB を名乗った"

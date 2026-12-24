@@ -345,6 +345,9 @@ jobs:
           & (Join-Path $dir 'psmux.exe') -V
       # OS で結果が割れうる project のうち、desktop、cli、shared の試験をここで回す（server は windows-test）。windows-test が律速だったため。
       - run: npm test -- --project desktop --project cli --project shared --maxWorkers=4
+        # 手元の実行機はサービス（セッション 0）で動き、トーストの仕組みが無いので、トーストの履歴の試験だけ飛ばす（nsis-toasts.test.ts）。
+        env:
+          HANGAR_CI_NO_TOAST: ${{ matrix.where == 'self' && '1' || '' }}
       # 手元の実行機には CARGO_HOME と RUSTUP_HOME が無い。rust-toolchain は rustup が無ければ入れるが、入れた先を CARGO_HOME から PATH に足すので、先に決める。
       - name: 手元の実行機の Rust の置き場を決める
         if: matrix.where == 'self'
@@ -405,7 +408,7 @@ jobs:
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
       - uses: actions/upload-artifact@v7
         with:
-          name: Hangar-windows-x64-setup
+          name: Hangar-windows-x64-setup-${{ matrix.where }}
           path: ${{ steps.installer.outputs.setup }}
           if-no-files-found: error
           retention-days: 7
@@ -421,7 +424,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: boot-probe-windows
+          name: boot-probe-windows-${{ matrix.where }}
           path: ${{ runner.temp }}/boot-probe-windows
           if-no-files-found: warn
           retention-days: 7
@@ -511,7 +514,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: update-windows
+          name: update-windows-${{ matrix.where }}
           path: ${{ runner.temp }}/update-windows
           if-no-files-found: warn
           retention-days: 7
