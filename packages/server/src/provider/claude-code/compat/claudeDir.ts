@@ -14,12 +14,15 @@ import { splitDriftValue, type CompatSink, type Drift } from './types.ts';
  * remote-settings-consent.json、gh-pr-status-cache.json、feedback、uploads は 2.1.337 で現れた。
  * remote-settings-consent.json は組織の設定への同意で、remote-settings.json と同じくアカウントに結びつく。gh-pr-status-cache.json は PR の状態のキャッシュである。
  * feedback（下書き）と uploads（会話ごとの添付画像）は、共有の項目（LINKED_ENTRIES）に入れず、アカウントごとに持つと決めた。
+ * .credentials.json.sealed、.oauth_refresh.lock、.oauth_refresh.lock.owner、rm-guard、debug、cc-plugin-buddy は 2.1.358 で確かめた。
+ * 初めの 3 つは認証の退避と更新の錠で、アカウントに結びつく。rm-guard は rm の代わりに実行されるスクリプトの置き場なので、共有しない。
+ * debug と cc-plugin-buddy（組み込みプラグインのデータ）も、アカウントごとのままにする。
  */
 export const KNOWN_PER_ACCOUNT_ENTRIES: ReadonlySet<string> = new Set([
-  '.claude.json', '.credentials.json', '.last-cleanup', '.last-update-result.json', 'backups', 'cache', 'daemon', 'daemon.log',
-  'downloads', 'feedback', 'gh-pr-status-cache.json', 'ide', 'mcp-needs-auth-cache.json', 'policy-limits.json', 'policy-limits.json.signature.json', 'policy-limits.json.signature-iat.json', 'policy-limits.json.stamp.json',
+  '.claude.json', '.credentials.json', '.credentials.json.sealed', '.last-cleanup', '.last-update-result.json', '.oauth_refresh.lock', '.oauth_refresh.lock.owner',
+  'backups', 'cache', 'cc-plugin-buddy', 'daemon', 'daemon.log', 'debug', 'downloads', 'feedback', 'gh-pr-status-cache.json', 'ide', 'mcp-needs-auth-cache.json', 'policy-limits.json', 'policy-limits.json.signature.json', 'policy-limits.json.signature-iat.json', 'policy-limits.json.stamp.json',
   'remote-settings-consent.json', 'remote-settings.json', 'remote-settings.json.signature.json', 'remote-settings.json.signature-iat.json', 'remote-settings.json.synced-at',
-  'state', 'statsig', 'teams', 'telemetry', 'todos', 'uploads',
+  'rm-guard', 'state', 'statsig', 'teams', 'telemetry', 'todos', 'uploads',
 ]);
 /** Claude Code が作るものではないので見ない名前。 */
 const IGNORED: ReadonlySet<string> = new Set(['.DS_Store']);

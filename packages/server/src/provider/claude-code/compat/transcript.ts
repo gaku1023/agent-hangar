@@ -9,9 +9,12 @@ import { isRec, splitDriftValue, versionOfRecord, type CompatSink, type Drift } 
 // session-owner は 2.1.319 で現れた、会話の所有者（accountUuid、organizationUuid）と sessionId だけを持つ行で、meta として残す。
 // api-request-route と data-flow-records は 2.1.337 で現れた、会話の本文ではない記録の行で、meta として残す。
 // api-request-route は API の経路（provider、credential、sessionId）、data-flow-records はプラグインのフックや Remote Control の接続の記録（records、snapshot）である。
+// derived-from と data-flow-incomplete は 2.1.358 で現れた、会話の本文ではない記録の行で、meta として残す。
+// derived-from は派生元の会話（sessions の id と via）、data-flow-incomplete は sessionId と、行によって数値の codes を持つ。
 // continued-in は、会話が裏のプロセスへ移ったとき（2.1.333 の ←）に元の本文の末尾に書かれる行で、meta として残したうえで、移った先の ID（continuedInSessionId）を読む。
 // 索引はそれを見て、元の行を移った先の ID へつなぎ替える（indexer/continuedIn.ts）。ID が無ければ欠けとしてずれにする。
 // api-request、api-request-blob、api-request-shape は 2.1.300 で現れた API の要求の記録で、正規化で捨てる（DROPPED_LINE_TYPES）。
+// call-started は 2.1.358 で現れたツールの呼び出しの開始の記録で、同じ入力が tool_use にあるので、これも正規化で捨てる。
 
 /** 正規化が中身を読む行の種類。 */
 export const KNOWN_LINE_TYPES: ReadonlySet<string> = new Set(['user', 'assistant', 'system', 'attachment']);
@@ -21,7 +24,7 @@ export const KNOWN_META_TYPES: ReadonlySet<string> = new Set([
   'queue-operation', 'file-history-snapshot', 'file-history-delta', 'relocated', 'worktree-state', 'bridge-session',
   'cost-state', 'frame-link', 'started', 'history-suppression', 'failed', 'result', 'artifact-autoreact-ledger',
   'artifact-comment-monitor', 'fork-context-ref', 'continued-in', 'summary', 'isolation-latch', 'tools-used', 'session-owner',
-  'api-request-route', 'data-flow-records',
+  'api-request-route', 'data-flow-records', 'derived-from', 'data-flow-incomplete',
 ]);
 /** system の行の種類。turn_duration はターンの終わりの印として読む（live/aside.ts）。 */
 export const KNOWN_SYSTEM_SUBTYPES: ReadonlySet<string> = new Set([
