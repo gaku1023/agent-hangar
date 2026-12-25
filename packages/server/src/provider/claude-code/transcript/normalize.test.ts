@@ -129,6 +129,9 @@ describe('normalizeRecord', () => {
       expect(normalizeRecord({ type, sessionId: 'aaaa', version: '2.1.300', timestamp: base.timestamp }, 0, null), type).toEqual([]);
     }
   });
+  it('ツールの呼び出しの開始の記録（2.1.358 で現れた call-started の行）は、同じ入力が tool_use にあるので捨てる', () => {
+    expect(normalizeRecord({ type: 'call-started', sessionId: 'aaaa', timestamp: base.timestamp, toolUseId: 't', name: 'Bash', input: { command: 'ls' } }, 0, null)).toEqual([]);
+  });
   it('オブジェクトでなければ空', () => {
     expect(normalizeRecord('x', 0, null)).toEqual([]);
     expect(normalizeRecord(null, 0, null)).toEqual([]);

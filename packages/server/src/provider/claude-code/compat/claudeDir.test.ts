@@ -73,6 +73,14 @@ describe('claudeDirDrifts', () => {
     for (const n of ['remote-settings-consent.json', 'gh-pr-status-cache.json', 'feedback', 'uploads']) expect(isClaudeDirDrift(`entry=${n}`), n).toBe(false);
     expect(isClaudeDirDrift('entry=rn1.txt')).toBe(true);
   });
+  it('認証の退避と錠、rm-guard、debug、cc-plugin-buddy（2.1.358 で現れた）はアカウントごとに持つ項目として知っている', () => {
+    const dir = path.join(tmp, 'second');
+    fs.mkdirSync(dir);
+    const names = ['.credentials.json.sealed', '.oauth_refresh.lock', '.oauth_refresh.lock.owner', 'cc-plugin-buddy', 'debug', 'rm-guard'];
+    for (const n of names) fs.mkdirSync(path.join(dir, n));
+    expect(claudeDirDrifts(dir)).toEqual([]);
+    for (const n of names) expect(isClaudeDirDrift(`entry=${n}`), n).toBe(false);
+  });
   it('共有の項目やアカウントごとの項目を手で退避したコピー（<名前>.bak…）は見ない', () => {
     const dir = path.join(tmp, 'second');
     fs.mkdirSync(dir);

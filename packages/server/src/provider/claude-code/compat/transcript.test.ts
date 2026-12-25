@@ -54,6 +54,16 @@ describe('transcriptDrifts', () => {
     expect(isTranscriptDrift('type=api-request-route')).toBe(false);
     expect(isTranscriptDrift('type=data-flow-records')).toBe(false);
   });
+  it('derived-from と data-flow-incomplete（2.1.358 で現れた、派生元の会話とデータの流れの記録）は meta として知っている', () => {
+    expect(transcriptDrifts({ type: 'derived-from', v: 1, sessionId: 's', sessions: [{ type: 'claude_code_session', id: 'a', via: 'compact' }] })).toEqual([]);
+    expect(transcriptDrifts({ type: 'data-flow-incomplete', v: 1, sessionId: 's', codes: [9, 4] })).toEqual([]);
+    expect(isTranscriptDrift('type=derived-from')).toBe(false);
+    expect(isTranscriptDrift('type=data-flow-incomplete')).toBe(false);
+  });
+  it('call-started（2.1.358 で現れた、ツールの呼び出しの開始の記録）は捨てる種類として知っている', () => {
+    expect(transcriptDrifts({ type: 'call-started', sessionId: 's', toolUseId: 't', name: 'Bash', input: {} })).toEqual([]);
+    expect(isTranscriptDrift('type=call-started')).toBe(false);
+  });
   it('api-request 系の行（2.1.300 で現れた、API の要求の記録）は捨てる種類として知っている', () => {
     for (const type of ['api-request', 'api-request-blob', 'api-request-shape']) {
       expect(transcriptDrifts({ type, sessionId: 's' }), type).toEqual([]);

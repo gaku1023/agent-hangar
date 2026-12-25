@@ -11,8 +11,9 @@ const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 /**
  * 中身を読まず、イベントも作らずに捨てる行の種類。
  * api-request 系は 2.1.300 で現れた、API に送った要求の記録である。1 行が 10〜90KB あり、会話の本文は別の行にあるので、meta として持ち回さない。
+ * call-started は 2.1.358 で現れた、ツールの呼び出しの開始の記録である。名前と入力は assistant の行の tool_use と同じなので、二重に持たない。
  */
-export const DROPPED_LINE_TYPES: ReadonlySet<string> = new Set(['api-request', 'api-request-blob', 'api-request-shape']);
+export const DROPPED_LINE_TYPES: ReadonlySet<string> = new Set(['api-request', 'api-request-blob', 'api-request-shape', 'call-started']);
 
 // RecordFacts は agent/types.ts にある（どのエージェントの束も同じ形で渡す）。ここからも引けるようにしておく。
 export type { RecordFacts } from '../../../agent/types.ts';
