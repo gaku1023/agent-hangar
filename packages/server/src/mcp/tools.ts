@@ -113,7 +113,7 @@ export type ToolDeps = {
   /** notify_user の未読の数を、作業中ならターンの終わりまで保留に任せるか（live/unreadHold.ts）。保留が動いているサーバだけが立てる。無ければその場で積む。 */
   holdUnread?: boolean;
   /** hook から到着した許可の確認の保管先（sessions/permissionAsks.ts）。無ければ許可の確認は読まない。 */
-  permissionAsks?: { put(providerSessionId: string, ask: PermissionAskDto, now: number): void };
+  permissionAsks?: { put(providerSessionId: string, ask: PermissionAskDto, now: number): void; settle?(providerSessionId: string, done: { tool: string; input?: string }, now: number): void };
   /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。無ければ待ちを開けず、スクリプトはすぐ抜ける。 */
   hookDecisions?: Pick<HookDecisions, 'open' | 'wait' | 'closeTool'>;
   /** 仮に進めた質問の記録（asks/held.ts）。「あとで決める」が選ばれたとき（PostToolUse の hook）に書く。無ければ記録しない。 */

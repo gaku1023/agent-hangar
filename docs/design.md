@@ -2887,6 +2887,7 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
 - 確認が複数並ぶとき（2.1.357）、題の行の右端に並びの数（「1 of 4」）が付く。題は並びの数を除いてから比べる（`titleKey`）。
   同じ右端に、報告の案内（「ctrl+x r to report unwanted prompt」）が付くこともあり、これも除く（`TITLE_RIGHT_RE`、2026-12-24）。
   親の質問（AskUserQuestion）が待っている間に子エージェントの許可が割り込むと、登録は質問のまま、画面はツールの確認になる。画面に題と罫線のあるツールの確認が出ているときは、質問の登録を当てない（`pendingAskFrom`）。
+  下の罫線と問いの間に許可を求める理由（「│ Claude requested permissions to edit … is a sensitive file.」など）が挟まると、本体と題は読まない。このときも出どころは枠の 1 行目から読み（`Dialog.fromAgent`）、親の登録を当てずに、理由を含む画面の枠の文字で見せて答えさせる（2.1.358、2026-12-26）。
   PDF の Read は罫線の間が `Read(パス · pages 1-4)` になるので、この形のページの範囲だけをパスから外す（`READ_PAGES_RE`）。
 - 利用者の設定の `PermissionRequest` の hook が先に決定を返したときは、そちらが効き、hangar の待ちは登録が待ちを抜けて閉じる。
 - 本物の claude を偽の API で動かす試験（`launch/hookWait.real.test.ts`）が、allow、No、質問の答え、画面で先に答えたときの待ちの閉じ方を確かめる。claude と tmux が無い環境では飛ばす。
@@ -3471,6 +3472,7 @@ Claude Code が AskUserQuestion にどの値を書くかは版で変わりうる
 hook はサーバのローカルに預け（`sessions/permissionAsks.ts`、DB にも同期にも載せない）、登録の読み直しのたびに入力待ちの登録へ `permission`（`{ tool, input, description }`）として足す。
 `input` は命令、ファイルのパス、URL などの短い形で、Bash は命令の全文（2000 字まで）、`description` は Claude が書いた説明である。
 待ちに入ったのを見た後に待ちを抜けたら忘れる。hook が登録より先に受信したときは、待ちに入るまで 30 秒まで残す。
+答えが済んだ確認（質問の `PostToolUse`、hook の答えがスクリプトに渡ったとき）は、待ちが続いていても 2 秒後に忘れる（`settle`）。子エージェントの許可が同時に待っていると、登録は待ちを抜けず、済んだ質問の中身が残るためである。
 許可でない待ち（`waitingFor` が `other`）には足さず、許可の待ちを見た後にそこへ移ったら忘れる。
 許可した直後に Claude Code が別のダイアログ（既定の許可モードを尋ねるものなど）を出すと、登録は `waiting` のまま `waitingFor` だけが替わるので、待ちを抜けるのを待つと前の命令が残るためである。
 問いの待ち（`question`）には AskUserQuestion の確認だけを足す。

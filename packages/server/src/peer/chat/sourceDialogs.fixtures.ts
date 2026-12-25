@@ -161,3 +161,35 @@ ${'╌'.repeat(198)}
 
  tab to amend · ctrl+x ctrl+k twice to stop background agents · esc to cancel
 `;
+
+/**
+ * 子エージェント worker の Bash の許可（実機、Claude Code 2.1.358、psmux、Windows、幅 120）。
+ * 下の罫線と問いの間に、許可を求める理由（保護されたファイル、シンボリックリンクの行き先）の縦線の塊が挟まる。
+ * 済んだ親の AskUserQuestion の登録が残っているときに出ていた。パスと命令は置き換えた。
+ */
+export const AGENT_BASH_SENSITIVE = `
+● The dashboard is ready.
+
+${SOLID}
+ Bash command · from the worker agent
+ Look at the list in the saved output
+
+${RULE}
+ │ F="C:/Users/dev/.claude-2/projects/D--work/tool-results/out.txt"
+ │ ; grep -E "^--- list" "$F" | cut -c1-200; date
+${RULE}
+
+ │ Claude requested permissions to edit
+ │ C:\\Users\\dev\\.claude\\projects\\D--work\\tool-results\\out.txt which
+ │ is a sensitive file.
+ │ C:/Users/dev/.claude-2/projects/D--work/tool-results/out.txt
+ │ resolves through a symlink to
+ │ C:\\Users\\dev\\.claude\\projects\\D--work\\tool-results\\out.txt,
+ │ which is outside the allowed working directories.
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No
+
+ tab to amend · ctrl+x r to report unwanted prompt · esc to cancel
+`;

@@ -6,7 +6,7 @@ import { readPermissionHook } from '../../provider/claude-code/hooks/permission.
 import { ChatView, pendingAskFrom, UNANSWERABLE_RECHECK_MS } from './hostView.ts';
 import { REAL_MANY_MULTI_TAB1 } from './questionDialogs.real.fixtures.ts';
 import { MCP_WITH_ARGS } from './mcpDialogs.fixtures.ts';
-import { AGENT_EDIT, AGENT_LAUNCH_ESCALATED, AGENT_READ_NAS, AGENT_READ_PAGES_QUEUED, AGENT_READ_REPORT_HINT, BG_AGENT_BASH, BG_AGENT_BASH_ESCALATED, TEAM_AGENT_BASH } from './sourceDialogs.fixtures.ts';
+import { AGENT_BASH_SENSITIVE, AGENT_EDIT, AGENT_LAUNCH_ESCALATED, AGENT_READ_NAS, AGENT_READ_PAGES_QUEUED, AGENT_READ_REPORT_HINT, BG_AGENT_BASH, BG_AGENT_BASH_ESCALATED, TEAM_AGENT_BASH } from './sourceDialogs.fixtures.ts';
 import type { HostSession } from './hostTypes.ts';
 import { currentPendingAsk, peerAskId } from './tail.ts';
 import { createHash } from 'node:crypto';
@@ -872,6 +872,22 @@ describe('子エージェントの許可（題に出どころが付き、hook �
     const r = await createPeerAnswerer({ pane: () => pane, cwd: () => '/p', sleep: async () => {} }).answerAsk('r', { askId: 'x', ...p } as PeerChatAsk, ['1']);
     expect(r).toMatchObject({ ok: true });
     expect(sent).toEqual(['1']);
+  });
+
+  it('許可の理由の塊が挟まって本体を読めない子エージェントの確認にも、親の登録を当てず、画面の枠の文字で答えさせる（実機）', async () => {
+    for (const permission of [askPermission, { tool: 'Bash', input: 'npm test', description: null }, null]) {
+      const p = pendingAskFrom(session({ permission }), AGENT_BASH_SENSITIVE)!;
+      expect(p.answerable).toBeUndefined();
+      expect(p.tool).toBeUndefined();
+      expect(p.screen!.split('\n')[0]).toBe(' Bash command · from the worker agent');
+      // 許可を求める理由も見せる。
+      expect(p.screen).toContain('is a sensitive file.');
+      const sent: string[] = [];
+      const pane: AnswerPane = { capture: () => (sent.length > 0 ? '● done\n' : AGENT_BASH_SENSITIVE), sendKey: () => {}, sendText: (t) => { sent.push(t); } };
+      const r = await createPeerAnswerer({ pane: () => pane, cwd: () => '/p', sleep: async () => {} }).answerAsk('r', { askId: 'x', ...p } as PeerChatAsk, ['2']);
+      expect(r).toMatchObject({ ok: true, label: 'No' });
+      expect(sent).toEqual(['2']);
+    }
   });
 
   it('報告の案内は、並びの数とどちらの順で並んでも題と枠の文字から除く', () => {

@@ -111,7 +111,7 @@ export type AppDeps = {
    */
   digester?: Pick<LiveDigester, 'digest'>;
   /** hook から受信した許可の確認の預け先（sessions/permissionAsks.ts）。登録の読み直しが許可待ちの確認の中身として足す。無ければ預けない。 */
-  permissionAsks?: Pick<PermissionAsks, 'put'>;
+  permissionAsks?: Pick<PermissionAsks, 'put'> & Partial<Pick<PermissionAsks, 'settle'>>;
   /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。無ければ待ちを開けず、スクリプトはすぐ抜ける。 */
   hookDecisions?: Pick<HookDecisions, 'open' | 'wait' | 'closeTool'>;
   /** 「任せる」（利用者が離れている）の状態（asks/away.ts）。無ければ /api/away を出さない。 */

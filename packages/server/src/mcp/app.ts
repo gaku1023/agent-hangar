@@ -276,7 +276,10 @@ export function createMcpApp(given: ToolDeps & { token: string; asksOf?: AsksOf 
       if (a.kind === 'question') {
         applyQuestionHook(deps.db, id, a.hook, now);
         // 画面で先に答えられた（または取り消した）。PermissionRequest の hook はそのまま走り続けるので、待ちを閉じてスクリプトを抜けさせる。
-        if (a.hook.kind === 'answered') deps.hookDecisions?.closeTool(id, 'AskUserQuestion');
+        if (a.hook.kind === 'answered') {
+          deps.hookDecisions?.closeTool(id, 'AskUserQuestion');
+          deps.permissionAsks?.settle?.(a.hook.providerSessionId, { tool: 'AskUserQuestion' }, now);
+        }
       } else if (deps.permissionAsks) applyPermissionHook(deps.db, id, { providerSessionId: a.providerSessionId, ask: a.ask }, deps.permissionAsks, now);
     }
     // 許可の確認（Claude）には、答えを待つ id を返す。スクリプトは /decision でその答えを待つ。

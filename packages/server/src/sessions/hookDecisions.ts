@@ -103,12 +103,17 @@ export class HookDecisions {
   private delivered = new Set<string>();
   private readonly now: () => number;
   private readonly onOpen: () => void;
+  private readonly onDelivered: (d: HookDecisionInput) => void;
   private readonly changeListeners = new Set<() => void>();
 
-  /** onOpen は待ちを開けたときに呼ぶ。登録の読み直しを繰り上げさせる（PermissionAsks の onPut と同じ）。 */
-  constructor(o: { now?: () => number; onOpen?: () => void } = {}) {
+  /**
+   * onOpen は待ちを開けたときに呼ぶ。登録の読み直しを繰り上げさせる（PermissionAsks の onPut と同じ）。
+   * onDelivered は答えがスクリプトに渡ったときに呼ぶ。済んだ確認を忘れさせる（PermissionAsks の settle）。
+   */
+  constructor(o: { now?: () => number; onOpen?: () => void; onDelivered?: (d: HookDecisionInput) => void } = {}) {
     this.now = o.now ?? Date.now;
     this.onOpen = o.onOpen ?? (() => {});
+    this.onDelivered = o.onDelivered ?? (() => {});
   }
 
   /** hook の入力を待ちとして開き、スクリプトへ渡す id を返す。sessionId は hangar のセッションの id。 */
@@ -145,6 +150,7 @@ export class HookDecisions {
   private markDelivered(e: Entry): void {
     this.delivered.add(e.id);
     while (this.delivered.size > DELIVERED_KEEP) this.delivered.delete(this.delivered.values().next().value!);
+    this.onDelivered(e.d);
     this.drop(e);
   }
 

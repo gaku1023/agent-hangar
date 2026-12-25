@@ -207,6 +207,7 @@ export type Dialog = {
   /**
    * 子エージェントやワークフローの許可の確認（題の後ろに出どころが付く）か。
    * この確認は PermissionRequest の hook を通らないので、登録の許可の中身（親の hook）を当てない。
+   * 罫線で挟んだ本体が読めず title が null のときも、枠の 1 行目の出どころで立つ。
    */
   fromAgent: boolean;
   /**
@@ -613,7 +614,12 @@ export function parseDialog(screen: string): Dialog | null {
       ruled = aboveLines.slice(rt + 1, rb).join('\n');
     }
   }
-  const { title, fromAgent } = splitSource(ruled === null ? null : titleAbove(lines, Math.max(0, first.i - ABOVE_LINES) + top));
+  const source = splitSource(ruled === null ? null : titleAbove(lines, Math.max(0, first.i - ABOVE_LINES) + top));
+  const title = source.title;
+  const frame = screenBlockOf(orig, first.i, last.i);
+  // 本体が読めない確認（罫線と問いの間に、許可を求める理由の塊などが挟まる）でも、出どころだけは枠の 1 行目から読む。
+  // 見落とすと、子エージェントの確認に、登録にある親の別の確認を当ててしまう。
+  const fromAgent = source.fromAgent || (ruled === null && frame !== null && splitSource(titleKey(frame.split('\n')[0]!)).fromAgent);
   const headerLines = aboveLines.slice(Math.max(0, top - HEADER_WINDOW), top).filter((l) => l.trim() !== '');
   const body = rules.length >= 2 ? aboveLines.slice(Math.max(0, top - HEADER_WINDOW)) : aboveLines;
 
@@ -633,7 +639,7 @@ export function parseDialog(screen: string): Dialog | null {
     header: headerLines.join(' ').toLowerCase(),
     title,
     fromAgent,
-    screen: screenBlockOf(orig, first.i, last.i),
+    screen: frame,
     manyQuestions: step !== null,
     step,
     unanswered: chipLine && step ? questionTabs(chipLine).filter((t) => t.mark === '☐').length : 0,
