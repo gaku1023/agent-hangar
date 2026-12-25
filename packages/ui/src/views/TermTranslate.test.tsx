@@ -60,8 +60,11 @@ describe('TermTranslations', () => {
     expect(toggle().dataset.state).toBe('wait');
     expect(toggle().disabled).toBe(true);
     expect(api.translate).toHaveBeenCalledWith(A);
-    await act(async () => { wait.resolve('ビルドは 5 つのジョブすべてで通りました。'); await wait.promise; await new Promise((r) => setTimeout(r, 0)); });
-    expect(lines()[0]).toBe('⏺ ビルドは 5 つのジョブすべてで通りました。');
+    // 上書きは訳の到着の後に時計（kick(0)）で走る。試験の時計との順は決まらないので、書き換わるまで待つ。
+    await act(async () => {
+      wait.resolve('ビルドは 5 つのジョブすべてで通りました。');
+      await vi.waitFor(() => { expect(lines()[0]).toBe('⏺ ビルドは 5 つのジョブすべてで通りました。'); });
+    });
     expect(toggle().getAttribute('aria-pressed')).toBe('true');
     // xterm に押し下げを渡さない（tmux のマウスの操作や選択にならない）。
     const parent = vi.fn();
