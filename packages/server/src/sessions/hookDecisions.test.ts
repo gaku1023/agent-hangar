@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LiveSessionDto } from '@agent-hangar/shared';
-import { HookDecisions } from './hookDecisions.ts';
+import { HookDecisions, type HookDecisionInput } from './hookDecisions.ts';
 
 const live = (over: Partial<LiveSessionDto>): LiveSessionDto => ({ sessionId: 'u1', status: 'waiting', name: null, nameSource: null, cwd: '/w', pid: 1, ...over });
 const bash = { providerSessionId: 'u1', tool: 'Bash', input: 'npm test', toolInput: { command: 'npm test' }, suggestions: [] as unknown[] };
@@ -202,5 +202,21 @@ describe('HookDecisions: defer と hold（利用者が離れているとき）',
     expect(d.openAsks().map((e) => e.id)).toEqual([b]);
     d.closeSession('s2');
     expect(n).toBe(3);
+  });
+});
+
+describe('HookDecisions の onDelivered', () => {
+  it('答えがスクリプトに渡ったときだけ、その確認を知らせる', async () => {
+    const got: HookDecisionInput[] = [];
+    const h = new HookDecisions({ onDelivered: (d) => { got.push(d); } });
+    const d: HookDecisionInput = { providerSessionId: 'u1', tool: 'AskUserQuestion', input: '', toolInput: { questions: [{ question: 'Which?' }] }, suggestions: [] };
+    const id = h.open('s1', d);
+    h.decideId(id, { kind: 'defer' });
+    expect(got).toEqual([]);
+    expect((await h.wait('s1', id, 10)).t).toBe('answer');
+    expect(got).toEqual([d]);
+    h.open('s1', d);
+    h.closeSession('s1');
+    expect(got).toEqual([d]);
   });
 });

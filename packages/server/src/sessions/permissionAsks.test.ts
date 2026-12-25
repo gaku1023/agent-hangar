@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LiveSessionDto } from '@agent-hangar/shared';
 import { openDb } from '../db/open.ts';
 import { ensureSession } from '../indexer/write.ts';
-import { applyPermissionHook, PERMISSION_ASK_TTL_MS, PermissionAsks } from './permissionAsks.ts';
+import { applyPermissionHook, PERMISSION_ASK_TTL_MS, PERMISSION_SETTLE_MS, PermissionAsks } from './permissionAsks.ts';
 
 const ask = { tool: 'Bash', input: 'npm test', description: null };
 const live = (status: LiveSessionDto['status'], over: Partial<LiveSessionDto> = {}): LiveSessionDto => ({ sessionId: 'u1', status, name: null, nameSource: null, cwd: '/w', pid: 1, ...over });
@@ -68,6 +68,30 @@ describe('PermissionAsks', () => {
     a.apply([live('waiting')], 100);
     a.put('u1', { tool: 'Write', input: '/w/a.ts', description: null }, 150);
     expect(a.apply([live('waiting')], 200)[0]?.permission?.tool).toBe('Write');
+  });
+
+  it('答えが済んだ確認は、別の確認で待ちが続いていても、間を置いて忘れる', () => {
+    const a = new PermissionAsks();
+    const q = { tool: 'AskUserQuestion', input: '', description: null };
+    const w = [live('waiting', { waitingFor: 'permission' })];
+    a.put('u1', q, 0);
+    a.apply(w, 100);
+    a.settle('u1', q, 1000);
+    // 登録が待ちを抜けるまでの間は、中身の無い待ちを見せない。
+    expect(a.apply(w, 1000 + PERMISSION_SETTLE_MS - 1)[0]?.permission).toEqual(q);
+    expect(a.apply(w, 1000 + PERMISSION_SETTLE_MS)[0]?.permission).toBeUndefined();
+  });
+
+  it('済んだ確認と違う中身は忘れない。済んだ後に預けた同じ中身も忘れない', () => {
+    const a = new PermissionAsks();
+    const w = [live('waiting', { waitingFor: 'permission' })];
+    a.put('u1', ask, 0);
+    a.settle('u1', { tool: 'AskUserQuestion' }, 10);
+    a.settle('u1', { tool: 'Bash', input: 'ls' }, 10);
+    expect(a.apply(w, 10 + PERMISSION_SETTLE_MS)[0]?.permission).toEqual(ask);
+    a.settle('u1', ask, 5000);
+    a.put('u1', ask, 5100);
+    expect(a.apply(w, 5000 + 2 * PERMISSION_SETTLE_MS)[0]?.permission).toEqual(ask);
   });
 
   it('預けたら onPut を呼ぶ。登録の読み直しを待たずに、許可の中身を足させるためである', () => {

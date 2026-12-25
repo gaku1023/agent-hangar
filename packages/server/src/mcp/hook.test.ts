@@ -2,12 +2,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { LiveSessionDto } from '@agent-hangar/shared';
 import { openDb, type Db } from '../db/open.ts';
 import { ensureSession } from '../indexer/write.ts';
 import { claudeAsks } from '../provider/claude-code/hooks/asks.ts';
 import { issueMcpSecret } from '../runs/secrets.ts';
 import { HookDecisions } from '../sessions/hookDecisions.ts';
-import { PermissionAsks } from '../sessions/permissionAsks.ts';
+import { PERMISSION_SETTLE_MS, PermissionAsks } from '../sessions/permissionAsks.ts';
 import { createMcpApp } from './app.ts';
 import { agentsOf } from '../agent/agents.ts';
 import { upsertShared } from '../db/shared.ts';
@@ -144,6 +145,15 @@ describe('hook の受け口：答えの待ち（PermissionRequest の同期の h
     const { id } = (await (await post(secret, uq)).json()) as { id: string };
     await post(secret, { ...pre, hook_event_name: 'PostToolUse' });
     expect(await (await decision(secret, { id, waitMs: 20 })).json()).toEqual({ t: 'gone' });
+  });
+
+  it('問いが済んだら（PostToolUse）、別の確認で待ちが続いていても、預けた問いを忘れさせる', async () => {
+    const secret = issueMcpSecret(db, sid, 1);
+    await post(secret, { session_id: 'u1', hook_event_name: 'PermissionRequest', tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: '色は？' }] } });
+    const w: LiveSessionDto[] = [{ sessionId: 'u1', status: 'waiting', waitingFor: 'permission', name: null, nameSource: null, cwd: '/w', pid: 1 }];
+    expect(asks.apply(w, Date.now())[0]?.permission?.tool).toBe('AskUserQuestion');
+    await post(secret, { ...pre, hook_event_name: 'PostToolUse' });
+    expect(asks.apply(w, Date.now() + PERMISSION_SETTLE_MS)[0]?.permission).toBeUndefined();
   });
 
   it('hook の会話がそのセッションのものでなければ待ちを開けない（204）', async () => {

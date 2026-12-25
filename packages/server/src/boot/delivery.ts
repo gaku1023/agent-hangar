@@ -82,7 +82,7 @@ export function bootDelivery(home: Pick<HomeParts, 'home' | 'db' | 'device' | 'c
   // 到着したら、登録の読み直しを待たずに足させる（待機中の読み直しは間が空く）。
   const permissionAsks = new PermissionAsks(() => live.kick(0));
   // 同期の hook が答えを待つ表。登録が許可の待ちを抜けたり、会話が一覧から消えたりしたら、待ちを閉じる。
-  const hookDecisions = new HookDecisions({ onOpen: () => live.kick(0) });
+  const hookDecisions = new HookDecisions({ onOpen: () => live.kick(0), onDelivered: (d) => { permissionAsks.settle(d.providerSessionId, d, Date.now()); } });
   const held = new HeldAsks({ db, deviceId: home.device.id, language: home.language, contextOf: heldContextOf(db), broadcast: (h) => { publisher.broadcast({ type: 'held.changed', held: h }); } });
   // 点灯・消灯は 2 台で共有する（live/awayShare.ts）。AwayState が先にできるので、書き手は後から差す。
   let awayShare: AwayShare | null = null;
