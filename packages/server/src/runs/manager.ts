@@ -233,7 +233,7 @@ export class RunManager {
   private loginWatches = new Map<string, () => void>();
   /** アカウントの切り替えで再開する会話（hangar の id）。次の起動で、会話の持ち主の問いに答える監視を付ける。 */
   private accountMoves = new Set<string>();
-  /** 会話の持ち主の問い（runs/sessionOwner.ts）に答える監視。 */
+  /** 会話の持ち主の問い（runs/sessionOwner.ts）の監視。 */
   private ownerWatches = new Map<string, () => void>();
   /** Claude の driver。attach のような Claude にしか無い起動方法に、直に使う。 */
   private readonly claude: ClaudeDriver;
@@ -724,7 +724,8 @@ export class RunManager {
     if (agent === DEFAULT_AGENT) {
       this.watchTrust(runId, o.sessionId, o.cwd, tmuxName, panes);
       this.watchLoginEnter(runId, o.sessionId, tmuxName, panes);
-      if (this.accountMoves.delete(o.sessionId)) this.watchOwner(runId, o.sessionId, tmuxName, panes);
+      const chosen = this.accountMoves.delete(o.sessionId);
+      if (o.kind !== 'start') this.watchOwner(runId, o.sessionId, tmuxName, panes, chosen);
     }
     this.emit('runStarted', result);
     return result;
@@ -802,15 +803,17 @@ export class RunManager {
   /**
    * アカウントを切り替えて再開すると、Claude Code（2.1.336 以降）は会話の前に「This session belongs to another account」で止まる。
    * 切り替えは利用者が hangar の確認で選んだので、同じ ID のまま続ける選択肢を、無ければ写して続ける選択肢を選ぶ（runs/sessionOwner.ts）。
+   * ふつうの再開（別の PC から移した会話を違うアカウントで開くときなど）でも同じ問いが出る。そのときは answer を false にし、答えは利用者に任せて、写した結果だけを追う。
    * 写すと会話は新しい ID の本文で続く。claude の登録（この run の pid）の sessionId が変わったら、会話の行をその ID へつなぎ替える（indexer/continuedIn.ts）。
    */
-  private watchOwner(runId: string, sessionId: string, tmuxName: string, panes: PaneOps): void {
+  private watchOwner(runId: string, sessionId: string, tmuxName: string, panes: PaneOps, answer: boolean): void {
     if (this.ownerWatches.has(runId)) return;
     const s = this.db.prepare('select provider_session_id from sessions where id = ?').get(sessionId) as { provider_session_id: string } | undefined;
     if (!s) return;
     const from = s.provider_session_id;
     const pidOf = this.db.prepare('select pid from runs where id = ?');
     const stop = watchSessionOwner({
+      answer,
       capture: () => panes.capture(tmuxName),
       keys: (keys) => {
         try { for (const k of keys) panes.sendKey(tmuxName, k); } catch (e) { console.error('[runs] could not answer the session owner question', e instanceof Error ? e.message : e); }
