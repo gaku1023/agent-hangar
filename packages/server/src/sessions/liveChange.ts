@@ -32,6 +32,9 @@ export function createLiveChangeHandler(deps: LiveChangeDeps): { prime(live: rea
   // 裏だけが動いていた（aside）会話。登録の status は busy のままなので、本体が動き出したことは liveStatus の差では分からない。
   let asideIds = new Set<string>();
   const asideOf = (live: readonly LiveSessionDto[]): Set<string> => new Set(live.filter((l) => turnPhaseOf(l) === 'aside').map((l) => l.sessionId));
+  // 作業中だが本文に動きが無い（noTurn）会話。休み中の自動圧縮かもしれないので、動きが見えるまで動き出しとは数えない。
+  let noTurnIds = new Set<string>();
+  const noTurnOf = (live: readonly LiveSessionDto[]): Set<string> => new Set(live.filter((l) => l.noTurn).map((l) => l.sessionId));
   // 会話ごとのエージェント。抜けた会話の行も引けるように、前の一覧の分も持つ。agent の無い行は Claude である。
   let agentOf = new Map<string, string>();
   const noteAgents = (live: readonly LiveSessionDto[]): void => {
@@ -46,6 +49,7 @@ export function createLiveChangeHandler(deps: LiveChangeDeps): { prime(live: rea
       // 起動のときに動いていた会話の動きも覚えておく。
       liveStatus = new Map(live.map((l) => [l.sessionId, l.status]));
       asideIds = asideOf(live);
+      noTurnIds = noTurnOf(live);
     },
     onChange(live) {
       hub.broadcast({ type: 'live.update', live });
@@ -72,19 +76,24 @@ export function createLiveChangeHandler(deps: LiveChangeDeps): { prime(live: rea
       // UI は live.update から動きしか直せないので、印の付いたものだけ行ごと配り直す。
       const at = Date.now();
       const asideNow = asideOf(live);
+      const noTurnNow = noTurnOf(live);
       // 裏だけの間から、本体の作業中か入力待ちへ移った会話。休みへ移ったものは、裏が終わっただけなので動き出しではない。
-      const fromAside = new Set(live.filter((l) => asideIds.has(l.sessionId) && !asideNow.has(l.sessionId) && l.status !== 'idle').map((l) => l.sessionId));
-      for (const providerSessionId of new Set([...statusChanged(liveStatus, live), ...fromAside])) {
+      const fromAside = new Set(live.filter((l) => asideIds.has(l.sessionId) && !asideNow.has(l.sessionId) && !noTurnNow.has(l.sessionId) && l.status !== 'idle').map((l) => l.sessionId));
+      // 本文に動きが無い間から、動きが見えた会話。裏のサブエージェントだけになったものも、間にターンがあったので数える。
+      // 裏のシェルだけ（shell）へ移ったものは、圧縮が終わって元に戻っただけなので数えない。
+      const fromNoTurn = new Set(live.filter((l) => noTurnIds.has(l.sessionId) && !noTurnNow.has(l.sessionId) && l.status !== 'idle' && !l.aside?.shell).map((l) => l.sessionId));
+      for (const providerSessionId of new Set([...statusChanged(liveStatus, live), ...fromAside, ...fromNoTurn])) {
         const sessionId = sessionIdOf(providerSessionId);
         if (!sessionId) continue;
         // 動きが変わったら、休みの数え直しにする。
         deps.resetPark(sessionId);
         // 休みか裏だけの間から動き出したら覚える。状態を付けた後なら、知らせを止めない（wake.ts）。
-        if (liveStatus.get(providerSessionId) === 'idle' || fromAside.has(providerSessionId)) noteWake(db, sessionId, at);
+        if ((liveStatus.get(providerSessionId) === 'idle' && !noTurnNow.has(providerSessionId)) || fromAside.has(providerSessionId) || fromNoTurn.has(providerSessionId)) noteWake(db, sessionId, at);
         if (getSessionState(db, sessionId)?.status) touchRow(db, 'sessions', sessionId);
       }
       liveStatus = new Map(live.map((l) => [l.sessionId, l.status]));
       asideIds = asideNow;
+      noTurnIds = noTurnNow;
       // 実行中の数はどのプロジェクトでも変わりうるので、全部を名指しする。組むのは配る層で、受け手がいなければ組まない。
       for (const p of db.prepare('select id from projects where deleted_at is null').all() as { id: string }[]) touchRow(db, 'projects', p.id);
       deps.linkRegistry(live);

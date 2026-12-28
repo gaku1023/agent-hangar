@@ -325,12 +325,13 @@ function relive(sessions: Record<string, SessionDto>, live: LiveSessionDto[]): R
     const status = l?.status ?? null;
     const name = l?.nameSource === 'user' && l.name && !isBranchTitle(l.name) ? l.name : s.name;
     const aside = l?.aside ?? null;
+    const noTurn = l?.noTurn === true;
     // 何を待っているかと許可の中身も、登録の反映なので引き直す。使用制限は実行中のときだけ意味を持つので、終わったら外す。
     const waitingFor = l?.waitingFor ?? null;
     const permission = l?.permission ?? null;
     const limit = status === null ? null : s.limit ?? null;
-    const same = status === s.live && name === s.name && sameAside(aside, s.liveAside) && waitingFor === (s.waitingFor ?? null) && samePermission(permission, s.permission ?? null) && limit === (s.limit ?? null);
-    out[id] = same ? s : { ...s, live: status, name, liveAside: aside, waitingFor, permission, limit };
+    const same = status === s.live && name === s.name && sameAside(aside, s.liveAside) && noTurn === s.liveNoTurn && waitingFor === (s.waitingFor ?? null) && samePermission(permission, s.permission ?? null) && limit === (s.limit ?? null);
+    out[id] = same ? s : { ...s, live: status, name, liveAside: aside, liveNoTurn: noTurn, waitingFor, permission, limit };
   }
   return out;
 }
@@ -707,6 +708,7 @@ export function outsideOpenOf(store: Store, session: SessionDto): 'attach' | 'ad
  * Paused にして、サイドバーから一旦外すセッションか（2026-10-31 の利用者の決定）。
  * Done と Archived は止めて終了に数える（parked）が、Paused は戻ってくる会話なので止めず、監視（CI の待ちなど）を生かしたまま外すだけにする。
  * 裏の作業だけが動いているもの（asideOf）は、登録の status が busy でも休みと同じに外す（2026-12-28）。残した監視そのものだからである。
+ * 作業中でも本文に動きが無いもの（liveNoTurn、Claude Code の休み中の自動圧縮）も外したままにする。待っていた結果ではないからである。
  * 本体が作業中のもの、付けた後に動き出して問いで待っているもの（quietLive が waiting のまま返す）、未読のあるものは載せる。動き出した結果を見落とさないためである。
  */
 function tucked(s: SessionDto): boolean {
@@ -716,7 +718,7 @@ function tucked(s: SessionDto): boolean {
   if ((s.snoozedAt ?? null) !== null) return true;
   if (s.state?.status !== 'paused' || (s.unread?.count ?? 0) > 0) return false;
   const live = quietLive(liveWithLimit(s.live, s.limit), s.state.status, s.woke);
-  return live !== 'waiting' && (live !== 'busy' || asideOf(live, s.liveAside) !== null);
+  return live !== 'waiting' && (live !== 'busy' || s.liveNoTurn || asideOf(live, s.liveAside) !== null);
 }
 
 /**

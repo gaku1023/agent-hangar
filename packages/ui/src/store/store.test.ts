@@ -82,6 +82,14 @@ describe('store', () => {
     s = applyServerEvent(s, { type: 'live.update', live: [] });
     expect(s.sessions.s1).toMatchObject({ live: null, liveAside: null, waitingFor: null, permission: null, limit: null });
   });
+  it('live.update は、本文に動きが無い印（休み中の自動圧縮）も引き直す', () => {
+    let s = applyBootstrap(initialStore(), boot);
+    const base = { sessionId: 'u1', status: 'busy' as const, name: null, nameSource: null, cwd: '/x', pid: 1 };
+    s = applyServerEvent(s, { type: 'live.update', live: [{ ...base, noTurn: true }] });
+    expect(s.sessions.s1?.liveNoTurn).toBe(true);
+    s = applyServerEvent(s, { type: 'live.update', live: [base] });
+    expect(s.sessions.s1?.liveNoTurn).toBe(false);
+  });
   it('live.update は何を待っているかと、求めている許可の中身も引き直す。終われば使用制限も外す', () => {
     let s = applyBootstrap(initialStore(), boot);
     const base = { sessionId: 'u1', status: 'waiting' as const, name: null, nameSource: null, cwd: '/x', pid: 1 };

@@ -28,6 +28,11 @@ describe('Paused の会話をサイドバーから外す', () => {
     expect(shows({ live: 'waiting', woke: true, liveAside: SHELL })).toBe(true);
     expect(shows({ live: 'busy', liveAside: SHELL, unread: { count: 1, latest: 'CI が完了', at: NOW } as SessionDto['unread'] })).toBe(true);
   });
+  it('休み中の自動圧縮（作業中だが本文に動きが無い）では戻さない。Paused でなければ載せる', () => {
+    expect(shows({ live: 'busy', liveNoTurn: true })).toBe(false);
+    expect(shows({ live: 'busy', liveNoTurn: false })).toBe(true);
+    expect(shows({ live: 'busy', liveNoTurn: true }, null)).toBe(true);
+  });
   it('Paused でない会話は、裏だけでも載せる', () => {
     expect(shows({ live: 'busy', liveAside: SHELL }, null)).toBe(true);
   });

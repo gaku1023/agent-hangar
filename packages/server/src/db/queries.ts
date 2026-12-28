@@ -445,6 +445,7 @@ function toSessionDto(db: Db, r: SessionRow, liveMap: Map<string, LiveSessionDto
     hasTranscript: r.has_transcript === 1,
     live: live?.status ?? null,
     liveAside: live?.aside ?? null,
+    liveNoTurn: live?.noTurn === true,
     summary,
     stats,
     lock: locks.get(r.id)?.dto ?? null,
