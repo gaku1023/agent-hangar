@@ -488,7 +488,7 @@ const NO_USAGE: UsageDto = { fiveHour: null, sevenDay: null, updatedAt: null };
  * サーバは常にメインのアカウントを返すので、一覧が空なのは、まだ一覧が到着していない間だけである。その間は切り替えを出さず、計器は空にする。
  * 使用率は accounts.update だけで到着する。
  */
-function headerAccount(state: State, store: Store, now: number): { account: HeaderAccountProps; usage: UsageProps } {
+export function headerAccount(state: State, store: Store, now: number): { account: HeaderAccountProps; usage: UsageProps } {
   const t = translatorOf(store);
   if (accountList(store).length === 0) {
     const u = usageAt(currentAccount(store)?.usage ?? NO_USAGE, now);

@@ -1027,6 +1027,30 @@ describe('presentNewSession', () => {
     it('currentId が一覧に無ければ、最初のアカウントがいまのアカウントになる', () => {
       expect(presentNewSession(open, { ...storeWith(), accounts: { ...accountsFixture, currentId: 'gone' } }, NOW)!.accounts!.currentId).toBe('primary');
     });
+    describe('開いている会話から開いたとき（ヘッダに出ているアカウントを初めの選択にする）', () => {
+      const on = (id: string) => ({ ...open, screen: { name: 'session' as const, id } });
+      const withSessions = (accounts = accountsFixture, over: Partial<Store> = {}): Store => ({ ...storeWith(), sessions: { s9: session('s9', {}), c1: session('c1', { provider: 'codex' }) }, accounts, ...over });
+      it('会話のアカウントを渡す。いまのアカウントの印は動かさない', () => {
+        const p = presentNewSession(on('s9'), withSessions(), NOW)!;
+        expect(p.accounts!.currentId).toBe('a1');
+        expect(p.accounts!.list.map((a) => [a.id, a.current])).toEqual([['primary', true], ['a1', false]]);
+      });
+      it('会話のアカウントが未ログインなら、いまのアカウントにする', () => {
+        const out = { ...accountsFixture, accounts: accountsFixture.accounts.map((a) => (a.id === 'a1' ? { ...a, auth: { ...a.auth!, loggedIn: false } } : a)) };
+        expect(presentNewSession(on('s9'), withSessions(out), NOW)!.accounts!.currentId).toBe('primary');
+      });
+      it('Codex の会話では Codex の組だけを会話のアカウントにし、Claude の組はいまのアカウントのまま', () => {
+        const p = presentNewSession(on('c1'), withSessions(codexAccountsFixture), NOW)!;
+        expect(p.codexAccounts!.currentId).toBe('cw');
+        expect(p.accounts!.currentId).toBe('primary');
+      });
+      it('ほかの PC の会話では、同じ名前のアカウントを渡す。この PC に無い名前なら、いまのアカウントにする', () => {
+        const lock: SessionLockDto = { deviceId: 'dev-b', deviceName: 'win', runId: 'r1', heartbeatAt: NOW - 60_000, stale: false };
+        const peer = (account: string) => withSessions(accountsFixture, { sessions: { p1: session('p1', { lock, remoteOnly: true, transcriptMtime: null }) }, peerChat: { p1: { ...emptySlice('v1'), phase: 'live', account } } });
+        expect(presentNewSession(on('p1'), peer('大学'), NOW)!.accounts!.currentId).toBe('a1');
+        expect(presentNewSession(on('p1'), peer('研究室'), NOW)!.accounts!.currentId).toBe('primary');
+      });
+    });
     it('Codex のアカウントは別の組で、2 件以上のときだけ渡す（Claude の組とは混ぜない）', () => {
       expect(presentNewSession(open, { ...storeWith(), accounts: accountsFixture }, NOW)!.codexAccounts).toBeNull();
       const p = presentNewSession(open, { ...storeWith(), accounts: codexAccountsFixture }, NOW)!;
