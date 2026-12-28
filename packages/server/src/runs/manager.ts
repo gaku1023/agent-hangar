@@ -425,7 +425,7 @@ export class RunManager {
    * 前の PC のパスは、この PC のプロジェクトの場所に読み替える。共有の行の sessions.cwd は書き換えない。
    * プロジェクトに属する会話で、この PC に場所が無いときは、起動する前に場所が無いと断る。
    * プロジェクトに属さない会話は今までどおり sessions.cwd を使い、無ければ precheck が断る。
-   * ここではフォルダを作らない。ほかの PC のクイックセッションの quick-sessions/<元のフォルダ名> は、起動の確かめ（precheck）が通ってから作る。
+   * ここではフォルダを作らない。ほかの PC のクイックセッションの quick-sessions の下のフォルダは、起動の確かめ（precheck）が通ってから作る。
    */
   private cwdFor(s: SessionRow): ResumeTarget {
     const local = resumeTarget(this.db, this.deps.deviceId, s);

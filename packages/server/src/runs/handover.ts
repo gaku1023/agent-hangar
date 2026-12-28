@@ -5,7 +5,7 @@ import type { Db } from '../db/open.ts';
 import { sessionLock } from '../db/queries.ts';
 import { readGitHint } from '../git/hint.ts';
 import { EDIT_TOOLS } from '../indexer/write.ts';
-import { scratchPlacesOf } from '../projects/scratch.ts';
+import { scratchPlacesOf, scratchStamp } from '../projects/scratch.ts';
 import { pinnedProjectOf } from '../sessions/move.ts';
 
 /**
@@ -120,6 +120,18 @@ export function scratchFolderName(segment: string | undefined): string | null {
 }
 
 /**
+ * 利用者がクイックセッションへ移した会話の、quick-sessions の下のフォルダ名。会話を始めた日時（無ければ会話の id）にする。
+ * cwd は元のプロジェクトのパスのままなので、名前には使わない。会話ごとに決まるので、2 回目の再開も同じフォルダになる。
+ * クイックセッションへ移していない会話は null。
+ */
+function movedToQuickName(db: Db, sessionId: string): string | null {
+  const pin = pinnedProjectOf(db, sessionId);
+  if (pin === null || !db.prepare('select 1 from projects where id = ? and is_scratch = 1').get(pin)) return null;
+  const s = db.prepare('select started_at from sessions where id = ?').get(sessionId) as { started_at: number | null } | undefined;
+  return s?.started_at == null ? scratchFolderName(sessionId) : scratchStamp(new Date(s.started_at));
+}
+
+/**
  * 消していないプロジェクトのうち、どれかの PC の場所が cwd を含むもの。深い場所のものから順に返す（同じプロジェクトは 1 度だけ）。
  * 深さは、そのプロジェクトの場所のうち cwd を含むものの段の数である。
  */
@@ -154,7 +166,8 @@ function baseProjectOf(db: Db, selfDeviceId: string, s: { id?: string; cwd: stri
  * 再開とフォークの作業ディレクトリ。
  * 前の cwd（sessions.cwd）がこの PC にあれば、そのまま使う（前のディレクトリ ~/.agent-hangar/scratch の下の会話も）。
  * cwd がどれかの PC のクイックセッションのディレクトリ（quick-sessions と前の scratch）の下にあれば、この PC の quick-sessions/<元のフォルダ名> にする。
- * 決めるのは cwd で、所属がクイックセッションかどうかでは分けない。ほかのプロジェクトへ移した会話も、クイックセッションへ移した普通の会話もあるからである。
+ * ほかのプロジェクトへ移した会話でも同じで、所属では分けない。
+ * 利用者がクイックセッションへ移した普通の会話は、この PC の quick-sessions/<始めた日時> にする（movedToQuickName）。元のプロジェクトの場所がこの PC にあっても使わない。
  * 元のフォルダ名はディレクトリの直下の段で、下位のフォルダで動いていた会話も同じフォルダにまとめる。
  * 無ければ起動する前に作る（createsFolder）。ここでは作らない。確認の 1 枚の見積もりにも使うからである。
  * cwd がディレクトリそのもの（直下の段が無い）か、名前を決められなければ null（場所が無い）にする。
@@ -172,9 +185,10 @@ export function resumeTarget(db: Db, selfDeviceId: string, s: { id?: string; cwd
   if (!s.project_id) return null;
   const places = quickPlaces(db);
   const quickRel = relativeToAnyRoot(places, s.cwd);
-  if (quickRel) {
+  const movedName = quickRel || s.id === undefined ? null : movedToQuickName(db, s.id);
+  if (quickRel || movedName) {
     const root = hereScratchRoot(db, selfDeviceId);
-    const name = scratchFolderName(quickRel[0]);
+    const name = quickRel ? scratchFolderName(quickRel[0]) : movedName;
     if (!root || !name) return null;
     const p = path.join(root, name);
     return { path: p, createsFolder: !isDirectory(p) };
@@ -239,7 +253,7 @@ function prevPathOf(db: Db, sessionId: string, prev: DeviceRef | null, s: { cwd:
   const last = lastCwdOn(db, sessionId, prev.id);
   if (last && root && relativeSegments(root, last)) return last;
   if (prev.id === s.home_device) return s.cwd;
-  return prevQuickPath(db, prev.id, s.cwd) ?? root ?? s.cwd;
+  return prevQuickPath(db, prev.id, sessionId, s.cwd) ?? root ?? s.cwd;
 }
 
 /** その PC のクイックセッションのディレクトリ（消していないもの）。行が無ければ null。フォルダの有無は見ない（ほかの PC のパスである）。 */
@@ -251,14 +265,13 @@ function deviceScratchRoot(db: Db, deviceId: string): string | null {
 }
 
 /**
- * cwd がどれかの PC のクイックセッションのディレクトリの下なら、前の PC のディレクトリの下の会話のフォルダ（resumeTarget と同じ、ディレクトリの直下の段）を返す。
+ * cwd がどれかの PC のクイックセッションのディレクトリの下か、利用者がクイックセッションへ移した会話なら、前の PC のディレクトリの下の会話のフォルダ（resumeTarget と同じ名前）を返す。
  * ディレクトリそのものは会話の cwd ではないので、コピーの末尾の cwd が無いとき（opencode の会話、前の PC がターンを残さなかった run）でも、ディレクトリに倒さない。
- * 前の PC のパスの形（Windows か、それ以外か）の区切りで継ぐ。ディレクトリの下でない、名前を決められない、前の PC にディレクトリの行が無いときは null。
+ * 前の PC のパスの形（Windows か、それ以外か）の区切りで継ぐ。どちらでもない、名前を決められない、前の PC にディレクトリの行が無いときは null。
  */
-function prevQuickPath(db: Db, deviceId: string, cwd: string): string | null {
+function prevQuickPath(db: Db, deviceId: string, sessionId: string, cwd: string): string | null {
   const rel = relativeToAnyRoot(quickPlaces(db), cwd);
-  if (!rel) return null;
-  const name = scratchFolderName(rel[0]);
+  const name = rel ? scratchFolderName(rel[0]) : movedToQuickName(db, sessionId);
   const root = deviceScratchRoot(db, deviceId);
   if (!name || !root) return null;
   return isWindowsPath(root) ? path.win32.join(root, name) : path.posix.join(root, name);
