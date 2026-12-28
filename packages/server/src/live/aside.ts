@@ -28,6 +28,8 @@ const QUIET_NOTICE = /report was delivered to you as a message|has not reported 
  * - 主線の最後のターンが終わっている（turn_duration の後に、指示、知らせ、返答、手が無い）。
  * - その終わりが、動きが最後に変わった時刻（statusAt）より後である。新しい指示を送った直後は、指示がまだ索引に載っていないことがある。
  * - 終わってから ASIDE_SETTLE_MS 経っている。
+ * 2 つ目だけを満たさないものには、本文に動きが無い印（noTurn）を付ける。Claude Code は休み中に自動で圧縮し（idleCompaction、2.1.358 で確認）、
+ * その約 30 秒の間は登録を busy にするが、本文には終わるまで何も書かない。Paused の会話を動き出したと見誤らないために使う（sessions/liveChange.ts と UI の tucked）。
  * 状態は busy のまま変えない。引き取りの断りと停止の確認は作業中として働き続ける。
  * 自動の停止だけは、Done・Archived を付けた会話の裏だけを休みと同じに扱って止める（sessions/park.ts の resting、2026-11-26）。
  */
@@ -54,7 +56,8 @@ export class AsideReader {
     if (!sessionId) return l;
     const end = this.turnEndedAt(sessionId);
     if (end === null || now - end < ASIDE_SETTLE_MS) return l;
-    if (l.statusAt !== undefined && end < l.statusAt) return l;
+    // 終わりより後に作業中になったのに、本文に動きが無い。休み中の自動圧縮か、新しい指示が索引に載る前である。どちらかはまだ決められないので、裏だけとはせず、印だけを付ける。
+    if (l.statusAt !== undefined && end < l.statusAt) return { ...l, noTurn: true };
     const agents = this.digester.digest(sessionId).agents.filter((a) => a.state === 'running').length;
     return { ...l, aside: { shell: false, agents } };
   }

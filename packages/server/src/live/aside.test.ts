@@ -59,9 +59,20 @@ describe('裏だけ動いている（サブエージェント）', () => {
     await index(launchAndEnd());
     expect(read([busy()], END + ASIDE_SETTLE_MS - 1)).toEqual([busy()]);
   });
-  it('作業中になったのがターンの終わりより後なら付けない（新しい指示が索引にまだ載っていない）', async () => {
+  it('作業中になったのがターンの終わりより後なら裏だけとはせず、本文に動きが無い印を付ける（休み中の自動圧縮か、指示が索引にまだ載っていない）', async () => {
     await index(launchAndEnd());
-    expect(read([busy({ statusAt: END + 500 })], END + 10_000)).toEqual([busy({ statusAt: END + 500 })]);
+    const l = busy({ statusAt: END + 500 });
+    expect(read([l], END + 10_000)).toEqual([{ ...l, noTurn: true }]);
+  });
+  it('圧縮の記録が書かれても、本文に動きが無い印は外さない。指示、知らせ、返答が載ったら外す', async () => {
+    const l = busy({ statusAt: at(60) });
+    const compacted = [{ ...system(90, 'compact_boundary'), content: 'Conversation compacted' }, { ...user(90, 'This session is being continued from a previous conversation.'), isCompactSummary: true }, { ...system(90, 'informational'), content: 'Compacted while idle' }];
+    await index([...launchAndEnd(), ...compacted]);
+    expect(read([l], at(91))).toEqual([{ ...l, noTurn: true }]);
+    for (const next of [user(92, '次はこれ'), notify(92, 'aaa1'), say(92, '続けます')]) {
+      await index([...launchAndEnd(), ...compacted, next]);
+      expect(read([l], at(95))).toEqual([l]);
+    }
   });
   it('ターンの終わりの後に新しい指示、知らせ、返答があれば付けない', async () => {
     for (const next of [user(12, '次はこれ'), notify(12, 'aaa1'), say(12, '続けます')]) {

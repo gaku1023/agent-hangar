@@ -164,6 +164,40 @@ describe('実行中の一覧の変化', () => {
     expect(upserts().at(-1)!.session.woke).toBe(true);
   });
 
+  it('休みから作業中になっても、本文に動きが無い間（休み中の自動圧縮）は woke を立てない。動きが見えたら立てる', () => {
+    setSessionState(db, 'd', alpha, { status: 'paused', note: 'CI を待つ', setBy: 'conversation' });
+    publisher.flush();
+    live = [entry('idle')];
+    const h = handler();
+    change(h, [entry('busy', { noTurn: true })]);
+    expect(upserts().at(-1)!.session).toMatchObject({ live: 'busy', liveNoTurn: true, woke: false });
+    change(h, [entry('idle')]);
+    expect(upserts().at(-1)!.session).toMatchObject({ live: 'idle', liveNoTurn: false, woke: false });
+    // 監視の終わりで動き出した。最初の読み取りでは、本文にまだ載っていない。
+    change(h, [entry('busy', { noTurn: true })]);
+    change(h, [entry('busy')]);
+    expect(upserts().at(-1)!.session).toMatchObject({ liveNoTurn: false, woke: true });
+  });
+
+  it('本文に動きが無い間から、問いの待ちか裏だけへ移ったときも woke を立てる', () => {
+    for (const next of [entry('waiting', { waitingFor: 'question' }), entry('busy', { aside: { shell: false, agents: 1 } })]) {
+      setSessionState(db, 'd', alpha, { status: 'paused', note: 'CI を待つ', setBy: 'conversation', now: Date.now() });
+      live = [entry('busy', { noTurn: true })];
+      const h = handler();
+      change(h, [next]);
+      expect(getSession(db, live, alpha)!.woke).toBe(true);
+    }
+  });
+
+  it('裏のシェルを残したまま休み中の自動圧縮が挟まっても、woke を立てない', () => {
+    setSessionState(db, 'd', alpha, { status: 'paused', note: 'CI を待つ', setBy: 'conversation' });
+    live = [entry('busy', { aside: { shell: true, agents: 0 } })];
+    const h = handler();
+    change(h, [entry('busy', { noTurn: true })]);
+    change(h, [entry('busy', { aside: { shell: true, agents: 0 } })]);
+    expect(getSession(db, live, alpha)!.woke).toBe(false);
+  });
+
   it('起動のときに裏だけだった会話も prime で覚え、本体が動き出したら woke を立てる', () => {
     setSessionState(db, 'd', alpha, { status: 'paused', note: 'CI を待つ', setBy: 'conversation' });
     live = [entry('busy', { aside: { shell: true, agents: 0 } })];

@@ -37,12 +37,14 @@ export type SessionSummaryDto = { title: string; oneLiner: string; body: string;
  * procStart はそのプロセスの起動時刻（UTC の ps の lstart の書式）。pid の使い回しを見分けるのに使う。古い Claude は書かない。
  * entrypoint は claude を起動したもの。ターミナルの CLI は cli、VS Code の拡張は claude-vscode になる。
  * aside は、本体は入力を受け付けていて、裏の作業だけが動いていることの印（LiveAsideDto）。無ければ付かない。
+ * noTurn は、作業中なのに、前のターンが終わってから本文に指示、知らせ、返答が無いことの印（server の live/aside.ts）。無ければ付かない。
+ * Claude Code が休み中に自動で圧縮している間（idleCompaction、約 30 秒）がこれに当たる。新しいターンの始まりにも、本文が索引に載るまでの一瞬だけ付く。
  * statusAt は動きが最後に変わった時刻（登録の statusUpdatedAt、ミリ秒）。裏だけかを決めるのに使う（server の live/aside.ts）。古い Claude は書かない。
  * address は SendMessage の宛先（ListAgents の名前）。名前が重なるときだけ `名前 [ref]` にする。名前の無い登録には付かない。
  * agent は Claude Code 以外のエージェントの行にだけ付く（opencode は serve の出来事の流れから組む。server の provider/opencode/live.ts）。Claude の行には付けないので、無ければ Claude Code である。
  * opencode の行の pid は serve の pid である。
  */
-export type LiveSessionDto = { sessionId: string; status: LiveStatus; name: string | null; nameSource: string | null; cwd: string; pid: number; address?: string; background?: { jobId: string }; procStart?: string; entrypoint?: string; aside?: LiveAsideDto; statusAt?: number; waitingFor?: WaitKind; permission?: PermissionAskDto; agent?: Exclude<AgentKind, 'claude-code'>; /** 統括の会話にだけ付く印（settings の orchestrator.sessionId と同じ会話）。ほかには鍵ごと付けない。 */ role?: import('./orchestrator.ts').SessionRole };
+export type LiveSessionDto = { sessionId: string; status: LiveStatus; name: string | null; nameSource: string | null; cwd: string; pid: number; address?: string; background?: { jobId: string }; procStart?: string; entrypoint?: string; aside?: LiveAsideDto; noTurn?: true; statusAt?: number; waitingFor?: WaitKind; permission?: PermissionAskDto; agent?: Exclude<AgentKind, 'claude-code'>; /** 統括の会話にだけ付く印（settings の orchestrator.sessionId と同じ会話）。ほかには鍵ごと付けない。 */ role?: import('./orchestrator.ts').SessionRole };
 /**
  * 入力待ちが何を待っているか（登録の waitingFor を shared の waitKindOf で読み替えたもの）。
  * permission はツールの許可（Bash の確認など）、question は入力（MCP の入力など）、other はダイアログや知らない値である。
@@ -139,13 +141,14 @@ export type SessionActivityDto = { tool: string; summary: string; question: stri
  * stoppedByStatus は、区切りを付けたので hangar が Claude を止め、その印がまだ残っていること。
  * woke は、状態（Done・Archived・Paused）を付けた後に、この PC のサーバが休みか裏だけの間から動き出すのを見たこと（server の sessions/wake.ts）。真なら知らせを止めない（shared の quietLive）。ローカルの記録で、サーバを再起動すると偽に戻る。古いサーバは返さないので、読む側は偽として読む。
  * liveAside は登録の aside をコピーしたもの（LiveSessionDto）で、無ければ null である。
+ * liveNoTurn は登録の noTurn をコピーしたもの（LiveSessionDto）。古いサーバは返さないので、読む側は偽として読む。
  * activity は実行中のときだけ値を持ち、実行中でなければ null である。
  * waitingFor と permission は登録の同じ欄をコピーしたもので、入力待ちの間だけ付く（LiveSessionDto）。
  * limit は使用制限で止まっていることで、実行中のときだけ値を持つ（SessionLimitDto）。
  * lastTurnAt は最後の入力・返答の時刻（ローカルの統計）で、終わった会話の見出しの「終了」に使う。統計の無い会話は null。
  * provider は会話を動かすエージェントで、一覧とサイドバーのアイコンを決める（agentIcons.ts）。古いサーバは opencode を知らないので、読む側は agentIconKindOf で読む。
  */
-export type SessionDto = { id: string; provider: AgentKind; providerSessionId: string; projectId: string | null; name: string | null; cwd: string; firstPrompt: string | null; aiTitle: string | null; startedAt: number | null; lastActivityAt: number | null; lastTurnAt: number | null; hasTranscript: boolean; live: LiveStatus | null; summary: SessionSummaryDto | null; stats: SessionStatsDto; fromScratch: boolean; lock: SessionLockDto | null; remoteOnly: boolean; transcriptMtime: number | null; activity: SessionActivityDto | null; state: SessionStateDto | null; parked: boolean; stoppedByStatus: boolean; woke: boolean; liveAside: LiveAsideDto | null; waitingFor: WaitKind | null; permission: PermissionAskDto | null; limit: SessionLimitDto | null;
+export type SessionDto = { id: string; provider: AgentKind; providerSessionId: string; projectId: string | null; name: string | null; cwd: string; firstPrompt: string | null; aiTitle: string | null; startedAt: number | null; lastActivityAt: number | null; lastTurnAt: number | null; hasTranscript: boolean; live: LiveStatus | null; summary: SessionSummaryDto | null; stats: SessionStatsDto; fromScratch: boolean; lock: SessionLockDto | null; remoteOnly: boolean; transcriptMtime: number | null; activity: SessionActivityDto | null; state: SessionStateDto | null; parked: boolean; stoppedByStatus: boolean; woke: boolean; liveAside: LiveAsideDto | null; liveNoTurn?: boolean; waitingFor: WaitKind | null; permission: PermissionAskDto | null; limit: SessionLimitDto | null;
   /** 中断（SessionInterruptDto）。ステータスの無いセッションで、最後の run が lost で終わったときだけ値を持つ。 */
   interrupted: SessionInterruptDto | null;
   /** 同じファイルを別のセッションと編集していること（SessionOverlapDto）。実行中のときだけ値を持つ。 */
