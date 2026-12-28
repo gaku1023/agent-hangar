@@ -145,7 +145,36 @@ export function continueOwnerCopy(db: Db, file: TranscriptFile, reader: Pick<Tra
   })();
 }
 
-function rememberAlias(db: Db, provider: AgentKind, aliasId: string, sessionId: string): void {
+/**
+ * 移る前の ID で誤って作られた、本文の無い行を片付ける。件数を返す。
+ * 0.26.1 までの版は、ほかの PC のつなぎ替えを同期で受け取っても元の ID を別名に覚えず、history.jsonl に残る元の ID から別の行を作っていた。
+ * 先に、行に属する移る前の本文から、覚えていない別名を補う。
+ * 行の ID（provider_session_id）は変えない。変えると、前の版の PC が history.jsonl から同じ行をまた作る。
+ * run、名前、ピン、移した先、削除の印のどれかがある行は残す。
+ */
+export function dropMovedGhosts(db: Db, deviceId: string): number {
+  const old = stmt(db, `select t.path, s.id from transcript_files t join sessions s on s.id = t.session_id
+    where t.agent = 'claude-code' and t.agent_id is null and s.provider = 'claude-code' and s.deleted_at is null and instr(t.path, s.provider_session_id) = 0`).all() as { path: string; id: string }[];
+  return db.transaction(() => {
+    for (const f of old) {
+      const id = /([0-9a-f-]{36})\.jsonl$/.exec(f.path)?.[1];
+      if (id && aliasedSessionRow(db, id, 'claude-code') === undefined) rememberAlias(db, 'claude-code', id, f.id);
+    }
+    const ghosts = stmt(db, `select s.id from provider_session_aliases a
+      join sessions s on s.provider = a.provider and s.provider_session_id = a.alias_id and s.id <> a.session_id and s.deleted_at is null
+      join sessions t on t.id = a.session_id and t.deleted_at is null
+      where not exists (select 1 from transcript_files f where f.session_id = s.id)
+        and not exists (select 1 from agent_events e where e.session_id = s.id)
+        and not exists (select 1 from runs r where r.session_id = s.id)
+        and not exists (select 1 from session_notes n where n.session_id = s.id and n.deleted_at is null and n.name is not null)
+        and not exists (select 1 from session_states x where x.session_id = s.id and (x.pinned_at is not null or x.project_id is not null or x.trashed_at is not null))`).all() as { id: string }[];
+    for (const g of ghosts) softDeleteShared(db, 'sessions', g.id, deviceId);
+    return ghosts.length;
+  })();
+}
+
+/** 会話の元の ID（aliasId）を、行（sessionId）の別名として覚える。同期でつなぎ替えを受け取った PC も呼ぶ（sync/apply.ts）。 */
+export function rememberAlias(db: Db, provider: AgentKind, aliasId: string, sessionId: string): void {
   stmt(db, `insert into provider_session_aliases (provider, alias_id, session_id, created_at) values (?,?,?,?)
     on conflict(provider, alias_id) do update set session_id = excluded.session_id`).run(provider, aliasId, sessionId, Date.now());
 }

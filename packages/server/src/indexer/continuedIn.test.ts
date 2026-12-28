@@ -10,7 +10,7 @@ import type { TranscriptFile } from '../agent/types.ts';
 import { indexFile } from '../../test/claudeIndex.ts';
 import { openFsBody, readFilePage } from '../transcript/filePage.ts';
 import { normalizeRecord } from '../provider/claude-code/transcript/normalize.ts';
-import { reindexMovedOnce } from './continuedIn.ts';
+import { dropMovedGhosts, reindexMovedOnce } from './continuedIn.ts';
 import { forgetTranscriptFile } from './indexFile.ts';
 import { ensureSession, findSession } from './write.ts';
 
@@ -302,6 +302,26 @@ describe('別のアカウントへの写し', () => {
     indexFile(db, a, { deviceId: DEV });
     indexFile(db, b, { deviceId: DEV });
     expect(texts(sid)).toEqual(ALL);
+  });
+
+  it('移る前の ID で作られた本文の無い行を片付け、もう作らない。利用者の情報がある行は残す', () => {
+    const a = fileOf(A); const b = fileOf(B);
+    write(a, source());
+    const sid = indexFile(db, a, { deviceId: DEV }).sessionId;
+    write(b, copy('acct-2'));
+    indexFile(db, b, { deviceId: DEV });
+    // 別名を覚えない前の版の PC が、history.jsonl から元の ID の行を作った。
+    db.prepare('delete from provider_session_aliases').run();
+    const ghost = ensureSession(db, A, CWD, 'dev-2');
+    expect(ghost).not.toBe(sid);
+    setSessionName(db, DEV, ghost, '名前を付けた');
+    expect(dropMovedGhosts(db, DEV)).toBe(0);
+    db.prepare('delete from session_notes').run();
+    expect(dropMovedGhosts(db, DEV)).toBe(1);
+    expect(liveRows()).toEqual([{ id: sid, provider_session_id: B }]);
+    expect(db.prepare('select provider_session_id p from sessions where id = ?').get(ghost)).toEqual({ p: A });
+    expect(ensureSession(db, A, CWD, DEV)).toBe(sid);
+    expect(dropMovedGhosts(db, DEV)).toBe(0);
   });
 
   it('同じアカウントの写し（/branch）は、別の会話のままにする', () => {
