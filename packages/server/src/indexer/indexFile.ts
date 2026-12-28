@@ -3,7 +3,7 @@ import type { Db } from '../db/open.ts';
 import type { TranscriptFile, TranscriptFiles } from '../agent/types.ts';
 import { stmt } from './statements.ts';
 import { deleteIndexed, sessionRow, skipWrite, writeBatch, type ProcessStartOf, type SessionRow } from './write.ts';
-import { continueOwnerCopy, continueSession, dropSupersededMain, isSupersededMain } from './continuedIn.ts';
+import { continueOwnerCopy, continueSession, dropSupersededMain, earlierMainOf, isEarlierPart, isSupersededMain } from './continuedIn.ts';
 
 // 本文をファイルに持つエージェント（Claude）の索引。どこまで読んだか（transcript_files）を持ち、続きを driver に読ませて indexer/write.ts で書く。
 // ファイルを読んで束にするのは driver の側（TranscriptFiles.read、Claude は provider/claude-code/transcript/batch.ts）である。
@@ -138,16 +138,24 @@ export function indexFile(db: Db, file: TranscriptFile, opts: IndexFileOptions):
   if (known && file.agentId === null && isSupersededMain(db, { sessionId: known.id, providerSessionId: file.sessionId, provider: opts.reader.agent, remote })) {
     let dropped = false;
     db.transaction(() => {
-      dropped = dropSupersededMain(db, known.id, file.path);
+      // 新しい本文の前の部分として積んだ行は残す。
+      if (!isEarlierPart(db, known.id, file.path)) {
+        dropped = dropSupersededMain(db, known.id, file.path);
+        // 索引から外れていた元の本文が戻ったときは、新しい本文を読み直させ、前の部分を足す。
+        if (!tf && !dropped) stmt(db, 'update transcript_files set indexer_version = 0 where session_id = ? and agent_id is null').run(known.id);
+      }
       record(known.id, stat.size);
     })();
     return { sessionId: known.id, providerSessionId: file.sessionId, appended: 0, changed: dropped, badLines: 0, artifactIds: [], skipped: false };
   }
   const from = tf && sameVersion ? tf.indexed_bytes : 0;
-  const batch = opts.reader.read(file, from);
+  const batch = opts.reader.read(file, from, known ? { earlierOf: (id) => (id === file.sessionId ? null : earlierMainOf(db, known.id, id)) } : undefined);
   let written = { sessionId: '', appended: 0, artifactIds: [] as string[] };
   let rekeyed = continued;
+  // 前の部分の使用量は、この本文を出どころとして積む。元の本文を出どころとする分が残っていれば、二重になるので消す。
+  const earlierPaths = new Set(batch.records.flatMap((r) => (r.locator.kind === 'file' && r.locator.path !== file.path ? [r.locator.path] : [])));
   const run = db.transaction(() => {
+    if (known) for (const p of earlierPaths) stmt(db, 'delete from usage_daily where session_id = ? and file_path = ?').run(known.id, p);
     written = writeBatch(db, batch, { deviceId: opts.deviceId, remote, cwdFallback: opts.cwdFallback, processStartOf: opts.processStartOf, origin: file.path, sessionId: tf?.session_id ?? known?.id });
     // continued-in を読んだら、行を移った先の ID へつなぎ替え、この本文から積んだ主線を外す。行を書くのは本文の持ち主の PC だけである。
     const to = file.agentId === null && !remote ? [...batch.records].reverse().find((r) => r.facts.continuedIn)?.facts.continuedIn : undefined;

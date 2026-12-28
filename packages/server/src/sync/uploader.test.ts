@@ -536,6 +536,26 @@ describe('TranscriptUploader の取り残しの走査', () => {
     up.stop();
   });
 
+  it('別の ID の本文へ移った会話の、移る前の本文とその子は積まない。前の版が残した控えは外す', async () => {
+    const old = '99999999-9999-4999-8999-999999999999';
+    write(path.join(projDir(), `${old}.jsonl`), `${'x'.repeat(500)}\n`);
+    write(path.join(projDir(), old, 'subagents', 'agent-old1.jsonl'), '{"s":1}\n');
+    addIndexed(mainFile(), UUID, null);
+    addIndexed(path.join(projDir(), `${old}.jsonl`), UUID, null);
+    addIndexed(path.join(projDir(), old, 'subagents', 'agent-old1.jsonl'), UUID, 'old1');
+    const skip = (k: string, message: string) => db.prepare('insert into sync_state (key, value) values (?, ?)').run(`skipped:${k}`, JSON.stringify({ sha: 'x', size: 1, status: 400, message, at: Date.now() }));
+    skip(`transcripts/dev-a/${UUID}/subagents/agent-old1.jsonl.gz`, '{"error":"invalid key"}');
+    skip('transcripts/dev-a/other.jsonl.gz', 'too large');
+    const up = make();
+    expect(up.pendingSweep()).toBe(1);
+    expect(up.sweep()).toBe(1);
+    await up.idle();
+    expect(await storedKeys()).toEqual([MAIN_KEY]);
+    expect(up.skippedUploads().map((r) => r.message)).toEqual(['too large']);
+    expect(up.sweep()).toBe(0);
+    up.stop();
+  });
+
   it('消したセッションの本文は走査で検出しない', async () => {
     // 数える側は論理削除を見ていたが、検出する側が見ていなかった。
     // 見ないと、利用者が消したセッションの本文がそのままクラウドへ上がる。

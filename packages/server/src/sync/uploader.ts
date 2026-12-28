@@ -112,6 +112,8 @@ const agentIdOfKey = (key: string): string | null => /\/subagents\/agent-([0-9a-
 const escapeLike = (s: string): string => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 const SKIP_PREFIX = 'skipped:';
+/** forgetMovedSkips を済ませたことの印（sync_state）。 */
+const MOVED_SKIPS_KEY = 'movedSkipsForgotten';
 /**
  * 諦めた項目をもう一度試す間隔。
  * RemotePuller と同じ値にしてある（ダウンロード側と上げる側で挙動を揃える）。
@@ -331,6 +333,7 @@ export class TranscriptUploader {
     // 止まっているあいだは外と話さない。走査で積んでも上げずに捨てるだけなので、そもそも引かない。
     if (this.deps.isPaused()) return 0;
     if (!isSafeKeyId(this.deps.deviceId)) return 0;
+    this.forgetMovedSkips();
     const rows = this.sweepStatement().all({ head: `transcripts/${this.deps.deviceId}/`, from: this.transcriptFloor(), limit: Number.isFinite(limit) ? limit * SWEEP_SCAN_MULT : -1 }) as SweepRow[];
     let queued = 0;
     for (const r of rows) {
@@ -349,6 +352,16 @@ export class TranscriptUploader {
     // 走査で検出したものは、もう遅れている。デバウンスの待ち時間を待たずに流す。
     if (queued > 0) this.startFlush();
     return queued;
+  }
+
+  /**
+   * 前の版が、移る前の本文を今の ID の鍵で送って断られた控え（invalid key）を 1 度だけ外す。
+   * 残すと、送る必要の無い本文が画面の「諦めた本文」に数えられ続ける。本当に送れない本文なら、次の走査でまた控えが付く。
+   */
+  private forgetMovedSkips(): void {
+    if (this.deps.state.get(MOVED_SKIPS_KEY) !== null) return;
+    this.deps.db.prepare("delete from sync_state where key like ? and instr(value, 'invalid key') > 0").run(`${SKIP_PREFIX}transcripts/${this.deps.deviceId}/%`);
+    this.deps.state.set(MOVED_SKIPS_KEY, '1');
   }
 
   /**
@@ -399,7 +412,7 @@ export class TranscriptUploader {
       left join sync_state sk on sk.key = @skip || (case when t.agent_id is null
         then @head || s.provider_session_id || '.jsonl.gz'
         else @head || s.provider_session_id || '/subagents/agent-' || t.agent_id || '.jsonl.gz' end)
-      where t.device_id is null and s.provider = 'claude-code' and s.deleted_at is null and sk.key is null and t.mtime >= @from
+      where t.device_id is null and s.provider = 'claude-code' and instr(t.path, s.provider_session_id) > 0 and s.deleted_at is null and sk.key is null and t.mtime >= @from
         and (fs.key is null or fs.size < t.size)`);
     return this.countStmt;
   }
@@ -409,6 +422,7 @@ export class TranscriptUploader {
    * file_sync に行が無いものと、索引が見た大きさより小さいものしか上げていないものを検出する。
    * 本文は末尾に足されるだけなので、上げた大きさが索引の見た大きさ以上なら取り残しは無い。
    * @from はクラウドを使い始めた時刻で、それより前に止まった本文は引かない。
+   * 会話が別の ID の本文へ移った後（indexer/continuedIn.ts）の、元の本文とその子の本文は引かない。鍵は今の ID で作るので、別の会話の本文として送ることになる。
    * 突き合わせを大きさで先に絞っておくと、走査のたびに全部の指紋を取り直さずに済む。
    */
   private sweepStatement(): ReturnType<Db['prepare']> {
@@ -419,7 +433,7 @@ export class TranscriptUploader {
       left join file_sync fs on fs.key = (case when t.agent_id is null
         then @head || s.provider_session_id || '.jsonl.gz'
         else @head || s.provider_session_id || '/subagents/agent-' || t.agent_id || '.jsonl.gz' end)
-      where t.device_id is null and s.provider = 'claude-code' and s.deleted_at is null and t.mtime >= @from and (fs.key is null or fs.size < t.size)
+      where t.device_id is null and s.provider = 'claude-code' and instr(t.path, s.provider_session_id) > 0 and s.deleted_at is null and t.mtime >= @from and (fs.key is null or fs.size < t.size)
       order by t.mtime desc
       limit @limit`);
     return this.sweepStmt;

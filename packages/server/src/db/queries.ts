@@ -303,6 +303,7 @@ export function sessionLock(db: Db, selfDeviceId: string, sessionId: string, now
  * ほかの PC にこの PC より新しい続きがあるセッション（SessionDto.newerElsewhere、A → B → A）。
  * 最後の run（started_at の降順、同じなら id の降順）がほかの PC のもので、この PC にダウンロードしたほかの PC の主線のコピーのどれかが、この PC の主線より大きいもの。
  * 大きさだけで決める。先頭部分か枝分かれかは、確認の 1 枚を出すときに本文を読んで決める（sync/copy.ts の compareForResume）。
+ * 会話が別の ID の本文へ移った後（indexer/continuedIn.ts）は、Claude の今の ID の本文だけを比べる。この PC に移る前の本文しか無ければ、続きはほかの PC にある。
  * PC を渡さなければ空にする。
  */
 function newerElsewhereSet(db: Db, selfDeviceId: string | undefined): Set<string> {
@@ -311,10 +312,12 @@ function newerElsewhereSet(db: Db, selfDeviceId: string | undefined): Set<string
     select l.session_id from (
       select r.session_id, r.device_id, row_number() over (partition by r.session_id order by r.started_at desc, r.id desc) n
       from runs r where r.deleted_at is null
-    ) l
+    ) l join sessions s on s.id = l.session_id
     where l.n = 1 and l.device_id <> ?
-      and (select max(t.size) from transcript_files t where t.session_id = l.session_id and t.agent_id is null and t.device_id is not null and t.device_id <> ?)
-        > (select max(t.size) from transcript_files t where t.session_id = l.session_id and t.agent_id is null and t.device_id is null)`)
+      and (select max(t.size) from transcript_files t where t.session_id = l.session_id and t.agent_id is null and t.device_id is not null and t.device_id <> ?
+          and (s.provider <> 'claude-code' or instr(t.path, s.provider_session_id) > 0))
+        > (select max(case when s.provider <> 'claude-code' or instr(t.path, s.provider_session_id) > 0 then t.size else 0 end)
+          from transcript_files t where t.session_id = l.session_id and t.agent_id is null and t.device_id is null)`)
     .all(selfDeviceId, selfDeviceId) as { session_id: string }[];
   return new Set(rows.map((r) => r.session_id));
 }

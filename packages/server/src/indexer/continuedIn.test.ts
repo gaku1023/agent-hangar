@@ -8,6 +8,10 @@ import { listSessions } from '../db/queries.ts';
 import { setSessionName } from '../sessions/notes.ts';
 import type { TranscriptFile } from '../agent/types.ts';
 import { indexFile } from '../../test/claudeIndex.ts';
+import { openFsBody, readFilePage } from '../transcript/filePage.ts';
+import { normalizeRecord } from '../provider/claude-code/transcript/normalize.ts';
+import { reindexMovedOnce } from './continuedIn.ts';
+import { forgetTranscriptFile } from './indexFile.ts';
 import { ensureSession, findSession } from './write.ts';
 
 // 会話が裏のプロセスへ移ったとき（Claude Code 2.1.333 の ←）の索引。
@@ -16,6 +20,7 @@ import { ensureSession, findSession } from './write.ts';
 
 const A = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const B = 'bbbbbbbb-0000-4000-8000-00000000000b';
+const C = 'cccccccc-0000-4000-8000-00000000000c';
 const CWD = '/Users/me/workspace/cont';
 const DEV = 'dev-1';
 const PROMPT = '裏へ移す前の依頼の文';
@@ -216,6 +221,87 @@ describe('別のアカウントへの写し', () => {
     bump(a);
     expect(indexFile(db, a, { deviceId: DEV }).sessionId).toBe(sid);
     expect(liveRows()).toHaveLength(1);
+  });
+
+  /** 圧縮より前（u1、a1）と後（u9、a9）を持つ元の本文。a1 は圧縮の後にも写される。 */
+  const compacted = () => [...source(), user(A, 'u9', '圧縮の後の依頼', '2026-12-01T11:00:00.000Z'), reply(A, 'a9', '返答の九', '2026-12-01T11:00:05.000Z')];
+  const texts = (sid: string) => readFilePage(db, sid, {}, { normalize: normalizeRecord, open: openFsBody }).events.flatMap((e) => (e.kind === 'user' || e.kind === 'assistant' ? [e.text] : []));
+  const ALL = [PROMPT, '返答の一', '圧縮の後の依頼', '返答の九'];
+
+  it('写されなかった前の部分を元の本文から足し、1 つの会話として読める。使用量は二重にしない', () => {
+    const a = fileOf(A); const b = fileOf(B);
+    write(a, compacted());
+    const sid = indexFile(db, a, { deviceId: DEV }).sessionId;
+    write(b, copy('acct-2'));
+    indexFile(db, b, { deviceId: DEV });
+    expect(texts(sid)).toEqual(ALL);
+    expect(promptHits(sid)).toBe(1);
+    expect(usageFiles(sid)).toEqual([{ file_path: b.path, i: 200 }]);
+    expect(db.prepare('select turns from session_stats where session_id = ?').get(sid)).toEqual({ turns: 2 });
+    // 続きを読んでも、元の本文が動いても、前の部分は残る。
+    append(b, user(B, 'u10', '続きの依頼', '2026-12-01T12:00:00.000Z'));
+    bump(b);
+    indexFile(db, b, { deviceId: DEV });
+    append(a, { type: 'last-prompt', lastPrompt: 'x', sessionId: A });
+    bump(a);
+    expect(indexFile(db, a, { deviceId: DEV }).changed).toBe(false);
+    expect(texts(sid)).toEqual([...ALL, '続きの依頼']);
+    expect(tfOf(b.path)?.indexer_version).not.toBe(0);
+  });
+
+  it('圧縮の境目より前の行も写されていれば、写しの側だけを積む', () => {
+    const a = fileOf(A); const b = fileOf(B);
+    write(a, compacted());
+    const sid = indexFile(db, a, { deviceId: DEV }).sessionId;
+    write(b, [...copy('acct-2'), reply(B, 'a1', '返答の一', '2026-12-01T10:00:05.000Z', { forkedFrom: { sessionId: A, messageUuid: 'a1' } })]);
+    indexFile(db, b, { deviceId: DEV });
+    expect(texts(sid)).toEqual([PROMPT, '圧縮の後の依頼', '返答の九', '返答の一']);
+  });
+
+  it('2 回写した会話は、最初の本文までたどる', () => {
+    const a = fileOf(A); const b = fileOf(B); const c = fileOf(C);
+    write(a, compacted());
+    const sid = indexFile(db, a, { deviceId: DEV }).sessionId;
+    write(b, [...copy('acct-2'), user(B, 'u10', '二度目の圧縮の後', '2026-12-01T12:00:00.000Z')]);
+    indexFile(db, b, { deviceId: DEV });
+    write(c, [owner(C, 'acct-3'), user(C, 'u10', '二度目の圧縮の後', '2026-12-01T12:00:00.000Z', { forkedFrom: { sessionId: B, messageUuid: 'u10' } })]);
+    expect(indexFile(db, c, { deviceId: DEV }).sessionId).toBe(sid);
+    expect(texts(sid)).toEqual([...ALL, '二度目の圧縮の後']);
+  });
+
+  it('ほかの PC のコピーでも前の部分を足す。前の版の索引は 1 度だけ読み直し、どちらの順で読んでも同じになる', () => {
+    const a = fileOf(A, 'dev-2'); const b = fileOf(B, 'dev-2');
+    upsertShared(db, 'sessions', { id: 's9', provider: 'claude-code', provider_session_id: A, cwd: CWD, home_device: 'dev-2' }, 'dev-2');
+    write(a, compacted());
+    indexFile(db, a, { deviceId: DEV, remote: true });
+    // 持ち主の PC のつなぎ替えが同期で到着した。
+    db.prepare("update sessions set provider_session_id = ? where id = 's9'").run(B);
+    write(b, copy('acct-2'));
+    indexFile(db, b, { deviceId: DEV, remote: true });
+    expect(texts('s9')).toEqual(ALL);
+    expect(usageFiles('s9')).toEqual([{ file_path: b.path, i: 200 }]);
+    for (const order of [[a, b], [b, a]]) {
+      db.prepare('delete from settings_local').run();
+      expect(reindexMovedOnce(db)).toBe(2);
+      expect(reindexMovedOnce(db)).toBe(0);
+      for (const f of order) indexFile(db, f, { deviceId: DEV, remote: true });
+      expect(texts('s9')).toEqual(ALL);
+      expect(usageFiles('s9')).toEqual([{ file_path: b.path, i: 200 }]);
+    }
+  });
+
+  it('元の本文が索引から外れて戻ったら、写しを読み直して前の部分を足す', () => {
+    const a = fileOf(A); const b = fileOf(B);
+    write(a, compacted());
+    const sid = indexFile(db, a, { deviceId: DEV }).sessionId;
+    write(b, copy('acct-2'));
+    indexFile(db, b, { deviceId: DEV });
+    forgetTranscriptFile(db, a.path);
+    indexFile(db, b, { deviceId: DEV });
+    expect(texts(sid)).toEqual(ALL.slice(2));
+    indexFile(db, a, { deviceId: DEV });
+    indexFile(db, b, { deviceId: DEV });
+    expect(texts(sid)).toEqual(ALL);
   });
 
   it('同じアカウントの写し（/branch）は、別の会話のままにする', () => {
