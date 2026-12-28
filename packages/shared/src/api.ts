@@ -137,7 +137,7 @@ export type SessionActivityDto = { tool: string; summary: string; question: stri
  * state はセッションの状態と提案で、null は Active である。
  * parked は、区切りを付けたのにプロセスが休みのまま残っていること（shared の isParked）。真なら画面では実行中に数えない。
  * stoppedByStatus は、区切りを付けたので hangar が Claude を止め、その印がまだ残っていること。
- * woke は、状態（Done・Archived・Paused）を付けた後に、この PC のサーバが休みから作業中へ移るのを見たこと（server の sessions/wake.ts）。真なら知らせを止めない（shared の quietLive）。ローカルの記録で、サーバを再起動すると偽に戻る。古いサーバは返さないので、読む側は偽として読む。
+ * woke は、状態（Done・Archived・Paused）を付けた後に、この PC のサーバが休みか裏だけの間から動き出すのを見たこと（server の sessions/wake.ts）。真なら知らせを止めない（shared の quietLive）。ローカルの記録で、サーバを再起動すると偽に戻る。古いサーバは返さないので、読む側は偽として読む。
  * liveAside は登録の aside をコピーしたもの（LiveSessionDto）で、無ければ null である。
  * activity は実行中のときだけ値を持ち、実行中でなければ null である。
  * waitingFor と permission は登録の同じ欄をコピーしたもので、入力待ちの間だけ付く（LiveSessionDto）。
