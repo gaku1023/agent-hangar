@@ -9,6 +9,7 @@ import { deleteIndexed } from './write.ts';
 // そのとき元の本文（A）の全文を新しい ID（B）の本文へ写し（各行の sessionId が B、sessionKind が bg）、A の末尾に continued-in の行を書く。以後の会話は B で続く。
 // hangar は元の行の provider_session_id を B へつなぎ替え、別の行を作らない。A は別名（provider_session_aliases）として覚える。
 // 主線の本文は、行の今の ID の本文（B）だけから読む。B は A の全文の写しなので、A の分を積むと本文、検索、使用量が二重になる。
+// 別のアカウントへの写しは最後の圧縮より後だけなので、写されなかった A の前の部分を、B を先頭から読むときに一緒に積む（earlierMainOf と driver の read）。
 
 /** 別名の表から、元の ID が指す会話の行を引く。 */
 export function aliasedSessionRow(db: Db, providerSessionId: string, provider: AgentKind): { id: string; deleted_at: number | null } | undefined {
@@ -44,6 +45,32 @@ export function dropSupersededMain(db: Db, sessionId: string, filePath: string):
   stmt(db, 'delete from session_limits where session_id = ?').run(sessionId);
   stmt(db, 'update transcript_files set indexer_version = 0 where session_id = ? and agent_id is null and path <> ?').run(sessionId, filePath);
   return true;
+}
+
+/** 会話（sessionId）の行に属する主線の本文のうち、ID が providerSessionId のものの場所。無ければ null。この PC の本文を、ほかの PC のコピーより先に採る。 */
+export function earlierMainOf(db: Db, sessionId: string, providerSessionId: string): string | null {
+  const rows = stmt(db, 'select path from transcript_files where session_id = ? and agent_id is null order by device_id is not null, path').all(sessionId) as { path: string }[];
+  return rows.find((r) => r.path.endsWith(`${providerSessionId}.jsonl`))?.path ?? null;
+}
+
+/** 移る前の本文（path）の行が、新しい本文の前の部分として索引に入っているか。新しい本文の行と一緒にあれば、そう見る。 */
+export function isEarlierPart(db: Db, sessionId: string, filePath: string): boolean {
+  const r = stmt(db, `select max(e.path_id = p.id) mine, max(e.path_id <> p.id) other from event_index e, event_paths p
+    where p.path = ? and e.session_id = ? and ifnull(e.parent_agent, '') = ''`).get(filePath, sessionId) as { mine: number | null; other: number | null };
+  return r.mine === 1 && r.other === 1;
+}
+
+/**
+ * 2 つ以上の主線の本文を持つ Claude の会話を、1 度だけ先頭から読み直させる。件数を返す。
+ * 0.26.1 までの版は、別のアカウントへの写しの前の部分を積んでいなかった。
+ */
+export const EARLIER_PART_DONE_KEY = 'earlier_part_reindexed';
+export function reindexMovedOnce(db: Db): number {
+  if (stmt(db, 'select 1 from settings_local where key = ?').get(EARLIER_PART_DONE_KEY)) return 0;
+  const n = stmt(db, `update transcript_files set indexer_version = 0 where agent = 'claude-code' and agent_id is null
+    and session_id in (select session_id from transcript_files where agent = 'claude-code' and agent_id is null group by session_id having count(*) > 1)`).run().changes;
+  stmt(db, "insert into settings_local (key, value) values (?, '1') on conflict(key) do update set value = excluded.value").run(EARLIER_PART_DONE_KEY);
+  return n;
 }
 
 /**

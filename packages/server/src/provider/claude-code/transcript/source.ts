@@ -116,7 +116,7 @@ export function claudeTranscriptSource(o: { claudeDir: string; remoteRoot?: stri
 
   return {
     agent: 'claude-code',
-    read: (file, from) => readClaudeBatch(file, from, { compat: file.deviceId === null ? o.compat : undefined }),
+    read: (file, from, r) => readClaudeBatch(file, from, { earlierOf: r?.earlierOf, compat: file.deviceId === null ? o.compat : undefined }),
     ownerCopyOf: (file, pathOf) => ownerCopySource(file.path, pathOf),
     start(s) {
       sink = s;

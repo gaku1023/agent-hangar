@@ -32,6 +32,7 @@ export type SyncStateKey =
   | 'sessionAliasReread'
   | 'transcriptsFrom'
   | 'limitedUntil'
+  | 'movedSkipsForgotten'
   | 'orphans'
   | 'revokedLogged'
   | 'peers'

@@ -11,5 +11,5 @@ import { readClaudeBatch } from '../src/provider/claude-code/transcript/batch.ts
  */
 export function indexFile(db: Db, file: TranscriptFile, opts: Omit<IndexFileOptions, 'reader'> & { compat?: TranscriptCompat }): IndexFileResult {
   const compat = opts.remote === true ? undefined : opts.compat;
-  return indexWith(db, file, { ...opts, reader: { agent: 'claude-code', read: (f, from) => readClaudeBatch(f, from, { compat }), ownerCopyOf: (f, pathOf) => ownerCopySource(f.path, pathOf) } });
+  return indexWith(db, file, { ...opts, reader: { agent: 'claude-code', read: (f, from, r) => readClaudeBatch(f, from, { compat, earlierOf: r?.earlierOf }), ownerCopyOf: (f, pathOf) => ownerCopySource(f.path, pathOf) } });
 }

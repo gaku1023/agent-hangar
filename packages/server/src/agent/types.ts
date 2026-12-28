@@ -164,6 +164,9 @@ export interface LiveSource {
 
 // ---- トランスクリプト ----
 
+/** 会話の ID から、同じ会話の行に属する前の本文の場所を引く。その行の本文でなければ null。 */
+export type EarlierOf = (providerSessionId: string) => string | null;
+
 /**
  * 1 つの記録から読める事実。索引の書き手（indexer/write.ts）が sessions、session_stats、usage_daily に積む。
  * costUsd と contextTokens は、記録ごとに費用と文脈の量を持つエージェント（opencode の返答）だけが付ける。
@@ -303,8 +306,9 @@ export interface TranscriptFiles {
   /**
    * 本文の from バイト目から後ろの、改行で終わった行を読んで束にする。
    * ファイルが from より短くなっていたら作り直されたと見て先頭から読み、束の reset を立てる（from が 0 のときも立てる）。
+   * 先頭から読むとき、本文が別の本文の途中からの写しなら、写されなかった前の部分を earlierOf で引いた本文から読み、束の先頭に足す。
    */
-  read(file: TranscriptFile, from: number): FileBatch;
+  read(file: TranscriptFile, from: number, o?: { earlierOf?: EarlierOf }): FileBatch;
   /**
    * この本文が、別のアカウントで続けるための写しなら、元の会話の ID を返す（Claude の持ち主の問い）。違えば null。
    * pathOf は、会話の ID から索引済みの本文の場所を引く。持たなければ、写しの無いエージェントである。
