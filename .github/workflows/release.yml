@@ -79,9 +79,12 @@ jobs:
           node --experimental-strip-types --no-warnings apps/desktop/scripts/release-plan.ts gate "$sha" "$on_main" "$RUNNER_TEMP/ci-runs.json" "$RUNNER_TEMP"
           cat "$RUNNER_TEMP/plan.txt"
           cat "$RUNNER_TEMP/plan.txt" >> "$GITHUB_OUTPUT"
+  # 変数 CI_RUNNER_MAC が self のとき、Mac の上の使い捨ての VM（ラベル hangar-vm）で作る（2026-12-28。GitHub の macOS の実行機の不足で公開が止まることが続いたため）。
+  # 署名の鍵と更新の鍵は、このジョブの間だけ VM に渡る（利用者の決定）。VM はジョブが終わると捨てる。
+  # 同じ Release に書き込むので、GitHub の実行機とは並走させない。
   macos:
     needs: plan
-    runs-on: macos-latest
+    runs-on: ${{ vars.CI_RUNNER_MAC == 'self' && fromJSON('["self-hosted","macOS","hangar-vm"]') || 'macos-latest' }}
     permissions:
       contents: write
     # Rust のビルドがキャッシュ外れで長引いたときの上限。
@@ -120,7 +123,9 @@ jobs:
           save-if: false
       # 声の補助 hangar-voice（apps/voice-mac）を .app に入れる。MLX の Metal のシェーダを作るのに Metal Toolchain が要る。
       # 補助は tauri build の beforeBuildCommand（tauri.macos.conf.json の npm run build-voice）が作る。
-      - run: xcodebuild -downloadComponent MetalToolchain
+      # 手元の VM には入れてある。VM の中からは取りに行けない（Failed fetching catalog）ので、無いときだけ取る。
+      - name: Metal Toolchain を用意する
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       # MLX の build の中間物（DerivedData）を、ci.yml の voice-mac ジョブが main で保存したキャッシュから戻す。
       # 鍵と場所は ci.yml と同じにする。タグの run は main のキャッシュを読めるが、保存しても次のタグから読めないので、戻すだけにする。
       - name: 声の補助のキャッシュの鍵

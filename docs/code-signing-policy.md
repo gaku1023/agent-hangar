@@ -22,7 +22,9 @@ They are signed with the project's own certificate, as described in [signing.md]
 
 ## How releases are built
 
-- Every release is built from a tagged commit of this repository on GitHub-hosted runners, by the public workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml).
+- Every release is built from a tagged commit of this repository by the public workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml).
+  The Windows and Linux files are built on GitHub-hosted runners.
+  The macOS files are built either on a GitHub-hosted runner or in a disposable virtual machine on the maintainer's Mac, which is created for one job and deleted afterwards.
   The Windows installer is built by [`.github/actions/windows-installer`](../.github/actions/windows-installer/action.yml), the same steps that CI runs on every change.
 - Before building, the workflow checks that the CI run for the tagged commit has passed.
 - Build scripts, the workflow files and the lockfiles (`package-lock.json`, `apps/desktop/src-tauri/Cargo.lock`) are part of the repository, so anyone can rebuild a release from its tag and compare.

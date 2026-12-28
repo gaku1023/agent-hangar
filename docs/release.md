@@ -32,7 +32,7 @@ release.yml の最初の plan ジョブが、タグと 5 つを照合し、1 つ
   - 正式版で、Release の本文（`docs/release-notes/<バージョン>.md`）が無いか空である（下の「正式版を出す」）。
 - macos ジョブが Release を下書き（draft）で作り、最新にしない。windows-upload が Windows のインストーラを、publish が更新ファイルと署名とマニフェスト（`latest.json`）を、その下書きに添付する。
 - macos-test は Mac で型検査と試験（`npm run typecheck` と `npm test`）を実行する。publish はこれも待ち、落ちれば公開しない。
-  リポジトリの変数 `CI_RUNNER_MAC` が `self` のときは、ローカルの Mac の VM で実行する。Mac を使用できないときは `gh variable set CI_RUNNER_MAC --body hosted` で GitHub の実行機に切り替え、release を Re-run する。
+  リポジトリの変数 `CI_RUNNER_MAC` が `self` のときは、ローカルの Mac の VM で実行する（macos も同じ）。Mac を使用できないときは `gh variable set CI_RUNNER_MAC --body hosted` で GitHub の実行機に切り替え、release を Re-run する。
 - publish は最後の段階で、アーティファクトがそろったことを確認してから Release を公開し、正式版なら Release の最新にする。
   途中のジョブが失敗したら、Release は下書きのまま残り、ユーザーには見えない。直してから、Actions の画面で失敗したジョブを Re-run すれば、続きから公開される。
 - channel は公開の後で RC チャンネルのマニフェストを置き換える（下の「RC 版」）。

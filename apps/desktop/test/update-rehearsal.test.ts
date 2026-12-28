@@ -259,14 +259,14 @@ describe('CI の段', () => {
       expect(job(j)).toContain('continue-on-error: true');
     }
   });
-  it('desktop と desktop-update は hosted と Mac の使い捨ての VM で並走し、voice-mac は hosted に残す', () => {
+  it('desktop と desktop-update は hosted と Mac の使い捨ての VM で並走し、voice-mac は並走せずに VM が取る', () => {
     for (const j of ['desktop', 'desktop-update']) {
       expect(job(j)).toContain(`name: ${j} (\${{ matrix.where }})`);
       expect(job(j)).toContain(legs('CI_RUNNER_MAC'));
       expect(job(j)).toContain(`runs-on: \${{ matrix.where == 'self' && fromJSON('["self-hosted","macOS","hangar-vm"]') || 'macos-latest' }}`);
       expect(job(j)).toContain('continue-on-error: true');
     }
-    expect(job('voice-mac')).toContain('runs-on: macos-latest');
+    expect(job('voice-mac')).toContain(`runs-on: \${{ (${cond('CI_RUNNER_MAC')}) && fromJSON('["self-hosted","macOS","hangar-vm"]') || 'macos-latest' }}`);
     // 2 本が同じ名前の成果物を上げると衝突する。
     for (const n of ['boot-probe-macos', 'boot-normal-macos', 'boot-normal-macos-node24', 'update-macos']) {
       expect(ci).toContain(`name: ${n}-\${{ matrix.where }}`);
