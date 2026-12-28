@@ -25,3 +25,6 @@ export function promptHead(text: string): string {
   const first = text.split('\n').find((l) => l.trim() !== '') ?? '';
   return first.replace(/\s+/g, ' ').trim().slice(0, PROMPT_HEAD_LEN);
 }
+
+/** Claude Code が会話を写したときに自動で付ける名前（「元の名前か最初の発言 (Branch)」）か。 */
+export const isBranchTitle = (title: string): boolean => title.endsWith(' (Branch)');

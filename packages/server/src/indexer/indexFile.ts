@@ -3,7 +3,7 @@ import type { Db } from '../db/open.ts';
 import type { TranscriptFile, TranscriptFiles } from '../agent/types.ts';
 import { stmt } from './statements.ts';
 import { deleteIndexed, sessionRow, skipWrite, writeBatch, type ProcessStartOf, type SessionRow } from './write.ts';
-import { continueSession, dropSupersededMain, isSupersededMain } from './continuedIn.ts';
+import { continueOwnerCopy, continueSession, dropSupersededMain, isSupersededMain } from './continuedIn.ts';
 
 // 本文をファイルに持つエージェント（Claude）の索引。どこまで読んだか（transcript_files）を持ち、続きを driver に読ませて indexer/write.ts で書く。
 // ファイルを読んで束にするのは driver の側（TranscriptFiles.read、Claude は provider/claude-code/transcript/batch.ts）である。
@@ -16,7 +16,7 @@ export const INDEXER_VERSION = 1;
  * stat は呼び手が直前に取ったファイルの大きさと更新時刻である。渡せば、ここでもう一度 statSync しない。
  */
 export type IndexFileOptions = {
-  deviceId: string; reader: Pick<TranscriptFiles, 'agent' | 'read'>;
+  deviceId: string; reader: Pick<TranscriptFiles, 'agent' | 'read' | 'ownerCopyOf'>;
   indexerVersion?: number; cwdFallback?: string; remote?: boolean; processStartOf?: ProcessStartOf; stat?: FileStat;
 };
 /** ファイルの大きさと更新時刻。fs.Stats をそのまま渡してよい。 */
@@ -120,6 +120,8 @@ export function indexFile(db: Db, file: TranscriptFile, opts: IndexFileOptions):
       tf = undefined;
     }
   }
+  // 別のアカウントへの写しは、新しい行を作る前に元の行へつなぐ。行を作ってから寄せると、間に同期で配った行をほかの PC が書き直し、後から消せずに 2 行に分かれる。
+  const continued = !tf && !remote && file.agentId === null && !sessionRow(db, file.sessionId, opts.reader.agent) && continueOwnerCopy(db, file, opts.reader, opts.deviceId);
   // 論理削除したセッションと、行のまだ到着していない他端末のコピーは、読まずに見送る（write.ts の skipWrite）。
   const known = tf ? byId(tf.session_id) : sessionRow(db, file.sessionId, opts.reader.agent);
   const skip = skipWrite(known, remote && !tf);
@@ -144,7 +146,7 @@ export function indexFile(db: Db, file: TranscriptFile, opts: IndexFileOptions):
   const from = tf && sameVersion ? tf.indexed_bytes : 0;
   const batch = opts.reader.read(file, from);
   let written = { sessionId: '', appended: 0, artifactIds: [] as string[] };
-  let rekeyed = false;
+  let rekeyed = continued;
   const run = db.transaction(() => {
     written = writeBatch(db, batch, { deviceId: opts.deviceId, remote, cwdFallback: opts.cwdFallback, processStartOf: opts.processStartOf, origin: file.path, sessionId: tf?.session_id ?? known?.id });
     // continued-in を読んだら、行を移った先の ID へつなぎ替え、この本文から積んだ主線を外す。行を書くのは本文の持ち主の PC だけである。

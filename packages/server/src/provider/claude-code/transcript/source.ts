@@ -7,6 +7,7 @@ import {
 } from './discover.ts';
 import type { TranscriptCompat } from '../compat/transcript.ts';
 import { readClaudeBatch } from './batch.ts';
+import { ownerCopySource } from './ownerCopy.ts';
 import { readClaudePage } from './page.ts';
 
 /** fs.watch の形。試験が通知を自分で起動するために差し替える。 */
@@ -116,6 +117,7 @@ export function claudeTranscriptSource(o: { claudeDir: string; remoteRoot?: stri
   return {
     agent: 'claude-code',
     read: (file, from) => readClaudeBatch(file, from, { compat: file.deviceId === null ? o.compat : undefined }),
+    ownerCopyOf: (file, pathOf) => ownerCopySource(file.path, pathOf),
     start(s) {
       sink = s;
       // 他端末の会話の本文なので、本人だけが読める権限で作る（puller 側も同じ 0700 で作る）。

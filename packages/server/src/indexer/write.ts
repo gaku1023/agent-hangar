@@ -1,4 +1,4 @@
-import { newId, PRIMARY_ACCOUNT_ID, utteranceHead } from '@agent-hangar/shared';
+import { isBranchTitle, newId, PRIMARY_ACCOUNT_ID, utteranceHead } from '@agent-hangar/shared';
 import type { Db } from '../db/open.ts';
 import { accountIn } from '../db/queries.ts';
 import { touchRow } from '../db/notify.ts';
@@ -383,6 +383,11 @@ function refreshFilesChanged(db: Db, sessionId: string): void {
   stmt(db, 'insert into session_stats (session_id, files_changed) values (?, ?) on conflict(session_id) do update set files_changed = excluded.files_changed').run(sessionId, n);
 }
 
+/** 会話が別の ID の本文へ移ったことがある行か（indexer/continuedIn.ts）。 */
+function hasMoved(db: Db, sessionId: string): boolean {
+  return stmt(db, 'select 1 from provider_session_aliases where session_id = ? limit 1').get(sessionId) !== undefined;
+}
+
 /**
  * 主線から得た事実を sessions と session_stats に重ねる。sessions は全列を読んでから差分を乗せて upsertShared に渡す。他端末のコピーではこの関数を呼ばない。
  * 本文の題名（エージェントの側で付けた名前）は sessions.custom_title に書く。hangar で付けた名前（session_notes）には触らない。
@@ -391,12 +396,16 @@ function refreshFilesChanged(db: Db, sessionId: string): void {
 function applySessionFacts(db: Db, sessionId: string, acc: Acc, reset: boolean, deviceId: string): void {
   const cur = stmt(db, 'select * from sessions where id = ?').get(sessionId) as Record<string, unknown>;
   const next: Record<string, unknown> = { ...cur };
+  // 移った先の本文は、圧縮より後だけの写しのことがある。始まりの事実（最初の依頼と開始の時刻）は、元の本文で読んだものを残す。
+  const moved = hasMoved(db, sessionId);
   if (acc.cwd && !cur.cwd) next.cwd = acc.cwd;
-  if (acc.firstPrompt !== undefined && (reset || cur.first_prompt == null)) next.first_prompt = acc.firstPrompt;
+  if (acc.firstPrompt !== undefined && ((reset && !moved) || cur.first_prompt == null)) next.first_prompt = acc.firstPrompt;
   if (acc.aiTitle) next.ai_title = acc.aiTitle;
   const title = acc.customTitle ?? acc.agentName;
-  if (title) next.custom_title = title;
-  if (acc.firstTs !== undefined) next.started_at = reset || cur.started_at == null ? acc.firstTs : Math.min(cur.started_at as number, acc.firstTs);
+  // 写しに自動で付く「… (Branch)」は、移った会話の名前にしない。前の版が書いたものは外し、元の名前へ戻す。
+  if (title && !(moved && isBranchTitle(title))) next.custom_title = title;
+  else if (title && cur.custom_title === title) next.custom_title = null;
+  if (acc.firstTs !== undefined) next.started_at = (reset && !moved) || cur.started_at == null ? acc.firstTs : Math.min(cur.started_at as number, acc.firstTs);
   if (acc.lastTs !== undefined) next.last_activity_at = reset || cur.last_activity_at == null ? acc.lastTs : Math.max(cur.last_activity_at as number, acc.lastTs);
   // 所属は本文から読み取る事実ではなく利用者が決めることなので、移した先（sessions/move.ts）があればそれに合わせ直す。
   // 古い所属が同期で書き戻されていても、ここで直した値が上がる。
