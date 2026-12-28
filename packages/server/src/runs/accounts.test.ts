@@ -89,6 +89,51 @@ describe('RunAccounts', () => {
     expect(ra.accountFor('s1')).toBe(a.id);
   });
 
+  describe('ほかの PC で最後に動いた会話の持ち主', () => {
+    const setup = (owner: string | null) => {
+      const a = store.add({ name: '大学' });
+      fs.mkdirSync(a.dir, { recursive: true });
+      fs.writeFileSync(path.join(userHome, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: 'uuid-main' } }));
+      fs.writeFileSync(path.join(a.dir, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: 'uuid-univ' } }));
+      const file = path.join(claudeDir, 'projects', 'u-s1.jsonl');
+      fs.writeFileSync(file, [{ type: 'mode' }, ...(owner ? [{ type: 'session-owner', accountUuid: owner }] : []), { type: 'user' }].map((r) => JSON.stringify(r) + '\n').join(''));
+      db.prepare("insert into transcript_files (path, session_id, size, mtime, indexed_bytes, indexer_version) values (?, 's1', 1, 1, 1, 1)").run(file);
+      return { a, ra: new RunAccounts({ db, claudeDir, store, deviceId: 'mac', homeDir: userHome }) };
+    };
+
+    it('同じ人のアカウントがこの PC にあれば、選択中のものや前にここで使ったものより先に採る', () => {
+      const { a, ra } = setup('uuid-univ');
+      ranWith('primary', 1, 'mac');
+      ranWith('win-id', 2, 'win');
+      expect(ra.accountFor('s1')).toBe(a.id);
+    });
+
+    it('最初のアカウントが持ち主なら、ホームの直下の設定で見分ける', () => {
+      const { a, ra } = setup('uuid-main');
+      store.setCurrent(a.id);
+      ranWith('win-id', 1, 'win');
+      expect(ra.accountFor('s1')).toBe('primary');
+    });
+
+    it('最後に動かしたのがこの PC なら、持ち主を見ない', () => {
+      const { ra } = setup('uuid-univ');
+      ranWith('win-id', 1, 'win');
+      ranWith('primary', 2, 'mac');
+      expect(ra.accountFor('s1')).toBe('primary');
+    });
+
+    it('持ち主が分からない、同じ人のアカウントが無い、ログアウト済みなら、いま選んでいるアカウントのまま', () => {
+      const { a, ra } = setup('uuid-univ');
+      ranWith('win-id', 1, 'win');
+      upsertShared(db, 'account_logins', { id: 'mac:claude:大学', device_id: 'mac', agent: 'claude', account_name: '大学', logged_in: 0, checked_at: 1, login_running: 0, login_rejected: 0 }, 'mac');
+      expect(ra.accountFor('s1')).toBe('primary');
+      db.prepare('update account_logins set logged_in = 1').run();
+      expect(ra.accountFor('s1')).toBe(a.id);
+      fs.writeFileSync(path.join(a.dir, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: 'someone' } }));
+      expect(ra.accountFor('s1')).toBe('primary');
+    });
+  });
+
   it('byDir：登録済みのディレクトリならそのアカウント、未登録なら null', () => {
     const a = store.add({ name: '別' });
     expect(make().byDir(a.dir)?.id).toBe(a.id);

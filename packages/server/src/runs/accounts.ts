@@ -6,6 +6,7 @@ import { ensureCodexAccountLinks } from '../provider/codex/config/accountLinks.t
 import type { Db } from '../db/open.ts';
 import { accountOfSession } from '../db/queries.ts';
 import { RunError } from './errors.ts';
+import { ownerAccount } from './ownerAccount.ts';
 import { msg } from '../i18n/message.ts';
 
 /**
@@ -19,6 +20,8 @@ export class RunAccounts {
    * アカウントの id と名前は PC ごとの設定なので、ほかの PC の run のアカウントをこの PC で引くと、別のアカウントで起きる。
    */
   constructor(private readonly deps: { db: Db; claudeDir: string; store?: AccountStore; deviceId?: string;
+    /** 利用者のホーム。deviceId と両方あれば、ほかの PC から移した会話を、持ち主と同じアカウントで再開する（ownerAccount.ts）。 */
+    homeDir?: string;
     /** Codex のアカウント。持たなければ（設定の codexEnabled が切など）、Codex はアカウント無しで起動する。primaryDir は最初のアカウントのディレクトリ（~/.codex）。 */
     codex?: { store: AccountStore; primaryDir: string } }) {}
 
@@ -54,10 +57,15 @@ export class RunAccounts {
   /**
    * そのセッションを最後に動かしたアカウント。記録が無い、またはアカウントが消えていれば最初のアカウント。
    * PC を持てば、この PC の最後の run のアカウントにする（A → B → A と戻ったときに、この PC で前に使ったアカウントで起動する）。
+   * ほかの PC で最後に動いた会話は、その持ち主と同じ人のアカウントがこの PC にあれば、それを先に採る（ownerAccount.ts）。
    * この PC に run が無ければ、この PC でいま選んでいるアカウントにする。ほかの PC の run のアカウントは引かない。
    */
   accountFor(sessionId: string, agent: AgentKind = 'claude-code'): string {
     const store = this.storeOf(agent);
+    if (agent === 'claude-code' && store && this.deps.deviceId !== undefined && this.deps.homeDir !== undefined) {
+      const owner = ownerAccount({ db: this.deps.db, store, homeDir: this.deps.homeDir, deviceId: this.deps.deviceId }, sessionId);
+      if (owner) return owner.id;
+    }
     const id = accountOfSession(this.deps.db, sessionId, this.deps.deviceId);
     if (id) return store?.get(id) ? id : PRIMARY_ACCOUNT_ID;
     return (this.deps.deviceId !== undefined ? store?.current().id : undefined) ?? PRIMARY_ACCOUNT_ID;
