@@ -61,14 +61,15 @@ export function instructionValue(entries: readonly InjectionEntry[]): string | n
  * tmux の中で起動する TUI。返った ID の会話を、その会話の serve につなぐ。
  * パスワードは環境（`OPENCODE_PASSWORD`）で渡し、argv に載せない（URL に入れても通るが、argv は `ps` で誰からも読める）。
  * tmux の `-e` で渡すと tmux クライアントの argv とセッションの環境に残るので、秘密の環境（`secretEnv`）として 0600 のファイルから包みに読ませる。
- * `--auto` は自動承認がオンのときだけ、初期プロンプトは `--prompt` で渡す（2.1.4 では `-s` の会話にそのまま送られる）。
+ * `--auto` は自動承認がオンのときだけ、初期プロンプトは `--prompt=<本文>` で渡す（2.1.4 では `-s` の会話にそのまま送られる）。
+ * 別の要素にすると、「-」で始まる本文がフラグと解釈されて起動しない（2.2.0 で確認）。
  * Claude だけの指定（effort、追加ディレクトリ、worktree、Remote Control）は捨てる。RunManager が入口で断る。
  * 起動するものへは CLAUDE 系と HANGAR_* を持ち込まない。アカウントのディレクトリ（CLAUDE_CONFIG_DIR）も opencode には効かせない（決定 9）。
  */
 export function planOpencode(bin: string, providerSessionId: string, spec: LaunchSpec, serve: Pick<ServeInfo, 'url' | 'password'>, droppedEnv: readonly string[]): LaunchPlan {
   const argv = [bin, spec.cwd, '--server', serve.url, '-s', providerSessionId];
   if (spec.autoApprove) argv.push('--auto');
-  if (spec.prompt) argv.push('--prompt', spec.prompt);
+  if (spec.prompt) argv.push(`--prompt=${spec.prompt}`);
   return { argv, env: {}, secretEnv: { OPENCODE_PASSWORD: serve.password }, unset: [...new Set([...droppedEnv, 'CLAUDE_CONFIG_DIR'])] };
 }
 

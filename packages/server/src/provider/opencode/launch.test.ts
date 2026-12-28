@@ -57,10 +57,10 @@ describe('planOpencode', () => {
     expect(plan.argv.join(' ')).not.toContain('run-secret');
     expect(plan.watchRemoteUrl).toBeFalsy();
   });
-  it('--auto は自動承認がオンのときだけ付け、初期プロンプトは --prompt で渡す', () => {
+  it('--auto は自動承認がオンのときだけ付け、初期プロンプトは --prompt=<本文> で渡す（「-」で始まる本文がフラグと解釈されない）', () => {
     expect(planOpencode('oc', 'ses_1', spec({ autoApprove: false }), serve, dropped).argv).not.toContain('--auto');
-    const plan = planOpencode('oc', 'ses_1', spec({ autoApprove: true, prompt: '直して' }), serve, dropped);
-    expect(plan.argv).toEqual(['oc', '/w/alpha', '--server', 'http://127.0.0.1:40123', '-s', 'ses_1', '--auto', '--prompt', '直して']);
+    const plan = planOpencode('oc', 'ses_1', spec({ autoApprove: true, prompt: '- 直して' }), serve, dropped);
+    expect(plan.argv).toEqual(['oc', '/w/alpha', '--server', 'http://127.0.0.1:40123', '-s', 'ses_1', '--auto', '--prompt=- 直して']);
   });
   it('CLAUDE 系と HANGAR_* を外し、アカウントのディレクトリ（CLAUDE_CONFIG_DIR）も持ち込まない', () => {
     const plan = planOpencode('oc', 'ses_1', spec({ env: { CLAUDE_CONFIG_DIR: '/x' } }), serve, dropped);
