@@ -330,7 +330,7 @@ function relive(sessions: Record<string, SessionDto>, live: LiveSessionDto[]): R
     const waitingFor = l?.waitingFor ?? null;
     const permission = l?.permission ?? null;
     const limit = status === null ? null : s.limit ?? null;
-    const same = status === s.live && name === s.name && sameAside(aside, s.liveAside) && noTurn === (s.liveNoTurn ?? false) && waitingFor === (s.waitingFor ?? null) && samePermission(permission, s.permission ?? null) && limit === (s.limit ?? null);
+    const same = status === s.live && name === s.name && sameAside(aside, s.liveAside) && noTurn === s.liveNoTurn && waitingFor === (s.waitingFor ?? null) && samePermission(permission, s.permission ?? null) && limit === (s.limit ?? null);
     out[id] = same ? s : { ...s, live: status, name, liveAside: aside, liveNoTurn: noTurn, waitingFor, permission, limit };
   }
   return out;
@@ -718,7 +718,7 @@ function tucked(s: SessionDto): boolean {
   if ((s.snoozedAt ?? null) !== null) return true;
   if (s.state?.status !== 'paused' || (s.unread?.count ?? 0) > 0) return false;
   const live = quietLive(liveWithLimit(s.live, s.limit), s.state.status, s.woke);
-  return live !== 'waiting' && (live !== 'busy' || s.liveNoTurn === true || asideOf(live, s.liveAside) !== null);
+  return live !== 'waiting' && (live !== 'busy' || s.liveNoTurn || asideOf(live, s.liveAside) !== null);
 }
 
 /**
