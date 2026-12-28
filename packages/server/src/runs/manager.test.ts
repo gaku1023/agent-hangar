@@ -951,23 +951,23 @@ describe.skipIf(!TMUX)('シェルタブ（tmux 上）', () => {
     expect(sys2).not.toContain('set_turn_intent');
     off.kill(r2.run.id);
   });
-  it('Remote Control は、門を通ったときだけ --remote-control を足し、名前は指示の先頭になる（Windows でも同じ argv の別の要素）', async () => {
+  it('Remote Control は、門を通ったときだけ --remote-control を足し、名前は指示の先頭になる（Windows でも同じ argv）', async () => {
     const asked: { account: string | null; env: Record<string, string | undefined> }[] = [];
     const on = make({ remoteControl: ({ account, env }) => { asked.push({ account: account?.id ?? null, env }); return true; } });
     const r1 = await on.start({ projectId: 'p1', prompt: '最初の指示 -x $(touch /tmp/never)' });
     const a1 = await launchedArgs(r1.run.id);
-    expect(a1[a1.indexOf('--remote-control') + 1]).toBe('最初の指示 -x $(touch /tmp/never)');
+    expect(a1).toContain('--remote-control=最初の指示 -x $(touch /tmp/never)');
     // 初期プロンプトは末尾のままで、名前に飲まれない。
     expect(a1.at(-2)).toBe('最初の指示 -x $(touch /tmp/never)');
     expect(asked).toEqual([{ account: null, env: {} }]);
     on.kill(r1.run.id);
     const off = make({ remoteControl: () => false });
     const r2 = await off.start({ projectId: 'p1' });
-    expect(await launchedArgs(r2.run.id)).not.toContain('--remote-control');
+    expect((await launchedArgs(r2.run.id)).join(' ')).not.toContain('--remote-control');
     off.kill(r2.run.id);
     const none = make();
     const r3 = await none.start({ projectId: 'p1' });
-    expect(await launchedArgs(r3.run.id)).not.toContain('--remote-control');
+    expect((await launchedArgs(r3.run.id)).join(' ')).not.toContain('--remote-control');
     none.kill(r3.run.id);
   });
   it('openTab は連番の tmux セッションを作り、closeTab は閉じ、番号は再利用しない', async () => {
@@ -2231,7 +2231,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
       const rm = make({ accounts, ...gate(asked) });
       const r = await rm.start({ projectId: 'p1', account: a.id });
       expect(asked).toEqual([{ account: a.id, configDir: a.dir }]);
-      expect(await launchedArgs(r.run.id)).toContain('--remote-control');
+      expect((await launchedArgs(r.run.id)).join(' ')).toContain('--remote-control');
       rm.kill(r.run.id);
     });
 
@@ -2258,7 +2258,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
       const rm = make({ accounts, ...gate(asked) });
       const r = rm.startFromTerminal(fromTerminal(cwd, [], { CLAUDE_CONFIG_DIR: a.dir }));
       expect(asked).toEqual([{ account: a.id, configDir: a.dir }]);
-      expect(await launchedArgs(r.run.id)).toContain('--remote-control');
+      expect((await launchedArgs(r.run.id)).join(' ')).toContain('--remote-control');
       rm.kill(r.run.id);
     });
 
@@ -2267,7 +2267,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
       const rm = make({ accounts, ...gate(asked) });
       const r = rm.startFromTerminal(fromTerminal(cwd, [], { CLAUDE_CONFIG_DIR: path.join(userHome, 'unregistered') }));
       expect(asked).toEqual([]);
-      expect(await launchedArgs(r.run.id)).not.toContain('--remote-control');
+      expect((await launchedArgs(r.run.id)).join(' ')).not.toContain('--remote-control');
       rm.kill(r.run.id);
     });
 
@@ -2287,7 +2287,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
       const rm = make({ accounts, ...gate(asked) });
       const r = rm.startFromTerminal(fromTerminal(cwd, []));
       expect(asked.length).toBe(1);
-      expect(await launchedArgs(r.run.id)).toContain('--remote-control');
+      expect((await launchedArgs(r.run.id)).join(' ')).toContain('--remote-control');
       rm.kill(r.run.id);
     });
 
@@ -2305,7 +2305,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
         const r = rm.resume(r0.sessionId, { args: [flag] });
         const args = await launchedArgs(r.run.id);
         expect([flag, asked.length]).toEqual([flag, 0]);
-        expect([flag, args.filter((x) => x === '--remote-control').length]).toEqual([flag, flag === '--remote-control' ? 1 : 0]);
+        expect([flag, args.filter((x) => x.startsWith('--remote-control')).length]).toEqual([flag, flag === '--remote-control' ? 1 : 0]);
         rm.kill(r.run.id);
         await waitFor(() => !tmux!.hasSession(r.run.tmuxName));
         rm.tick();
@@ -2315,7 +2315,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
       const rm = make({ accounts, ...gate(asked) });
       const r = rm.resume(r0.sessionId);
       expect(asked.length).toBe(1);
-      expect(await launchedArgs(r.run.id)).toContain('--remote-control');
+      expect((await launchedArgs(r.run.id)).join(' ')).toContain('--remote-control');
       rm.kill(r.run.id);
     });
   });

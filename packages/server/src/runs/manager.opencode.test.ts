@@ -139,7 +139,7 @@ posixDescribe('RunManager.start で opencode を起動する（materialize）', 
     // TUI は返った ID の会話を serve につなぐ。パスワードは環境で渡し、コマンドに載せない。
     const info = manager.get(r.sessionId)!;
     const cmd = o.command;
-    expect(cmd.slice(-9)).toEqual([bin, cwd, '--server', info.url, '-s', create[0]!.id, '--auto', '--prompt', '直して']);
+    expect(cmd.slice(-8)).toEqual([bin, cwd, '--server', info.url, '-s', create[0]!.id, '--auto', '--prompt=直して']);
     expect(cmd.join('\n')).not.toContain(info.password);
     expect(cmd.join('\n')).not.toContain(mcpSecretFor(db, r.sessionId)!);
     // パスワードは tmux の環境（new-session の -e）にも載せない。0600 のファイルに置き、場所だけを包みに渡す。包みが読んで消す。
@@ -738,7 +738,7 @@ posixDescribe('RunManager.start で opencode を起動する（materialize）', 
     expect(create[0]!.body).toMatchObject({ location: { directory: cwd } });
     expect(sessions()).toEqual([expect.objectContaining({ id: r.sessionId, provider: 'opencode', provider_session_id: create[0]!.id, project_id: 'p1', deleted_at: null })]);
     const info = manager.get(r.sessionId)!;
-    expect(opened[0]!.command.slice(-9)).toEqual([bin, cwd, '--server', info.url, '-s', create[0]!.id, '--auto', '--prompt', '直して']);
+    expect(opened[0]!.command.slice(-8)).toEqual([bin, cwd, '--server', info.url, '-s', create[0]!.id, '--auto', '--prompt=直して']);
     expect(JSON.stringify(opened[0]!.env)).not.toContain('/from-terminal');
     expect(opened[0]!.command.join('\n')).not.toContain('OPENCODE_CONFIG=');
     expect(ev(log(), 'start')[0]!.env.OPENCODE_CONFIG).toBeUndefined();
@@ -775,7 +775,7 @@ posixDescribe('RunManager.start で opencode を起動する（materialize）', 
     expect(again.run.kind).toBe('resume');
     expect(ev(log(), 'create')).toHaveLength(1);
     const info = manager.get(r.sessionId)!;
-    expect(opened.at(-1)!.command.slice(-9)).toEqual([expect.any(String), cwd, '--server', info.url, '-s', id, '--auto', '--prompt', '続けて']);
+    expect(opened.at(-1)!.command.slice(-8)).toEqual([expect.any(String), cwd, '--server', info.url, '-s', id, '--auto', '--prompt=続けて']);
   });
 
   posixIt('hangar の会話でない -s は 404、知らないフラグは 400 で断り、行も serve も作らない', async () => {

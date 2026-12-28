@@ -9,7 +9,7 @@ describe('buildClaudeArgs', () => {
     expect(a[0]).toBe('--mcp-config');
     expect(a[1]).toBe(base.mcpConfigPath);
     expect(a.slice(2, 6)).toEqual(['--add-dir', '/a', '--add-dir', '/b']);
-    expect(a.slice(6)).toEqual(['--session-id', 'u1', '-n', 'n', '--append-system-prompt', 'SYS', '--model', 'opus', '--effort', 'high', '--permission-mode', 'default', '-w', 'wt', 'やって']);
+    expect(a.slice(6)).toEqual(['--session-id', 'u1', '-n', 'n', '--append-system-prompt', 'SYS', '--model', 'opus', '--effort', 'high', '--permission-mode', 'default', '-w', 'wt', '--', 'やって']);
   });
 
   it('トークンを argv に載せない', () => {
@@ -33,28 +33,39 @@ describe('buildClaudeArgs', () => {
     expect(a.at(-1)).toBe('やって');
   });
 
+  it('「-」で始まるプロンプトがオプションと解釈されないよう、直前に -- を置く', () => {
+    for (const prompt of ['- 箇条書き', '-x', '--model']) {
+      const a = buildClaudeArgs({ ...base, mode: { kind: 'start', sessionUuid: 'u1' }, prompt });
+      expect(a.slice(-2)).toEqual(['--', prompt]);
+    }
+  });
+
   it('再開とフォーク', () => {
     expect(buildClaudeArgs({ ...base, mode: { kind: 'resume', sessionUuid: 'u1' } }).slice(2)).toEqual(['-r', 'u1', '--append-system-prompt', 'SYS']);
     expect(buildClaudeArgs({ ...base, mode: { kind: 'fork', sessionUuid: 'u1', newSessionUuid: 'u2' } }).slice(2)).toEqual(['-r', 'u1', '--fork-session', '--session-id', 'u2', '--append-system-prompt', 'SYS']);
   });
 
-  it('remoteControl が文字列なら --remote-control と名前が続く（名前は別の要素で、プロンプトは末尾のまま）', () => {
+  it('remoteControl が文字列なら --remote-control=<名前> を付ける（プロンプトは末尾のまま）', () => {
     const a = buildClaudeArgs({ ...base, mode: { kind: 'start', sessionUuid: 'u1' }, remoteControl: '会話 1', prompt: 'やって' });
-    const i = a.indexOf('--remote-control');
-    expect(i).toBeGreaterThan(-1);
-    expect(a[i + 1]).toBe('会話 1');
+    expect(a).toContain('--remote-control=会話 1');
     expect(a.at(-1)).toBe('やって');
   });
 
+  it('「-」で始まる Remote Control の名前も = でつなぐ（値が省略できるので、別の要素だとオプションと解釈される）', () => {
+    const a = buildClaudeArgs({ ...base, mode: { kind: 'start', sessionUuid: 'u1' }, remoteControl: '- 箇条書き', prompt: '- 箇条書き' });
+    expect(a).toContain('--remote-control=- 箇条書き');
+    expect(a.slice(-2)).toEqual(['--', '- 箇条書き']);
+  });
+
   it('remoteControl が null か未指定なら付かない', () => {
-    expect(buildClaudeArgs({ ...base, mode: { kind: 'start', sessionUuid: 'u1' }, remoteControl: null })).not.toContain('--remote-control');
-    expect(buildClaudeArgs({ ...base, mode: { kind: 'start', sessionUuid: 'u1' } })).not.toContain('--remote-control');
+    expect(buildClaudeArgs({ ...base, mode: { kind: 'start', sessionUuid: 'u1' }, remoteControl: null }).join(' ')).not.toContain('--remote-control');
+    expect(buildClaudeArgs({ ...base, mode: { kind: 'start', sessionUuid: 'u1' } }).join(' ')).not.toContain('--remote-control');
   });
 
   it('再開とフォークでも付く', () => {
     for (const mode of [{ kind: 'resume', sessionUuid: 'u1' }, { kind: 'fork', sessionUuid: 'u1', newSessionUuid: 'u2' }] as const) {
       const a = buildClaudeArgs({ ...base, mode, remoteControl: 'project-a' });
-      expect(a[a.indexOf('--remote-control') + 1]).toBe('project-a');
+      expect(a).toContain('--remote-control=project-a');
     }
   });
 });

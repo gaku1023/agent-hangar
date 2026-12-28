@@ -2308,7 +2308,7 @@ driver は値を `LaunchPlan.secretEnv` で返し、`RunManager` が run ごと�
 包み（`hangar-run.sh`、`hangar-run.mjs`）は `名前=値` の行を読んで自分の環境に入れ、エージェントを起動する前にファイルを消し、`HANGAR_SECRET_ENV` そのものは渡さない。
 包みが読まずに run が終わった分は run の終わりで消し、消し損ねた分は次の起動と起動時の回復のときに、生きている run のぶんを残して落とす。
 Claude の run は秘密の環境を使わないので、起動コマンドは変わらない。
-初期プロンプトは `--prompt` で渡し、自動承認がオンのときだけ `--auto` を付ける。
+初期プロンプトは `--prompt=<本文>` で渡し（別の要素にすると、「-」で始まる本文がフラグと解釈されて起動しない）、自動承認がオンのときだけ `--auto` を付ける。
 TUI へは、Claude の run で外す変数に、アカウントのディレクトリ（`CLAUDE_CONFIG_DIR`）とサーバが読む hangar の変数を足して外す（`launch/env.ts` の `AGENT_RUN_DROPPED_ENV`）。
 
 トランスクリプトの面は、段 B5 で入れるまで空にしてある。状態と許可と質問の面は「opencode の状態」の節に書く。
@@ -2796,7 +2796,7 @@ tmux -L hangar new-session -d -s hangar-<runShort> -c <cwd> -- \
     --session-id <sessionUuid> -n "<name>" \
     --append-system-prompt "<生成した指示>" \
     [--model <m>] [--effort <e>] [--permission-mode <p>] [-w <name>] \
-    ["<初期プロンプト>"]
+    [-- "<初期プロンプト>"]
 ```
 
 `--session-id` を hangar が生成して渡すので、本文ファイルのパスは起動前に確定する。
@@ -2895,6 +2895,7 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
 - Codex と opencode には hook が無い。確認の答えは、provider の口（Codex は app-server の応答、opencode は serve の reply）から、peer chat の宿主が送る。
 `--mcp-config` と `--add-dir` は可変長オプションで、直後の位置引数を飲み込む。
 起動コマンドの組み立てでは、可変長オプションを他のオプションの前に置き、初期プロンプトは必ず末尾に置く（フェーズ 0 の検証で、逆順にすると初期プロンプトが設定ファイル名として解釈されて即時終了した）。
+初期プロンプトの直前には `--` を置く。「-」で始まる指示（箇条書きなど）がオプションと解釈され、`unknown option` で終了するためである。
 tmux で `claude` を直接起動すると異常終了時の出力が失われるので、薄いラッパースクリプトを介して起動し、終了コードと標準エラーをログに残してから tmux セッションを閉じる。
 標準エラーを写す `tee` はプロセス置換の中で動き、ペインの先頭の bash が抜けるとカーネルから SIGHUP を受ける。
 込んだ機械で `tee` が後回しになると、書きかけのまま落ちて終わり際の標準エラーが消えていたので、`tee` は SIGHUP を無視する形で起動し、bash は `tee` が書き終えるのを 2 秒まで待ってから `exit=` を書く。
@@ -11389,7 +11390,8 @@ PC の受け取りは、値表に無いものを `bad-payload` で断り、あ�
 受信箱の素のスキーマは変えない。
 
 **Remote Control。**
-会話をスマホで続けるために、hangar が起動する claude に `--remote-control <名前>` を足す。
+会話をスマホで続けるために、hangar が起動する claude に `--remote-control=<名前>` を足す。
+名前は初期プロンプトの先頭から作ることがあり、別の要素にすると「-」で始まる名前がオプションと解釈されるので、`=` でつなぐ。
 設定 › 連携 の「Remote Control を付けて起動する」で切り替え、既定は入りである（`Settings.remoteControl`）。
 次のときは足さない。
 
