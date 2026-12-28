@@ -178,8 +178,8 @@ export function finishRun(db: Db, runId: string, o: { now: number; result: Sched
 
 export const hasRunning = (db: Db, scheduleId: string): boolean => db.prepare("select 1 from schedule_runs where schedule_id = ? and result = 'running' limit 1").get(scheduleId) !== undefined;
 
-export const runningRuns = (db: Db, deviceId: string): { id: string; session_id: string | null }[] =>
-  db.prepare("select r.id, r.session_id from schedule_runs r join schedules s on s.id = r.schedule_id where r.result = 'running' and s.device_id = ?").all(deviceId) as { id: string; session_id: string | null }[];
+export const runningRuns = (db: Db, deviceId: string): { id: string; schedule_id: string; session_id: string | null }[] =>
+  db.prepare("select r.id, r.schedule_id, r.session_id from schedule_runs r join schedules s on s.id = r.schedule_id where r.result = 'running' and s.device_id = ?").all(deviceId) as { id: string; schedule_id: string; session_id: string | null }[];
 
 export const dueRows = (db: Db, deviceId: string, now: number): ScheduleRow[] =>
   db.prepare('select * from schedules where device_id = ? and enabled = 1 and next_at is not null and next_at <= ?').all(deviceId, now) as ScheduleRow[];
@@ -190,4 +190,19 @@ export function advance(db: Db, r: ScheduleRow, now: number): void {
   const next = nextOccurrence(spec, now, r.anchor_at);
   db.prepare('update schedules set next_at = ?, enabled = ? where id = ?').run(next, next === null ? 0 : 1, r.id);
   touchRow(db, 'schedules', r.id);
+}
+
+/**
+ * 時刻の来た 1 回だけの予定を片付ける。next があれば、その時刻に試し直す。null なら止める。
+ * 試す間に停止したものと、先の時刻に変えたものには触らない。
+ */
+export function settleOnce(db: Db, id: string, now: number, next: number | null): void {
+  const done = db.prepare("update schedules set next_at = ?, enabled = ? where id = ? and enabled = 1 and json_extract(spec, '$.kind') = 'once' and json_extract(spec, '$.at') <= ?")
+    .run(next, next === null ? 0 : 1, id, now).changes > 0;
+  if (done) touchRow(db, 'schedules', id);
+}
+
+/** 同じ時刻の、会話に渡らなかった回を消す。試し直すたびに履歴の行を増やさないためである。 */
+export function dropUnsentRuns(db: Db, scheduleId: string, plannedAt: number): void {
+  db.prepare("delete from schedule_runs where schedule_id = ? and planned_at = ? and session_id is null and result in ('failed', 'skipped')").run(scheduleId, plannedAt);
 }
