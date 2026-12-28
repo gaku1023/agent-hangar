@@ -54,10 +54,10 @@
     "bytes": 565371
   },
   "schedules": {
-    "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",
-    "shotAt": "2026-12-08T16:11:34.039Z",
+    "commit": "f8b4650e1716c8e5849f12bab6890caa958cb1cb",
+    "shotAt": "2026-12-28T08:33:07.151Z",
     "file": "docs/images/schedules.webp",
-    "bytes": 481582
+    "bytes": 422322
   },
   "search": {
     "commit": "bfec343bfda53b8758490d15007729acb9fa0dd8",

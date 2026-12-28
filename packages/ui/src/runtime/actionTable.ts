@@ -163,6 +163,9 @@ export const actionTable = {
   // MCP の削除の依頼への答え。画面の正は後から到着する deleteApprovals.update なので、返り値は Store に入れない。
   'schedule.delete': (i) => call((api) => api.deleteSchedule(i.id)),
   'schedule.run': (i) => call((api) => api.runSchedule(i.id)),
+  'schedule.confirm': (i) => call((api) => api.confirmSchedules(i.ids)),
+  'schedule.loadEnded': (i) => call((api) => api.endedSchedules(i.month), { apply: (store, r) => ({ ...store, scheduleEnded: { ...store.scheduleEnded, [i.month]: r.schedules } }) }),
+  'schedule.deleteEnded': (i) => call((api) => api.deleteEndedSchedules(i.ids)),
   // イベント（#563）。
   // 読み直しの失敗は、間隔で何度も来るので黙って前の一覧を残す。
   // 読み直しで一覧が変わっていなければ、Store も rev も動かさない（15 秒ごとの読み直しで repo のラベルが取り直さないように）。

@@ -1,6 +1,6 @@
 import type { RemoteTabDto, SessionLockDto } from '@agent-hangar/shared';
 import type { AwayDto, HeldAskDto, RamSnapshot } from '@agent-hangar/shared';
-import type { EventBindingDto, HeldEventDto, LimitResumeBatchDto, PrClaimDto, ScheduleDto } from '@agent-hangar/shared';
+import type { EventBindingDto, HeldEventDto, LimitResumeBatchDto, PrClaimDto, ScheduleDto, ScheduleMonth } from '@agent-hangar/shared';
 import type { DeleteApprovalDto, LaunchApprovalDto, PeerChatDevice, PeerChatQueued, PeerDeviceDto } from '@agent-hangar/shared';
 import { isBranchTitle, liveFilterOf, liveWithLimit, quietLive, remoteAsideOf, remoteLiveOf, sessionLiveFilter, shownLive, shownReason, type LiveFilter, type PermissionAskDto, type StopReason } from '@agent-hangar/shared';
 import { asideOf } from '../lib/aside.ts';
@@ -121,6 +121,10 @@ export type Store = {
   /** 設定の「統括の声」が出す声の一覧（GET /api/voice/voices）。まだ読めていないか、読めなかった（補助が無い）ときは null。 */
   voiceCatalog: import('@agent-hangar/shared').VoiceCatalog | null;
   schedules: ScheduleDto[];
+  /** 終わった予定の月ごとの件数。中身は scheduleEnded に、月を開いたときに読む。 */
+  scheduleMonths: ScheduleMonth[];
+  /** 読んだ月（YYYY-MM）の終わった予定。 */
+  scheduleEnded: Record<string, ScheduleDto[]>;
   /**
    * 予定の画面のイベント。
    * bootstrap は運ばない（画面を開くときに読む）。
@@ -269,7 +273,7 @@ export function initialStore(): Store {
     search: { params: null, result: null, loading: false }, index: { phase: 'idle', done: 0, total: 0 },
     todos: {}, instructions: {}, artifacts: {}, artifactAddError: null, summaryPending: {}, summaryFailed: {},
     usageAggregate: null, ram: null, statusline: null, shellHook: null, summarizerTest: null,
-    cloudUsage: null, sync: null, deleteApprovals: [], launchApprovals: [], peerQueued: {}, peerDelivered: {}, remoteTabs: {}, remoteHosts: {}, peerChat: {}, peerAnswered: {}, localAsks: {}, orchestrator: emptyOrchestrator(), voice: null, voiceCatalog: null, schedules: [], eventTrigger: EMPTY_EVENT_TRIGGER, heldEvents: [], limitResumes: [], away: null, heldAsks: [], devices: [], configSync: null, configDetail: EMPTY_CONFIG_DETAIL,
+    cloudUsage: null, scheduleMonths: [], scheduleEnded: {}, sync: null, deleteApprovals: [], launchApprovals: [], peerQueued: {}, peerDelivered: {}, remoteTabs: {}, remoteHosts: {}, peerChat: {}, peerAnswered: {}, localAsks: {}, orchestrator: emptyOrchestrator(), voice: null, voiceCatalog: null, schedules: [], eventTrigger: EMPTY_EVENT_TRIGGER, heldEvents: [], limitResumes: [], away: null, heldAsks: [], devices: [], configSync: null, configDetail: EMPTY_CONFIG_DETAIL,
     retention: null, retentionPreview: null,
     readiness: null, setupGuide: null, compat: null, opencodeStatus: null, codexStatus: null, opencodeOptions: null, codexOptions: null, peers: null, launchPreps: {}, opencodeProviders: null, desktop: false, canRestoreHistory: false, accounts: null, notify: { available: false, on: false, blocked: false }, workspaceDirs: null, folderCandidates: null, workspaceChildren: null, pickedFolder: null, folderInspect: null, accountPreview: null, peerLogin: null, sharePreview: {},
     update: initialUpdate(),
@@ -288,7 +292,7 @@ const byId = <T extends { id: string }>(items: T[]): Record<string, T> => Object
  * 差し替えると、終了した run のスクロールバックを見ている最中に画面が変わってしまう。
  */
 export function applyBootstrap(store: Store, b: BootstrapDto): Store {
-  return { ...store, bootstrapped: true, peerAnswered: {}, localAsks: asksOf(b.peerAsks), peerQueued: b.peerQueued ?? {}, remoteTabs: byId(b.remoteTabs ?? []), remoteHosts: b.remoteHosts ?? {}, deleteApprovals: b.deleteApprovals, launchApprovals: b.launchApprovals ?? [], schedules: b.schedules ?? [], version: b.version, device: b.device, settings: b.settings, projects: byId(b.projects), sessions: byId(b.sessions), live: b.live, runs: { ...store.runs, ...byId(b.runs) }, tabs: { ...store.tabs, ...byId(b.tabs) }, index: b.index, todos: byId(b.todos), artifacts: byId(b.artifacts), summaryPending: Object.fromEntries(b.summaryPending.map((id) => [id, true as const])), sync: b.sync, devices: b.devices, retention: b.retention, cloudUsage: b.cloudUsage, accounts: b.accounts, configSync: b.configSync ?? null, home: b.home, interrupted: b.interrupted, limitResumes: b.limitResumes ?? [] };
+  return { ...store, bootstrapped: true, scheduleMonths: b.endedMonths ?? [], scheduleEnded: {}, peerAnswered: {}, localAsks: asksOf(b.peerAsks), peerQueued: b.peerQueued ?? {}, remoteTabs: byId(b.remoteTabs ?? []), remoteHosts: b.remoteHosts ?? {}, deleteApprovals: b.deleteApprovals, launchApprovals: b.launchApprovals ?? [], schedules: b.schedules ?? [], version: b.version, device: b.device, settings: b.settings, projects: byId(b.projects), sessions: byId(b.sessions), live: b.live, runs: { ...store.runs, ...byId(b.runs) }, tabs: { ...store.tabs, ...byId(b.tabs) }, index: b.index, todos: byId(b.todos), artifacts: byId(b.artifacts), summaryPending: Object.fromEntries(b.summaryPending.map((id) => [id, true as const])), sync: b.sync, devices: b.devices, retention: b.retention, cloudUsage: b.cloudUsage, accounts: b.accounts, configSync: b.configSync ?? null, home: b.home, interrupted: b.interrupted, limitResumes: b.limitResumes ?? [] };
 }
 
 /** 鍵を 1 つ外す。無ければ同じ物を返す。 */
@@ -403,7 +407,7 @@ export function applyServerEvent(store: Store, ev: ServerEvent): Store {
       const cloudMember = reduceCloudMember(store.cloudMember, { type: 'add.state', state: ev.join });
       return cloudMember === store.cloudMember ? store : { ...store, cloudMember };
     }
-    case 'schedules.update': return sameValue(store.schedules, ev.schedules) ? store : { ...store, schedules: ev.schedules };
+    case 'schedules.update': return sameValue([store.schedules, store.scheduleMonths], [ev.schedules, ev.endedMonths]) ? store : { ...store, schedules: ev.schedules, scheduleMonths: ev.endedMonths };
     // ほかの PC から来た文の保留。全体を運ぶ知らせなので、空なら会話の分を外す。
     case 'peerChat.queue': {
       if (ev.queued.length === 0) return ev.sessionId in store.peerQueued ? { ...store, peerQueued: without(store.peerQueued, ev.sessionId) } : store;

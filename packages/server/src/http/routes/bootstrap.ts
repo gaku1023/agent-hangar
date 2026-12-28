@@ -9,7 +9,7 @@ import { listDeleteApprovals } from '../../sessions/deleteApprovals.ts';
 import { listLaunchApprovals } from '../../sessions/launchApprovals.ts';
 import { sessionCounts } from '../../sessions/counts.ts';
 import { aliveIdsOf, FIRST_PAGE_SIZE } from '../../sessions/listPage.ts';
-import { accountNamerOf, listSchedules } from '../../schedule/store.ts';
+import { accountNamerOf, scheduleFeed } from '../../schedule/store.ts';
 import { buildAccountsDto } from '../accounts.ts';
 import type { AppDeps } from '../deps.ts';
 import { syncStatusOf } from './common.ts';
@@ -47,7 +47,7 @@ export function bootstrapRoutes(api: Hono, deps: BootstrapRouteDeps): void {
       summaryPending: deps.summary.pending(),
       deleteApprovals: listDeleteApprovals(db),
       launchApprovals: listLaunchApprovals(db),
-      schedules: listSchedules(db, deviceId, undefined, accountNamerOf(accountsDeps)),
+      ...scheduleFeed(db, deviceId, accountNamerOf(accountsDeps)),
       index: deps.indexer.progress(),
       version: deps.version,
       retention,

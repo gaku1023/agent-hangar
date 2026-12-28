@@ -52,7 +52,16 @@ export type ScheduleDto = {
   nextAt: number | null;
   /** 新しい順。 */
   runs: ScheduleRunDto[];
+  /** 予定を作った会話。画面から作ったものと、会話が消えたものは null。 */
+  from: { id: string; title: string } | null;
+  /** 終わった予定のうち、指示が会話に渡らず、利用者がまだ確認済みにしていないもの。 */
+  undelivered: boolean;
 };
+
+/** 終わった予定の月（この PC の暦の YYYY-MM）と件数。新しい月から並ぶ。 */
+export type ScheduleMonth = { month: string; count: number };
+/** 画面に配る予定。終わった予定は件数だけで、中身は月を開いたときに読む。 */
+export type ScheduleFeed = { schedules: ScheduleDto[]; endedMonths: ScheduleMonth[] };
 
 export type ScheduleInput = { prompt: string; spec: ScheduleSpec; target: ScheduleTarget };
 export type SchedulePatch = Partial<ScheduleInput> & { enabled?: boolean };

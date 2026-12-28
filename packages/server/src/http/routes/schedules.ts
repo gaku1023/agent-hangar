@@ -1,15 +1,17 @@
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import type { ScheduleTarget } from '@agent-hangar/shared';
 import { parseNewTarget } from '../../schedule/target.ts';
 import { MessageError, msg, render, translatorOf } from '../../i18n/message.ts';
 import { getSession } from '../../db/queries.ts';
-import { accountNamerOf, createSchedule, deleteSchedule, getSchedule, listSchedules, updateSchedule } from '../../schedule/store.ts';
+import { accountNamerOf, confirmSchedules, createSchedule, deleteEndedSchedules, deleteSchedule, endedSchedules, getSchedule, listSchedules, updateSchedule } from '../../schedule/store.ts';
 import { parseSpec } from '../../schedule/timing.ts';
 import type { AppDeps, LanguageDeps } from '../deps.ts';
 import { readJson, tooLargeResult } from './common.ts';
 
 export type ScheduleRouteDeps = Pick<AppDeps, 'db' | 'deviceId' | 'live' | 'schedules' | 'runs' | 'accounts'> & LanguageDeps;
 const BODY_LIMIT = 64 * 1024;
+/** id だけの並び。終わった予定をひと月ぶん消すときに長くなる。 */
+const IDS_BODY_LIMIT = 1024 * 1024;
 
 /** 予定の経路。一覧の更新は表の知らせで配るので、ここの返り値は画面の正にしない。 */
 export function scheduleRoutes(api: Hono, deps: ScheduleRouteDeps): void {
@@ -46,6 +48,27 @@ export function scheduleRoutes(api: Hono, deps: ScheduleRouteDeps): void {
       if (f) return c.json(f, 400);
       throw e;
     }
+  });
+
+  /** 終わった予定は月を開いたときに読む。一覧の知らせ（schedules.update）は件数だけを運ぶ。 */
+  api.get('/schedules/ended', (c) => c.json({ schedules: endedSchedules(db, deviceId, c.req.query('month') ?? '', names) }));
+
+  const idsOf = async (c: Context): Promise<string[] | Response> => {
+    const b = await readJson(c, IDS_BODY_LIMIT);
+    if (b.tooLarge) return tooLargeResult(c, IDS_BODY_LIMIT, tr);
+    const ids = (b.value as { ids?: unknown } | null)?.ids;
+    return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : [];
+  };
+  api.post('/schedules/confirm', async (c) => {
+    const ids = await idsOf(c);
+    if (!Array.isArray(ids)) return ids;
+    confirmSchedules(db, deviceId, ids);
+    return c.json({ ok: true });
+  });
+  api.post('/schedules/ended/delete', async (c) => {
+    const ids = await idsOf(c);
+    if (!Array.isArray(ids)) return ids;
+    return c.json({ deleted: deleteEndedSchedules(db, deviceId, ids) });
   });
 
   api.patch('/schedules/:id', async (c) => {

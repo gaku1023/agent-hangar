@@ -3,6 +3,7 @@
 // 本番の bundle には入らない。
 // 値はすべて作り物である。
 // ?case=list（既定。承認待ちと行）|new（作成の入口で GitHub を選んだ形）|hook（webhook を選んだ形）|steps（最初の結び付けの手順が進む形）|none（Worker の版が足りない）
+// ?case=many（届かなかった予定、これからの予定、停止中、終わった予定が多い形）
 // ?open=行の指示の一部&click=押すボタンの名前（コンマ区切り）で、行を開いて URL の表示や作り直しの確かめまで進める。
 // 例：?open=デプロイ&click=表示,作り直す
 import '@fontsource-variable/inter';
@@ -39,9 +40,32 @@ const bindings: EventBindingDto[] = [
 const store = {
   ...initialStore(), sync: { state: 'ok', revoked: false, workerCompat: kind === 'none' ? 11 : 12 } as never,
   projects: { p: { id: 'p', name: 'agent-hangar', status: 'active', isScratch: false, resolved: true, path: '/w/agent-hangar', lastActivityAt: null } } as never,
-  schedules: [{ id: 'a', prompt: '依存の脆弱性を調べる', spec: { kind: 'weekly', days: [1], time: '09:00' }, target: { kind: 'new', projectId: 'p' }, projectId: 'p', projectName: 'agent-hangar', accountName: null, sessionTitle: null, enabled: true, nextAt: NOW + 86_400_000, runs: [run('s1', 'finished')] } satisfies ScheduleDto],
+  schedules: [{ id: 'a', prompt: '依存の脆弱性を調べる', spec: { kind: 'weekly', days: [1], time: '09:00' }, target: { kind: 'new', projectId: 'p' }, projectId: 'p', projectName: 'agent-hangar', accountName: null, sessionTitle: null, from: null, undelivered: false, enabled: true, nextAt: NOW + 86_400_000, runs: [run('s1', 'finished')] } satisfies ScheduleDto],
   eventTrigger: { ...initialStore().eventTrigger, ready: true, bindings, claims: [{ sessionId: 's', repo: 'acme/app', pr: 571, claimedAt: 1, sessionTitle: 'Windows の移植' }] },
 };
+
+// 件数の多い形。
+if (kind === 'many') {
+  const HOUR = 3_600_000;
+  const PROMPTS = ['エラーの件数を確認する', 'レビューの返答が来たか確認する', 'CI の結果を確認し、失敗を直す', '負荷試験の結果をまとめる', '移行の手順を確認する'];
+  const NAMES = ['API の移行', '検索の改善', 'CI の高速化', '負荷試験'];
+  const make = (i: number, at: number, o: Partial<ScheduleDto> = {}): ScheduleDto => {
+    const own = { id: `s${i % 4}`, title: NAMES[i % 4]! };
+    return { id: `m${at}-${i}`, prompt: PROMPTS[i % 5]!, spec: { kind: 'once', at }, target: i % 4 === 1 ? { kind: 'new', projectId: 'p' } : { kind: 'session', sessionId: own.id }, projectId: 'p', projectName: 'acme-app', accountName: null,
+      sessionTitle: i % 4 === 1 ? null : own.title, from: own, undelivered: false, enabled: true, nextAt: at, runs: [], ...o };
+  };
+  const ran = (at: number, i: number) => ({ id: `r${at}`, plannedAt: at, startedAt: at, endedAt: at + 90_000, result: i % 5 === 3 ? 'waiting' as const : 'finished' as const, sessionId: `s${i % 4}`, sessionTitle: NAMES[i % 4]!, error: null });
+  const lost = (i: number) => make(i, NOW - (i + 1) * 9 * HOUR, { enabled: false, nextAt: null, undelivered: true, runs: [{ ...ran(NOW - (i + 1) * 9 * HOUR, i), sessionId: null, sessionTitle: null, result: i % 2 ? 'failed' : 'skipped', error: i % 2 ? '入力欄に入力途中の文字が残っているため、送信しませんでした' : null }] });
+  const past = (month: number, n: number) => Array.from({ length: n }, (_, i) => { const at = new Date(2026, month - 1, 9, 21).getTime() - i * 5 * HOUR; return make(i, at, { enabled: false, nextAt: null, runs: [ran(at, i)] }); });
+  Object.assign(store, {
+    schedules: [
+      ...Array.from({ length: 7 }, (_, i) => lost(i)), ...Array.from({ length: 9 }, (_, i) => make(i, NOW + (i + 1) * 7 * HOUR)),
+      make(20, 0, { spec: { kind: 'every', minutes: 30 }, nextAt: null, runs: [{ ...ran(NOW - 60_000, 0), result: 'running', endedAt: null }] }),
+      make(21, 0, { spec: { kind: 'weekly', days: [1, 4], time: '09:00' }, nextAt: null, enabled: false }),
+    ],
+    scheduleMonths: [{ month: '2026-11', count: 40 }, { month: '2026-10', count: 32 }, { month: '2025-12', count: 8 }], scheduleEnded: { '2026-11': past(11, 40), '2026-10': past(10, 32) },
+  });
+}
 
 // 作り物の webhook の口。
 // repo ごとに状態を変え、作り直すたびに別の URL を返す。
