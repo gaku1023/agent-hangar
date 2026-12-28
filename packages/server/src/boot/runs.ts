@@ -196,7 +196,7 @@ export function bootRuns(
     agents: delivery.agents, claude: delivery.claude,
     // 会話の前に出るフォルダの信頼の確認を監視、入力待ちとして一覧へ載せる。
     ...(delivery.folderTrust ? { trustLive: delivery.folderTrust } : {}),
-    accounts: new RunAccounts({ db, claudeDir, store: accountStore, deviceId: device.id, codex: { store: codexAccountStore, primaryDir: codexPrimaryDir } }),
+    accounts: new RunAccounts({ db, claudeDir, store: accountStore, deviceId: device.id, homeDir: os.homedir(), codex: { store: codexAccountStore, primaryDir: codexPrimaryDir } }),
     compat: compatLog,
     // Claude に渡す指示とシェルタブの名前を、設定の言語で出す。
     language: home.language,

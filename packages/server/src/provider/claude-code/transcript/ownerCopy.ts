@@ -40,3 +40,6 @@ export function ownerCopySource(path: string, pathOf: (providerSessionId: string
   const owner = readHead(from).owner;
   return owner !== null && owner !== copy.owner ? copy.forkedFrom : null;
 }
+
+/** 本文の持ち主（会話を始めたアカウントの accountUuid）。記録が無い（2.1.319 より前）、読めないときは null。 */
+export const transcriptOwner = (path: string): string | null => readHead(path).owner;

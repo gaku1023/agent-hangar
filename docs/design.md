@@ -10482,6 +10482,7 @@ waiting への変化だけは急ぎの書き込み（`isUrgentWrite`）にして
 - 前の PC の作業ディレクトリ（確認の 1 枚の前の PC のパスと、引き継ぎの段の `prevPath`）は、会話を作った PC の `sessions.cwd` ではなく、前の PC の最後の run から取る（`runs/handover.ts` の `prevPathOf`）。`runs` は cwd を持たないので、その PC からダウンロードしたコピーの末尾の cwd を使い、その PC の `project_roots` の場所の下にあるときだけ採る。採れなければ、前の PC が会話を作った PC なら `sessions.cwd`、そうでなければその PC の `project_roots` の場所にする。
   ただし `sessions.cwd` がクイックセッションの保存先の下なら、前の PC の保存先ではなく、その下の会話のフォルダ（保存先の直下の段で、再開の `resumeTarget` と同じ名前）にする（`prevQuickPath`）。保存先そのものは会話の cwd ではなく、コピーの無い opencode の会話で保存先が出ていた。
 - 再開に使うアカウントは、この PC の run だけから引く（`RunAccounts.accountFor`、`accountOfSession` と `sessionAccounts` の `deviceId`）。アカウントの id と名前は PC ごとの設定なので、ほかの PC の run のアカウントは引かない。この PC に run が無ければ、この PC でいま選んでいるアカウントにする。
+  ただし、最後に動かしたのがほかの PC の Claude の会話は、持ち主と同じ人のアカウントがこの PC にログイン済みなら、それを先に採る（`runs/ownerAccount.ts`、2026-12-28 の利用者の決定）。本文の先頭の `session-owner` の `accountUuid` と、各アカウントの `.claude.json` の `oauthAccount.accountUuid` を比べる。Claude Code が「別のアカウントの会話」を問う判定と同じ値なので、一致すれば問いは出ず、会話の ID も本文も変わらない。持ち主が分からないか、同じ人のアカウントが無ければ、上の決め方のままにする。
 
 **停止を頼んで引き継ぐ（2026-10-16）。**
 2026-09-19 の判断では、ロックの表示と「この PC で再開」までに絞り、引き継ぎは作らなかった。
