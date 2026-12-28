@@ -168,6 +168,10 @@ describe('displayName', () => {
     expect(displayName({ custom_title: 'C', name: 'N', ai_title: 'T', first_prompt: 'P' }, l('user'))).toBe('L');
     // 本文の題名は hangar の名前に勝つ。2 つが同じ列にあった頃、後から書く索引の側が残ったのと同じである。
     expect(displayName({ custom_title: 'C', name: 'N', ai_title: 'T', first_prompt: 'P' }, l('derived'))).toBe('C');
+    // 写しに自動で付く名前は、索引が題名として採ったとき（/branch の会話）だけ使う。
+    const branch = { ...l('user'), name: 'X (Branch)' };
+    expect(displayName({ custom_title: 'C', name: null, ai_title: null, first_prompt: null }, branch)).toBe('C');
+    expect(displayName({ custom_title: 'X (Branch)', name: null, ai_title: 'T', first_prompt: null }, branch)).toBe('X (Branch)');
     expect(displayName({ custom_title: null, name: 'N', ai_title: 'T', first_prompt: 'P' }, l('derived'))).toBe('N');
     expect(displayName({ custom_title: null, name: null, ai_title: 'T', first_prompt: 'P' }, undefined)).toBe('T');
     expect(displayName({ custom_title: null, name: null, ai_title: null, first_prompt: 'あ'.repeat(50) }, undefined)).toBe('あ'.repeat(40));

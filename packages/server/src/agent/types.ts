@@ -306,6 +306,11 @@ export interface TranscriptFiles {
    */
   read(file: TranscriptFile, from: number): FileBatch;
   /**
+   * この本文が、別のアカウントで続けるための写しなら、元の会話の ID を返す（Claude の持ち主の問い）。違えば null。
+   * pathOf は、会話の ID から索引済みの本文の場所を引く。持たなければ、写しの無いエージェントである。
+   */
+  ownerCopyOf?(file: TranscriptFile, pathOf: (providerSessionId: string) => string | null): string | null;
+  /**
    * 全件を列挙し、同じ位置（主線かサブエージェント）のコピーから索引化する 1 つを選ぶ。
    * seen は列挙した全部のパスで、索引の側は、ここに無くローカルからも消えた本文を索引から外す。
    * ディレクトリそのものが見えないとき（外れたなど）は seen を null にし、全部を消させない。

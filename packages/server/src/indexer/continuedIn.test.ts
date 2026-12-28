@@ -185,3 +185,60 @@ describe('continued-in（会話が裏のプロセスへ移った）', () => {
     expect(promptHits('R1')).toBe(0);
   });
 });
+
+// 別のアカウントで再開して「Copy to … and continue」を選ぶと、Claude Code は会話を新しい ID の本文へ写す。元の本文には何も書かない。
+describe('別のアカウントへの写し', () => {
+  const owner = (sid: string, accountUuid: string) => ({ type: 'session-owner', accountUuid, organizationUuid: 'org', via: 'login', sessionId: sid });
+  const source = () => [owner(A, 'acct-1'), ...original()];
+  /** 圧縮より後だけの写しと、自動で付く名前。 */
+  const copy = (accountUuid: string) => [
+    owner(B, accountUuid),
+    user(B, 'u9', '圧縮の後の依頼', '2026-12-01T11:00:00.000Z', { forkedFrom: { sessionId: A, messageUuid: 'u9' } }),
+    reply(B, 'a9', '返答の九', '2026-12-01T11:00:05.000Z', { forkedFrom: { sessionId: A, messageUuid: 'a9' } }),
+    { type: 'custom-title', customTitle: '圧縮の後の依頼 (Branch)', sessionId: B },
+  ];
+
+  it('新しい行を作らずに元の行へつなぎ、名前と始まりの事実を残す', () => {
+    const a = fileOf(A); const b = fileOf(B);
+    write(a, source());
+    const sid = indexFile(db, a, { deviceId: DEV }).sessionId;
+    write(b, copy('acct-2'));
+    const r = indexFile(db, b, { deviceId: DEV });
+    expect(r).toMatchObject({ sessionId: sid, rekeyed: true });
+    expect(liveRows()).toEqual([{ id: sid, provider_session_id: B }]);
+    // 別の行を一度も作らない（作ると、ほかの PC へ配られて分かれたまま残る）。
+    expect(count('select count(*) c from sessions')).toBe(1);
+    expect(count("select count(distinct row_id) c from changes where table_name = 'sessions'")).toBe(1);
+    expect(db.prepare('select custom_title, first_prompt, started_at from sessions where id = ?').get(sid)).toEqual({ custom_title: 'continued-work', first_prompt: PROMPT, started_at: Date.parse('2026-12-01T10:00:00.000Z') });
+    expect(usageFiles(sid)).toEqual([{ file_path: b.path, i: 100 }]);
+    // 元の本文を後で読んでも、行も主線も増えない。
+    append(a, { type: 'last-prompt', lastPrompt: 'x', sessionId: A });
+    bump(a);
+    expect(indexFile(db, a, { deviceId: DEV }).sessionId).toBe(sid);
+    expect(liveRows()).toHaveLength(1);
+  });
+
+  it('同じアカウントの写し（/branch）は、別の会話のままにする', () => {
+    const a = fileOf(A); const b = fileOf(B);
+    write(a, source());
+    const sid = indexFile(db, a, { deviceId: DEV }).sessionId;
+    write(b, copy('acct-1'));
+    const r = indexFile(db, b, { deviceId: DEV });
+    expect(r.sessionId).not.toBe(sid);
+    expect(liveRows()).toHaveLength(2);
+    expect(db.prepare('select custom_title t from sessions where id = ?').get(r.sessionId)).toEqual({ t: '圧縮の後の依頼 (Branch)' });
+  });
+
+  it('前の版が名前にした「… (Branch)」は、読み直したときに外す', () => {
+    const a = fileOf(A); const b = fileOf(B);
+    write(a, source());
+    const sid = indexFile(db, a, { deviceId: DEV }).sessionId;
+    write(b, copy('acct-2'));
+    indexFile(db, b, { deviceId: DEV });
+    db.prepare("update sessions set custom_title = '圧縮の後の依頼 (Branch)' where id = ?").run(sid);
+    append(b, { type: 'custom-title', customTitle: '圧縮の後の依頼 (Branch)', sessionId: B });
+    bump(b);
+    indexFile(db, b, { deviceId: DEV });
+    expect(db.prepare('select custom_title t from sessions where id = ?').get(sid)).toEqual({ t: null });
+  });
+});

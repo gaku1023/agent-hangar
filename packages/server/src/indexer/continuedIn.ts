@@ -1,6 +1,6 @@
 import type { Db } from '../db/open.ts';
 import { softDeleteShared, upsertShared } from '../db/shared.ts';
-import type { AgentKind } from '../agent/types.ts';
+import type { AgentKind, TranscriptFile, TranscriptFiles } from '../agent/types.ts';
 import { stmt } from './statements.ts';
 import { deleteIndexed } from './write.ts';
 
@@ -98,6 +98,24 @@ export function continueSession(db: Db, o: { sessionId: string; provider: AgentK
   upsertShared(db, 'sessions', { ...cur, provider_session_id: o.to }, o.deviceId);
   rememberAlias(db, o.provider, o.from, o.sessionId);
   return true;
+}
+
+/**
+ * 新しい本文（file）が別のアカウントで続けるための写しなら、元の会話の行を file の ID へつなぎ替え、元の本文から積んだ主線を外す。つなぎ替えたら true。
+ * 元の行が別の本文へ移った後（別のアカウントへ 2 回写した 2 つ目など）は、つなぎ替えずに別の会話として扱う。
+ */
+export function continueOwnerCopy(db: Db, file: TranscriptFile, reader: Pick<TranscriptFiles, 'agent' | 'ownerCopyOf'>, deviceId: string): boolean {
+  const pathOf = (id: string): string | null => (stmt(db, `select t.path from transcript_files t join sessions s on s.id = t.session_id
+    where s.provider = ? and s.provider_session_id = ? and s.deleted_at is null and t.agent_id is null order by t.device_id is not null limit 1`).get(reader.agent, id) as { path: string } | undefined)?.path ?? null;
+  const from = reader.ownerCopyOf?.(file, pathOf) ?? null;
+  const path = from === null ? null : pathOf(from);
+  if (from === null || path === null) return false;
+  const row = stmt(db, 'select id from sessions where provider = ? and provider_session_id = ?').get(reader.agent, from) as { id: string };
+  return db.transaction(() => {
+    if (!continueSession(db, { sessionId: row.id, provider: reader.agent, from, to: file.sessionId, deviceId })) return false;
+    dropSupersededMain(db, row.id, path);
+    return true;
+  })();
 }
 
 function rememberAlias(db: Db, provider: AgentKind, aliasId: string, sessionId: string): void {

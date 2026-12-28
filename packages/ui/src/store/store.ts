@@ -2,7 +2,7 @@ import type { RemoteTabDto, SessionLockDto } from '@agent-hangar/shared';
 import type { AwayDto, HeldAskDto, RamSnapshot } from '@agent-hangar/shared';
 import type { EventBindingDto, HeldEventDto, LimitResumeBatchDto, PrClaimDto, ScheduleDto } from '@agent-hangar/shared';
 import type { DeleteApprovalDto, LaunchApprovalDto, PeerChatDevice, PeerChatQueued, PeerDeviceDto } from '@agent-hangar/shared';
-import { liveFilterOf, liveWithLimit, quietLive, remoteAsideOf, remoteLiveOf, sessionLiveFilter, shownLive, shownReason, type LiveFilter, type PermissionAskDto, type StopReason } from '@agent-hangar/shared';
+import { isBranchTitle, liveFilterOf, liveWithLimit, quietLive, remoteAsideOf, remoteLiveOf, sessionLiveFilter, shownLive, shownReason, type LiveFilter, type PermissionAskDto, type StopReason } from '@agent-hangar/shared';
 import { asideOf } from '../lib/aside.ts';
 import { sameValue } from '../lib/same.ts';
 import { initialCloudMember, reduceCloudMember, type CloudMemberState } from './cloudMember.ts';
@@ -319,7 +319,7 @@ function relive(sessions: Record<string, SessionDto>, live: LiveSessionDto[]): R
   for (const [id, s] of Object.entries(sessions)) {
     const l = map.get(s.providerSessionId);
     const status = l?.status ?? null;
-    const name = l?.nameSource === 'user' && l.name ? l.name : s.name;
+    const name = l?.nameSource === 'user' && l.name && !isBranchTitle(l.name) ? l.name : s.name;
     const aside = l?.aside ?? null;
     // 何を待っているかと許可の中身も、登録の反映なので引き直す。使用制限は実行中のときだけ意味を持つので、終わったら外す。
     const waitingFor = l?.waitingFor ?? null;

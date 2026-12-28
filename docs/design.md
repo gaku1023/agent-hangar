@@ -6402,7 +6402,10 @@ Claude をいったん止めて再開するので、確認は止める旨を言�
 
 Claude Code（2.1.336 以降）は、別のアカウントで始めた会話を再開すると、会話の前に「This session belongs to another account」で止まり、Exit・Change login・Copy to … and continue（組織が同じなら Continue this session as … も）を問う。
 切り替えは利用者が確認で選んだ操作なので、切り替えで再開した run に限り、hangar が画面を読んで答える（`runs/sessionOwner.ts`、画面の読み方は `provider/claude-code/screen/sessionOwner.ts`）。同じ ID のまま続ける選択肢を優先し、無ければ「Copy to … and continue」と、続く「Copy this session to …?」の Continue を選ぶ。写す選択肢を選んだ時点で写したと見て、run の claude の登録の ID が変わったら付け替える（確かめの段が出ない版にも備える）。「don't ask again」は選ばない。
-ふつうの再開でも、別のアカウントで動いていた会話をほかの PC から移すと同じ問いが出る。共有先を決めるのは利用者なので hangar は答えず、画面と登録だけを監視する（`answer: false`）。利用者が写して登録の ID が変わったら、切り替えのときと同じように会話の行をつなぎ替える。監視しないと、写しがプロジェクトの無い別の行（未分類）に分かれる。問いが出ていない ID の変化（`/clear` など）ではつなぎ替えず、問いが閉じて 10 回読んでも ID が変わらなければ、同じ ID のまま続いたと見て止まる。
+ふつうの再開でも、別のアカウントで動いていた会話をほかの PC から移すと同じ問いが出る。共有先を決めるのは利用者なので、hangar は答えない。
+利用者が写したときは、索引が新しい本文を初めて読む時点で、元の会話の行をその ID へつなぎ替える（`indexer/continuedIn.ts` の `continueOwnerCopy`）。写した行には `forkedFrom`（元の ID）があり、本文の先頭の `session-owner` の `accountUuid` が元の本文と違うので、同じアカウントの `/branch` と見分けられる（`provider/claude-code/transcript/ownerCopy.ts`。2.1.345〜2.1.358 の実物 13 組で確認）。
+新しい行は一度も作らない。作ってから寄せると、間に同期で受け取ったほかの PC がその行へプロジェクトを付けて更新時刻を進め、後から到着する削除が負けて、その PC では 2 行に分かれたまま残る（2026-12-28 の実物で確認）。
+写しに自動で付く「… (Branch)」は、つなぎ替えた会話の名前にしない。元が圧縮済みの会話では、写しは最後の圧縮より後だけになるので、最初の依頼と開始の時刻は元の本文で読んだものを残す。圧縮より前の本文、検索、使用量は、つなぎ替えると索引から外れる（元の本文のファイルは残る）。
 問いの足もとの行（Enter to confirm）は、2.1.345 で小文字（enter to confirm · esc to exit）に変わったので、大文字と小文字を区別せずに読む。読めないと問いに答えず、利用者が手で写すと行が元と写し（Branch）の 2 つに分かれる。2.1.345 の実物でも「Copy this session to …?」の確かめは出る。
 写すと会話は新しい ID の本文（Branch。元の本文は始めたアカウントに残り、`continued-in` の行は書かれない）で続く。run の pid の登録（`~/.claude/sessions/<pid>.json`）の sessionId が元と変わったら、会話の行をその ID へつなぎ替え（`indexer/continuedIn.ts` の `continueSession`、元の ID は別名）、索引に全件走査を頼む。
 確認には、参照したファイルを含む履歴が選んだアカウントと共有されること、組織が違えばコピーして再開し、その組織の管理者が閲覧できる場合があることを添える。

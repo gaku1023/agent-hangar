@@ -1,4 +1,4 @@
-import { isParked, limitReset, PRIMARY_ACCOUNT_ID, utteranceHead } from '@agent-hangar/shared';
+import { isBranchTitle, isParked, limitReset, PRIMARY_ACCOUNT_ID, utteranceHead } from '@agent-hangar/shared';
 import type { CandidateSource, DeviceDto, InterruptCause, LimitKind, LiveAsideDto, LiveSessionDto, LiveStatus, StopReason, SessionLimitDto, SessionOverlapDto, ProjectDto, SessionDto, SessionLockDto, SessionStatsDto, SessionStatus, SessionSummaryDto, StateSetBy } from '@agent-hangar/shared';
 import { isStrictlyUnder } from '../platform/paths.ts';
 import { parseStartTime as parseProcStart } from '../platform/proc.ts';
@@ -173,7 +173,8 @@ export function displayName(
   s: { custom_title: string | null; name: string | null; ai_title: string | null; first_prompt: string | null },
   live: LiveSessionDto | undefined,
 ): string | null {
-  if (live?.nameSource === 'user' && live.name) return live.name;
+  // 別のアカウントへ写した会話には「… (Branch)」が自動で付く。索引が本文の題名として採らなかったものは、ここでも採らない。
+  if (live?.nameSource === 'user' && live.name && !(isBranchTitle(live.name) && live.name !== s.custom_title)) return live.name;
   if (s.custom_title) return s.custom_title;
   if (s.name) return s.name;
   if (s.ai_title) return s.ai_title;

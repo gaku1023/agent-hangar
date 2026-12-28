@@ -3419,30 +3419,6 @@ describe('アカウントを切り替えた再開で、会話の持ち主の問�
     await timers.advance(5_000);
     expect(state.keys).toEqual([]);
   });
-
-  // 別の PC から移した会話を違うアカウントで再開し、利用者が端末で「Copy to …」を選んだとき。
-  it('切り替えでない再開で利用者が自分で写したら、答えずに会話の行だけをつなぎ替える', async () => {
-    const timers = new FakeTimers();
-    const state = { screen: OWNER, keys: [] as string[] };
-    let entries: LiveSession[] = [];
-    const m = make({ accounts, panes: panesFor(state), timers, live: () => entries });
-    const first = await m.start({ projectId: 'p1' });
-    addTranscript(first.sessionId);
-    m.kill(first.run.id);
-    const from = psid(first.sessionId);
-    const events: unknown[] = [];
-    m.on({ sessionRekeyed: (e) => { events.push(e); } });
-    const next = m.resume(first.sessionId);
-    db.prepare('update runs set pid = 77 where id = ?').run(next.run.id);
-    entries = [{ sessionId: from, status: 'idle', name: null, nameSource: null, cwd, pid: 77 }];
-    await timers.advance(2_000);
-    state.screen = '❯ ';
-    entries = [{ sessionId: 'copied-id', status: 'idle', name: null, nameSource: null, cwd, pid: 77 }];
-    await timers.advance(2_000);
-    expect(state.keys).toEqual([]);
-    expect(psid(first.sessionId)).toBe('copied-id');
-    expect(events).toEqual([{ sessionId: first.sessionId, from, to: 'copied-id' }]);
-  });
 });
 
 describe('バックグラウンドのジョブが使う MCP の設定と鍵（tmux 不要）', () => {

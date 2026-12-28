@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PaneKey } from '../tmux/pane.ts';
-import { SESSION_OWNER_SETTLE_TICKS, watchSessionOwner } from './sessionOwner.ts';
+import { watchSessionOwner } from './sessionOwner.ts';
 
 const OWNER = '⏺ ok\n  This session belongs to another account\n  Started as    another account\n  Logged in as  someone@example.com\n  ❯ Exit Claude Code\n    Change login\n    Copy to someone@example.com and continue\n  Enter to confirm · Esc to exit\n';
 const CONFIRM = '⏺ ok\n  Copy this session to someone@example.com?\n  Continuing this conversation in a new account shares its history.\n    Continue\n  ❯ Go Back\n  Enter to confirm · Esc to cancel\n';
@@ -96,52 +96,5 @@ describe('watchSessionOwner', () => {
     expect(m.active()).toBe(1);
     stop();
     expect(m.active()).toBe(0);
-  });
-
-  // ふつうの再開（別のアカウントの PC から移した会話など）では、答えるのは利用者である。写した結果だけを追う。
-  describe('follow only (answer: false)', () => {
-    const follow = (o: { giveUpTicks?: number } = {}) => {
-      const m = manualTimers();
-      const st = { screen: '', moved: null as string | null, sent: [] as PaneKey[][], got: [] as string[] };
-      watchSessionOwner({ answer: false, capture: () => st.screen, keys: (k) => { st.sent.push(k); }, movedTo: () => st.moved, onMoved: (to) => { st.got.push(to); }, timers: m.timers, ...o });
-      return { m, st };
-    };
-
-    it('never sends keys, and reports the new ID after the user copies the session', () => {
-      const { m, st } = follow({ giveUpTicks: 3 });
-      st.screen = OWNER;
-      // 利用者が考えている間は、諦めの回数に数えない。
-      for (let i = 0; i < 10; i++) m.tick();
-      st.screen = CONFIRM;
-      m.tick();
-      st.screen = PROMPT;
-      m.tick();
-      expect(st.got).toEqual([]);
-      st.moved = 'new-id';
-      m.tick();
-      expect(st.sent).toEqual([]);
-      expect(st.got).toEqual(['new-id']);
-      expect(m.active()).toBe(0);
-    });
-
-    it('ignores a new ID when the question never showed up (/clear)', () => {
-      const { m, st } = follow();
-      st.screen = PROMPT;
-      st.moved = 'cleared-id';
-      for (let i = 0; i < 5; i++) m.tick();
-      expect(st.got).toEqual([]);
-    });
-
-    it('stops soon after the question closes without a new ID (continued in place)', () => {
-      const { m, st } = follow();
-      st.screen = OWNER;
-      m.tick();
-      st.screen = PROMPT;
-      for (let i = 0; i < SESSION_OWNER_SETTLE_TICKS; i++) m.tick();
-      expect(m.active()).toBe(0);
-      st.moved = 'cleared-id';
-      m.tick();
-      expect(st.got).toEqual([]);
-    });
   });
 });

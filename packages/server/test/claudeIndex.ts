@@ -2,6 +2,7 @@ import type { Db } from '../src/db/open.ts';
 import type { TranscriptFile } from '../src/agent/types.ts';
 import { indexFile as indexWith, type IndexFileOptions, type IndexFileResult } from '../src/indexer/indexFile.ts';
 import type { TranscriptCompat } from '../src/provider/claude-code/compat/transcript.ts';
+import { ownerCopySource } from '../src/provider/claude-code/transcript/ownerCopy.ts';
 import { readClaudeBatch } from '../src/provider/claude-code/transcript/batch.ts';
 
 /**
@@ -10,5 +11,5 @@ import { readClaudeBatch } from '../src/provider/claude-code/transcript/batch.ts
  */
 export function indexFile(db: Db, file: TranscriptFile, opts: Omit<IndexFileOptions, 'reader'> & { compat?: TranscriptCompat }): IndexFileResult {
   const compat = opts.remote === true ? undefined : opts.compat;
-  return indexWith(db, file, { ...opts, reader: { agent: 'claude-code', read: (f, from) => readClaudeBatch(f, from, { compat }) } });
+  return indexWith(db, file, { ...opts, reader: { agent: 'claude-code', read: (f, from) => readClaudeBatch(f, from, { compat }), ownerCopyOf: (f, pathOf) => ownerCopySource(f.path, pathOf) } });
 }
