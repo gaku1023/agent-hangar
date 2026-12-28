@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDb } from '../db/open.ts';
+import { MessageError, msg } from '../i18n/message.ts';
 import type { Db } from '../db/open.ts';
 import { ScheduleRunner, type RunnerDeps, type ScheduleOutcome } from './runner.ts';
 import { createSchedule, deleteSchedule, listSchedules, updateSchedule } from './store.ts';
@@ -203,5 +204,107 @@ describe('定期の実行', () => {
     waits.get('s-1')!({ result: 'finished' });
     await flush();
     expect(listSchedules(db, 'dev-a')).toEqual([]);
+  });
+});
+
+describe('会話に渡らなかった 1 回だけの予定の再試行', () => {
+  const AT = T0 + MIN;
+  const once = () => createSchedule(db, { deviceId: 'dev-a', prompt: 'p', spec: { kind: 'once', at: AT }, target: { kind: 'session', sessionId: 's' }, projectId: null, fromSessionId: null, now });
+  const get = (id: string) => listSchedules(db, 'dev-a').find((x) => x.id === id)!;
+  const inputBusy = () => new MessageError(msg('mcp.sendToSession.inputBusy', { seconds: 30 }));
+  /** from から to まで、15 秒ごとに見直す。 */
+  const run = async (r: ScheduleRunner, from: number, to: number) => { for (now = from; now <= to; now += 15_000) { r.tick(); await flush(); } };
+
+  it('作業中で渡らなければ 1 分ごとに試し、空いたら 1 回だけ送る。履歴は 1 行のまま', async () => {
+    const s = once();
+    let busy = true; let sent = 0; let tries = 0;
+    const { deps } = fakeDeps({ launch: async () => { tries += 1; if (busy) return 'busy'; sent += 1; return { sessionId: 's' }; }, wait: async () => ({ result: 'finished' }) });
+    const r = new ScheduleRunner(deps);
+    await run(r, AT, AT + 5 * MIN);
+    expect(tries).toBe(6);
+    expect(get(s.id)).toMatchObject({ enabled: true, undelivered: false });
+    expect(get(s.id).runs).toHaveLength(1);
+    busy = false;
+    await run(r, AT + 6 * MIN, AT + 10 * MIN);
+    expect(sent).toBe(1);
+    expect(get(s.id)).toMatchObject({ enabled: false, nextAt: null, runs: [{ result: 'finished', plannedAt: AT }] });
+  });
+
+  it('入力途中の文字と、確認の表示中も試し直す。1 時間を過ぎたら、届かなかった予定にする', async () => {
+    const s = once();
+    let last = 0;
+    const { deps } = fakeDeps({ launch: async () => { last = now; throw now % (2 * MIN) === 0 ? new MessageError(msg('mcp.sendToSession.askOpen')) : inputBusy(); } });
+    await run(new ScheduleRunner(deps), AT, AT + 90 * MIN);
+    expect(last).toBeGreaterThan(AT + 58 * MIN);
+    expect(last).toBeLessThanOrEqual(AT + 60 * MIN);
+    expect(get(s.id)).toMatchObject({ enabled: false, nextAt: null, undelivered: true });
+    expect(get(s.id).runs).toHaveLength(1);
+  });
+
+  it('ほかの失敗は、送った後かもしれないので試し直さない', async () => {
+    const s = once();
+    let tries = 0;
+    const { deps } = fakeDeps({ launch: async () => { tries += 1; throw new Error('nope'); } });
+    await run(new ScheduleRunner(deps), AT, AT + 10 * MIN);
+    expect(tries).toBe(1);
+    expect(get(s.id)).toMatchObject({ enabled: false, undelivered: true });
+  });
+
+  it('1 時間より遅れて動いた回は、1 度だけ試す', async () => {
+    const s = once();
+    let tries = 0;
+    const { deps } = fakeDeps({ launch: async () => { tries += 1; return 'busy'; } });
+    await run(new ScheduleRunner(deps), AT + 180 * MIN, AT + 190 * MIN);
+    expect(tries).toBe(1);
+    expect(get(s.id)).toMatchObject({ enabled: false, undelivered: true });
+  });
+
+  it('待つ間に「今すぐ実行」で渡れば、二重に送らない', async () => {
+    const s = once();
+    let busy = true; let sent = 0;
+    const { deps } = fakeDeps({ launch: async () => { if (busy) return 'busy'; sent += 1; return { sessionId: 's' }; }, wait: async () => ({ result: 'finished' }) });
+    const r = new ScheduleRunner(deps);
+    await run(r, AT, AT);
+    busy = false;
+    now = AT + 20_000;
+    expect(r.runNow(s.id)).toBe('started');
+    await flush();
+    await run(r, AT + MIN, AT + 5 * MIN);
+    expect(sent).toBe(1);
+    expect(get(s.id)).toMatchObject({ enabled: false, nextAt: null });
+  });
+
+  it('試す間に停止したか、時刻を変えたら、それに従う', async () => {
+    const s = once();
+    let done: (v: 'busy') => void = () => {};
+    const { deps } = fakeDeps({ launch: () => new Promise((res) => { done = res; }) });
+    const r = new ScheduleRunner(deps);
+    now = AT;
+    r.tick();
+    updateSchedule(db, s.id, { enabled: false }, now);
+    done('busy');
+    await flush();
+    expect(get(s.id)).toMatchObject({ enabled: false, nextAt: null });
+
+    const b = createSchedule(db, { deviceId: 'dev-a', prompt: 'p', spec: { kind: 'once', at: AT + MIN }, target: { kind: 'session', sessionId: 's' }, projectId: null, fromSessionId: null, now });
+    now = AT + MIN;
+    r.tick();
+    updateSchedule(db, b.id, { spec: { kind: 'once', at: AT + 300 * MIN } }, now);
+    done('busy');
+    await flush();
+    expect(get(b.id)).toMatchObject({ enabled: true, nextAt: AT + 300 * MIN });
+  });
+
+  it('送る途中で再起動したら、送ったかどうか分からないので試し直さない', async () => {
+    const s = once();
+    const { deps, launched } = fakeDeps();
+    const stuck = new ScheduleRunner({ ...deps, launch: () => new Promise(() => {}) });
+    now = AT;
+    stuck.tick();
+    const next = new ScheduleRunner(deps);
+    next.resumeRunning();
+    await run(next, AT + MIN, AT + 3 * MIN);
+    expect(launched).toEqual([]);
+    expect(get(s.id)).toMatchObject({ enabled: false, undelivered: true });
   });
 });
