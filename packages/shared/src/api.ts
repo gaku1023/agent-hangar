@@ -979,7 +979,7 @@ export type ResumeHerePlanDto = {
   from: { deviceName: string | null; platform: string | null; path: string; lastAt: number | null };
   /**
    * path は再開する作業ディレクトリで、場所が決まらなければ null。
-   * createsFolder は、そのフォルダを再開の前に作るか（ほかの PC のクイックセッションを quick-sessions/<元のフォルダ名> で再開するとき）。古いサーバは送らない。
+   * createsFolder は、そのフォルダを再開の前に作るか（ほかの PC のクイックセッションを quick-sessions の下で再開するとき）。古いサーバは送らない。
    */
   to: { deviceName: string | null; platform: string | null; path: string | null; createsFolder?: boolean };
   /** この PC のトランスクリプトをほかの PC のコピーで置き換えるとき（ResumeHereReplaceDto）。ローカルに無いか、ローカルの方が大きいか同じなら null。 */

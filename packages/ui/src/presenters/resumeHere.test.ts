@@ -128,7 +128,7 @@ describe('この PC で再開の確認（presentResumeHere）', () => {
   it('他の PC のクイックセッションは、作って再開するフォルダのパスと、作ることの 1 行を出し、場所の指定は求めない（6A）', () => {
     const quick: ResumeHerePlanDto = { ...plan, from: { ...plan.from, path: 'C:\\Users\\x\\.agent-hangar\\quick-sessions\\20261016-101010' }, to: { deviceName: 'this-mac', platform: 'darwin', path: '/Users/me/.agent-hangar/quick-sessions/20261016-101010', createsFolder: true } };
     const p = presentResumeHere(ja, quick, '/Users/me', NOW);
-    expect(p.to).toEqual({ label: 'この PC', name: 'this-mac', os: 'macOS', path: '~/.agent-hangar/quick-sessions/20261016-101010', at: null, note: 'クイックセッションの保存先に同じ名前の空のディレクトリを作成して、そこで再開します' });
+    expect(p.to).toEqual({ label: 'この PC', name: 'this-mac', os: 'macOS', path: '~/.agent-hangar/quick-sessions/20261016-101010', at: null, note: 'クイックセッションの保存先に空のディレクトリを作成して、そこで再開します' });
     expect(p.blocked).toBeNull();
     expect(presentResumeHere(translator('en'), quick, '/Users/me', NOW).to.note).toMatch(/quick session/i);
     // 作らないとき（フォルダがある、古いサーバ）は添えない。

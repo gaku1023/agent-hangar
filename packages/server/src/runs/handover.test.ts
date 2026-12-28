@@ -7,6 +7,7 @@ import { upsertShared } from '../db/shared.ts';
 import { recordPeers } from '../sync/peers.ts';
 import { deviceOfSession, handoverFacts, projectDeviceCount, resumeCwd, resumeHerePlan, resumeTarget, scratchFolderName } from './handover.ts';
 import { pathRefId } from '../db/pathRef.ts';
+import { scratchStamp } from '../projects/scratch.ts';
 
 let db: Db;
 let here: string;
@@ -26,9 +27,9 @@ afterEach(() => {
   fs.rmSync(here, { recursive: true, force: true });
 });
 
-const session = (o: { id?: string; cwd: string; home?: string; project?: string | null; lastAt?: number }) => {
+const session = (o: { id?: string; cwd: string; home?: string; project?: string | null; lastAt?: number; startedAt?: number }) => {
   const id = o.id ?? 's1';
-  upsertShared(db, 'sessions', { id, provider: 'claude-code', provider_session_id: `u-${id}`, cwd: o.cwd, home_device: o.home ?? 'win', project_id: o.project === undefined ? 'p1' : o.project, last_activity_at: o.lastAt ?? null }, 'win');
+  upsertShared(db, 'sessions', { id, provider: 'claude-code', provider_session_id: `u-${id}`, cwd: o.cwd, home_device: o.home ?? 'win', project_id: o.project === undefined ? 'p1' : o.project, last_activity_at: o.lastAt ?? null, started_at: o.startedAt ?? null }, 'win');
   return id;
 };
 const run = (sessionId: string, device: string, startedAt: number) =>
@@ -326,14 +327,55 @@ describe('ほかの PC のクイックセッションの再開', () => {
     expect(resumeTarget(db, 'me', { cwd: 'C:\\Users\\x\\.agent-hangar\\quick-sessions\\20261016-101010', project_id: 'q-win' })?.path).toBe(path.join(quick, '20261016-101010'));
   });
 
-  it('クイックセッションへ移した普通の会話は、普通の読み替えにする（クイックの分岐は所属でなく cwd で決める）', () => {
-    fs.mkdirSync(path.join(here, 'src'), { recursive: true });
-    const id = session({ cwd: 'D:\\src\\notes-app\\src', project: 'q' });
-    upsertShared(db, 'session_states', { session_id: id, project_id: 'q' }, 'me', 'session_id');
-    expect(resumeTarget(db, 'me', { id, cwd: 'D:\\src\\notes-app\\src', project_id: 'q' })).toEqual({ path: path.join(here, 'src'), createsFolder: false });
-    expect(resumeHerePlan(db, 'me', id)?.to.path).toBe(path.join(here, 'src'));
-    // cwd を含む場所を持つプロジェクトが無ければ、移した先（クイックセッションのディレクトリ）には倒さない。
-    expect(resumeTarget(db, 'me', { id, cwd: 'E:\\elsewhere', project_id: 'q' })).toBeNull();
+  describe('クイックセッションへ移した普通の会話', () => {
+    const startedAt = new Date(2026, 9, 16, 10, 10, 10).getTime();
+    const moved = (o: { cwd: string; startedAt?: number }) => {
+      const id = session({ ...o, project: 'q' });
+      upsertShared(db, 'session_states', { session_id: id, project_id: 'q' }, 'me', 'session_id');
+      return id;
+    };
+
+    it('元のプロジェクトの場所がこの PC に無くても、quick-sessions/<始めた日時> を作って再開する', () => {
+      db.prepare("update project_roots set deleted_at = 5 where id = 'r-me'").run();
+      const cwd = 'D:\\src\\notes-app';
+      const id = moved({ cwd, startedAt });
+      run(id, 'win', 3);
+      const p = path.join(quick, '20261016-101010');
+      expect(resumeTarget(db, 'me', { id, cwd, project_id: 'q' })).toEqual({ path: p, createsFolder: true });
+      expect(resumeHerePlan(db, 'me', id)?.to).toMatchObject({ path: p, createsFolder: true });
+      expect(fs.readdirSync(quick)).toEqual([]);
+      // 2 回目からは、作ってあるフォルダを使う。
+      fs.mkdirSync(p);
+      expect(resumeTarget(db, 'me', { id, cwd, project_id: 'q' })).toEqual({ path: p, createsFolder: false });
+    });
+
+    it('元のプロジェクトの場所がこの PC にあっても、そこへは戻さない', () => {
+      fs.mkdirSync(path.join(here, 'src'));
+      const cwd = 'D:\\src\\notes-app\\src';
+      const id = moved({ cwd, startedAt });
+      expect(resumeTarget(db, 'me', { id, cwd, project_id: 'q' })?.path).toBe(path.join(quick, '20261016-101010'));
+    });
+
+    it('cwd がこの PC にあれば、そのまま使う', () => {
+      const id = moved({ cwd: here, startedAt });
+      expect(resumeTarget(db, 'me', { id, cwd: here, project_id: 'q' })).toEqual({ path: here, createsFolder: false });
+    });
+
+    it('始めた日時が無ければ、会話の id をフォルダ名にする', () => {
+      const id = moved({ cwd: 'E:\\elsewhere' });
+      expect(resumeTarget(db, 'me', { id, cwd: 'E:\\elsewhere', project_id: 'q' })?.path).toBe(path.join(quick, id));
+    });
+
+    it('ほかの PC で再開した後の「前の PC」のパスは、その PC の quick-sessions の下のフォルダにする', () => {
+      const id = moved({ cwd: '/Users/o/src/notes-app', startedAt });
+      db.prepare("update sessions set home_device = 'mac2' where id = ?").run(id);
+      run(id, 'win', 3);
+      expect(resumeHerePlan(db, 'me', id)?.from.path).toBe('C:\\Users\\x\\.agent-hangar\\quick-sessions\\20261016-101010');
+    });
+
+    it('scratchStamp は端末の時刻の yyyymmdd-HHmmss', () => {
+      expect(scratchStamp(new Date(startedAt))).toBe('20261016-101010');
+    });
   });
 
   it('普通のプロジェクトへ移したクイックセッションの会話は、クイックの分岐で読み替える', () => {
@@ -369,7 +411,7 @@ describe('ほかの PC のクイックセッションの再開', () => {
   it('読み替えは、所属ではなく cwd がどれかの PC のディレクトリの下にあるかで決める', () => {
     // クイックセッションから普通のプロジェクトへ移した会話も、ディレクトリの下の cwd ならこの PC の quick-sessions で再開する。
     expect(resumeTarget(db, 'me', { cwd: 'C:\\Users\\x\\.agent-hangar\\quick-sessions\\20261016-101010', project_id: 'p1' })).toEqual({ path: path.join(quick, '20261016-101010'), createsFolder: true });
-    // クイックセッションへ移した普通の会話は、ディレクトリの下ではないので、quick-sessions の下にもディレクトリそのものにも読み替えない。
+    // 移した印の無い会話は、所属がクイックセッションでも quick-sessions には読み替えない。
     // cwd を含む場所を持つプロジェクト（p1）の、この PC の場所で読み替える（下位のフォルダが無ければ場所そのもの）。
     expect(resumeTarget(db, 'me', { cwd: 'D:\\src\\notes-app\\sub', project_id: 'q' })).toEqual({ path: here, createsFolder: false });
     // 普通のプロジェクトの会話は、今までどおりそのプロジェクトの場所で読み替える。

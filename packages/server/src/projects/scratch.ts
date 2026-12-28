@@ -122,11 +122,16 @@ export function followRemoteScratch(db: Db, deviceId: string, home: string, o: {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+/** クイックセッションのフォルダ名（yyyymmdd-HHmmss、この PC の時刻）。 */
+export function scratchStamp(d: Date): string {
+  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+}
+
 /** <quick-sessions>/<yyyymmdd-HHmmss> を作る。同じ秒に重なれば -2、-3 を付ける。 */
 export function newScratchDir(home: string, now: Date = new Date()): string {
   const root = quickSessionsRoot(home);
   fs.mkdirSync(root, { recursive: true });
-  const base = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const base = scratchStamp(now);
   for (let n = 1; ; n++) {
     const dir = path.join(root, n === 1 ? base : `${base}-${n}`);
     if (fs.existsSync(dir)) continue;
