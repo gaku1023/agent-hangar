@@ -232,9 +232,12 @@ jobs:
   # macOS で型の確かめと試験を回す。ci は試験の多くを Ubuntu で回すので、Mac で全部を回すのはここだけである。
   # macos ジョブで .app のビルドの前に順に回すと、ランナーが遅い日は合わせて 20 分になった（2026-10-29 の実測）。
   # 別のジョブにして並べ、publish がこのジョブも待つ。落ちれば公開しない（下書きの Release は残る）。
+  # 変数 CI_RUNNER_MAC が self のとき、ci の desktop と同じ Mac の上の使い捨ての VM（ラベル hangar-vm）で回す（2026-12-28）。
+  # GitHub の macOS の実行機が割り当てられずに取り消され、公開が止まることが続いたため。このジョブは secret を受け取らない。
+  # 並走はしない。Mac が止まっているときは変数を hosted にし、release を最初から Re-run する。
   macos-test:
     needs: plan
-    runs-on: macos-latest
+    runs-on: ${{ vars.CI_RUNNER_MAC == 'self' && fromJSON('["self-hosted","macOS","hangar-vm"]') || 'macos-latest' }}
     permissions:
       contents: read
     timeout-minutes: 40
