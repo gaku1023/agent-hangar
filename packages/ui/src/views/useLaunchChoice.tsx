@@ -218,8 +218,8 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   }, [data.createdProjectId]);
   const resetDetail = () => { setTouched(true); setDetail(defaultOptions(defaultModel)); };
   const { model, effort, permissionMode, worktree, addDirs } = detail;
-  // アカウントは、利用者が選んだ id だけを覚える。選んでいなければ、いまのアカウント（選べなければ選べる最初の 1 件）。
-  // 選んだ id が一覧から消えたとき、選べなくなったときも、同じ規則でいまのアカウントへ戻る。
+  // アカウントは、利用者が選んだ id だけを覚える。選んでいなければ、はじめの選択（NewSessionAccounts の currentId。選べなければ選べる最初の 1 件）。
+  // 選んだ id が一覧から消えたとき、選べなくなったときも、同じ規則ではじめの選択へ戻る。
   // Claude Code と Codex は別のアカウントの組なので、選んだ id もエージェントごとに覚える（Claude で選んだものを Codex に持ち込まない）。
   // 埋めて開いたときは、種のアカウント（エラーに絡まず壊れていないもの）を選んでおく。予定は保存した id を選んでおく。
   const [pickedAccount, setPickedAccount] = useState<string | null>((initial && (initial.agent ?? DEFAULT_AGENT_KIND) === DEFAULT_AGENT_KIND ? initial.account : undefined) ?? seed?.accounts?.['claude-code'] ?? null);
@@ -243,7 +243,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   const accountSet = !caps.accounts ? null : codex ? data.codexAccounts ?? null : data.accounts;
   const account = accountSet ? accountChoice(accountSet, codex ? pickedCxAccount : pickedAccount) : null;
   // 別の PC を選んだときのアカウント。この PC の id は接続先に通じないので、名前で突き合わせる。
-  // 選べる既定は、この PC のいまのアカウントと同じ名前（D7）。接続先に選べるものが無ければ null で、接続先の既定に任せる。
+  // 選べる既定は、この PC で選んでいるアカウントと同じ名前（D7）。接続先に選べるものが無ければ null で、接続先の既定に任せる。
   const [pickedPeerAccount, setPickedPeerAccount] = useState<string | null>(null);
   const peerRows = remote && caps.accounts ? peerAccountOptions(remote, agent, accountSet?.list.map((a) => ({ name: a.name, id: a.id })) ?? []) : null;
   const peerAccount = peerRows ? peerAccountPick(peerRows, pickedPeerAccount, accountSet?.list.find((a) => a.id === account)?.name ?? null) : null;

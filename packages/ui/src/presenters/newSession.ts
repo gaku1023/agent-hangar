@@ -8,6 +8,7 @@ import { relativeTime } from './format.ts';
 import { translatorOf } from './i18n.ts';
 import { presentLaunchPrep, type LaunchPrepView } from './launchPrep.ts';
 import { defaultPeerPick } from './peerChoice.ts';
+import { headerAccount } from './shell.ts';
 
 export type NewSessionProject = { id: string; name: string; path: string | null; status: ProjectStatus; lastActivity: string };
 export type NewSessionProps = {
@@ -93,11 +94,12 @@ export type NewSessionProps = {
 export type LaunchChoiceData = Pick<NewSessionProps, 'projects' | 'away' | 'recentIds' | 'recentAnywhere' | 'prefs' | 'dirs' | 'takenNames' | 'workspaceRoot' | 'desktop' | 'picked' | 'createdProjectId' | 'accounts' | 'codexAccounts' | 'defaultModel' | 'inspect' | 'opencode' | 'codex'>;
 export type NewSessionOpencode = { options: OpencodeOptionsState | null };
 export type NewSessionCodex = { options: CodexOptionsState | null };
+/** currentId はチップのはじめの選択。いまのアカウントで、新しいセッションのダイアログではヘッダに出ているアカウント（onHeaderAccount）。 */
 export type NewSessionAccounts = { list: AccountView[]; currentId: string };
 
 /**
- * チップのはじめの選択。いまのアカウントが選べればそれ、選べなければ選べる最初の 1 件。
- * 1 件も選べなければ、いまのアカウントのまま（起動はサーバが断る）。
+ * チップのはじめの選択。currentId が選べればそれ、選べなければ選べる最初の 1 件。
+ * 1 件も選べなければ、currentId のまま（起動はサーバが断る）。
  */
 export function defaultAccountChoice(accounts: NewSessionAccounts): string {
   const current = accounts.list.find((a) => a.id === accounts.currentId);
@@ -205,6 +207,16 @@ export function newSessionDefaultPeer(state: State, store: Store): string | null
   return defaultPeerPick({ peers, projectId: o.projectId, scratch: o.scratch, here: !project || project.resolved, sessionDevice: sameTarget ? deviceOf(here) : null, projectDevices });
 }
 
+/**
+ * はじめの選択を、ヘッダに出ているアカウント（会話の画面ではその会話のアカウント）にする。
+ * 一覧に無い（ほかの PC にしか無い名前）か、選べない（未ログイン）ときは、いまのアカウントのまま。
+ */
+function onHeaderAccount(accounts: NewSessionAccounts | null | undefined, shownId: string | undefined): NewSessionAccounts | null {
+  if (!accounts) return null;
+  const shown = accounts.list.find((a) => a.id === shownId);
+  return shown && isPickableAccount(shown) ? { ...accounts, currentId: shown.id } : accounts;
+}
+
 /** 起動ダイアログ。overlay が newSession のときだけ props を作る。 */
 export function presentNewSession(state: State, store: Store, now: number): NewSessionProps | null {
   if (state.overlay.kind !== 'newSession') return null;
@@ -212,8 +224,13 @@ export function presentNewSession(state: State, store: Store, now: number): NewS
   const createdProjectId = state.launch.kind === 'failed' || state.launch.kind === 'submitting' || state.launch.kind === 'halted' ? state.launch.createdProjectId ?? null : null;
   const mark = state.launchPrep;
   const prepDto = mark ? store.launchPreps[mark.key] : undefined;
+  const choice = presentLaunchChoice(store, now, state.launchPrefs, createdProjectId);
+  // Claude と Codex は別の組なので、ヘッダの顔がどちらでも、それぞれの組で出ているアカウントを引く。
+  const header = headerAccount(state, store, now).account;
   return {
-    ...presentLaunchChoice(store, now, state.launchPrefs, createdProjectId),
+    ...choice,
+    accounts: onHeaderAccount(choice.accounts, header?.codexAccounts?.claudeShownId ?? header?.shown.id),
+    codexAccounts: onHeaderAccount(choice.codexAccounts, header?.codexAccounts?.shownId),
     projectId: state.overlay.projectId, submitting: state.launch.kind === 'submitting', error: state.launch.kind === 'failed' ? state.launch.message : null, errorRepair: state.launch.kind === 'failed' ? state.launch.linkConflict ?? null : null, scratch: state.overlay.scratch, draft: state.newSessionDraft,
     ...(state.overlay.worktree ? { worktree: true } : {}),
     ...(state.overlay.agent ? { agent: state.overlay.agent } : {}),
