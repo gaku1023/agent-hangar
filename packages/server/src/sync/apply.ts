@@ -10,6 +10,8 @@ import { noteApplied } from '../db/notify.ts';
 import type { Db } from '../db/open.ts';
 import { STATE_FACTS } from '../sessions/stateFacts.ts';
 import { upsertShared } from '../db/shared.ts';
+import { rememberAlias } from '../indexer/continuedIn.ts';
+import type { AgentKind } from '@agent-hangar/shared';
 import { alignSessionProject } from '../sessions/move.ts';
 import { alignSessionTrash, trashedAtOf } from '../sessions/trash.ts';
 import { safeDeviceLabel, timestampLabel } from './copy.ts';
@@ -313,6 +315,7 @@ function applyOne(db: Db, c: ChangeOut, o: ApplyOptions): 'applied' | 'skipped' 
   const trashCols = (c.tableName === 'sessions' || c.tableName === 'session_states') && tableColumns(db, 'session_states').has('trashed_at');
   const prevTrash = trashCols && c.tableName === 'session_states' ? trashedAtOf(db, c.rowId) : null;
   const reraiseTrash = c.op === 'upsert' && c.tableName === 'session_states' && trashCols && mergeTrash(db, c.rowId, row, prevTrash);
+  if (c.tableName === 'sessions') rememberMovedId(db, c, row);
   const keys = Object.keys(row);
   const sets = keys.filter((k) => k !== pk).map((k) => `${k} = excluded.${k}`).join(', ');
   db.prepare(`insert into ${c.tableName} (${keys.join(', ')}) values (${keys.map(() => '?').join(', ')}) on conflict(${pk}) do update set ${sets}`).run(...keys.map((k) => bindable(row[k])));
@@ -409,6 +412,18 @@ function settleSessionId(db: Db, c: ChangeOut): boolean {
       project_id = coalesce(project_id, (select id from projects where id = @project_id))
     where id = @id`).run({ id: localId, at: c.updatedAt, first_prompt: p.first_prompt ?? null, ai_title: p.ai_title ?? null, custom_title: p.custom_title ?? null, started_at: p.started_at ?? null, last_activity_at: p.last_activity_at ?? null, project_id: p.project_id ?? null });
   return true;
+}
+
+/**
+ * ほかの PC が会話を別の ID の本文へつなぎ替えた（indexer/continuedIn.ts）なら、元の ID をこの PC の別名に覚える。
+ * 覚えないと、この PC の history.jsonl に残る元の ID から、本文の無い別の行を作る。
+ */
+function rememberMovedId(db: Db, c: ChangeOut, row: Record<string, unknown>): void {
+  if (c.op === 'delete' || row.deleted_at != null || typeof row.provider_session_id !== 'string') return;
+  // 版 84 より古い DB（試験）には別名の表が無い。
+  if (!db.prepare("select 1 from sqlite_master where name = 'provider_session_aliases'").get()) return;
+  const was = db.prepare('select provider, provider_session_id from sessions where id = ?').get(c.rowId) as { provider: AgentKind; provider_session_id: string } | undefined;
+  if (was && was.provider === row.provider && was.provider_session_id !== row.provider_session_id) rememberAlias(db, was.provider, was.provider_session_id, c.rowId);
 }
 
 /** 同期する表のうち、会話の ID を持つ列。 */

@@ -9,7 +9,7 @@ import { writeBaselineIfNeeded } from './baseline.ts';
 import { reparentCodexChildren } from './codexChildren.ts';
 import { backfillHeadless } from './headless.ts';
 import { forgetTranscriptFile, indexFile, isUnchanged, repairTruncatedOnce, type FileStat } from './indexFile.ts';
-import { reindexMovedOnce } from './continuedIn.ts';
+import { dropMovedGhosts, reindexMovedOnce } from './continuedIn.ts';
 import { ensureIndexedSession, storedOrigin, writeBatch, type ProcessStartOf } from './write.ts';
 import { stmt } from './statements.ts';
 
@@ -352,6 +352,8 @@ export class IndexerService {
           await yieldToLoop();
         }
       }
+      // 本文の無い会話を history から登録する前に、移る前の ID の別名を補い、誤って作られた行を片付ける。
+      dropMovedGhosts(this.opts.db, this.opts.deviceId);
       for (const [source, history] of histories) {
         this.syncHistoryOnly(history.index, source.agent);
         this.syncedHistory.set(source, history.version);

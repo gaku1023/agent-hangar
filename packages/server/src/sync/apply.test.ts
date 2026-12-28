@@ -9,6 +9,7 @@ import { openDb } from '../db/open.ts';
 import { onRowChange } from '../db/notify.ts';
 import { onSharedWrite, softDeleteShared, upsertShared } from '../db/shared.ts';
 import { applyRemoteBatch, applyRemoteChange, writeMemoConflictCopy } from './apply.ts';
+import { ensureSession } from '../indexer/write.ts';
 import { getSessionNote, setSessionName } from '../sessions/notes.ts';
 import { getSessionState, setSessionState } from '../sessions/states.ts';
 import { seedDbAt } from '../../test/oldDb.ts';
@@ -150,6 +151,18 @@ describe('applyRemoteChange のメモの競合', () => {
     expect((db.prepare('select markdown from project_memos where project_id = ?').get('p1') as { markdown: string }).markdown).toBe('手元のメモ');
     expect(err).toHaveBeenCalled();
     err.mockRestore();
+  });
+});
+
+describe('ほかの PC で別の ID の本文へ移った会話', () => {
+  it('元の ID を別名に覚え、history.jsonl に残る元の ID から別の行を作らない', () => {
+    const db = openDb(':memory:');
+    const row = (psid: string, at: number, over: Partial<ChangeOut> = {}): ChangeOut => ch({ rowId: 's1', updatedAt: at, tableName: 'sessions', payload: { id: 's1', provider: 'claude-code', provider_session_id: psid, cwd: '/w', home_device: 'a', updated_at: at, deleted_at: null, origin_device: 'b' }, ...over });
+    applyRemoteChange(db, row('old', 100), o);
+    applyRemoteChange(db, row('new', 200), o);
+    expect(ensureSession(db, 'old', '/w', 'a')).toBe('s1');
+    expect(ensureSession(db, 'new', '/w', 'a')).toBe('s1');
+    expect(db.prepare('select alias_id, session_id from provider_session_aliases').all()).toEqual([{ alias_id: 'old', session_id: 's1' }]);
   });
 });
 
