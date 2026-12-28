@@ -1,4 +1,4 @@
-import type { ScheduleSpec, ScheduleTarget } from '@agent-hangar/shared';
+import { scheduleEnded, type ScheduleSpec, type ScheduleTarget } from '@agent-hangar/shared';
 import { getSession } from '../db/queries.ts';
 import { MessageError, msg } from '../i18n/message.ts';
 import { accountNamerOf, createSchedule, getSchedule, listSchedules, updateSchedule, type AccountNamer } from '../schedule/store.ts';
@@ -84,8 +84,10 @@ function guarded<T>(f: () => T): T {
 /** 予定のカードに出すアカウントの表示名の引き方。Claude Code と Codex は別の組から引く。 */
 const namesOf = (deps: ToolDeps): AccountNamer | undefined => (deps.accounts ? accountNamerOf({ store: deps.accounts.store, ...(deps.codexAccounts ? { codex: { store: deps.codexAccounts } } : {}) }) : undefined);
 
-export function listSchedulesTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>) {
-  return { schedules: listSchedules(deps.db, deps.deviceId, str(args.project_id), namesOf(deps)) };
+/** 終わった予定は溜まり続け、一覧の大半を占めるので、求められたときだけ返す。 */
+export function listSchedulesTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>, now = Date.now()) {
+  const all = listSchedules(deps.db, deps.deviceId, str(args.project_id), namesOf(deps));
+  return { schedules: args.include_ended === true ? all : all.filter((s) => !scheduleEnded(s, now)) };
 }
 
 export function createScheduleTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>, now = Date.now()) {

@@ -28,7 +28,7 @@ export const TOOL_CLASSES: Record<(typeof TOOL_NAMES)[number] | (typeof ORCHESTR
   read_session_screen: { kind: 'read', why: "Reads another session's screen only." },
   wait_for_session: { kind: 'read', why: "Waits for a session's turn to end and reads the result. It changes nothing." },
   list_schedules: { kind: 'read', why: "Reads schedules only. A per-session URL narrows it to that project." },
-  create_schedule: { kind: 'drive', why: "Runs a prompt later within the permissions of the receiving session. The screen can stop or delete it, and the count is capped." },
+  create_schedule: { kind: 'drive', why: "Runs a prompt later within the permissions of the receiving session. The screen can stop or delete it. The count is not capped, as with create_session." },
   update_schedule: { kind: 'drive', why: "Changes or stops a schedule, which can be changed back. Deleting one is left to the screen." },
   update_project: { kind: 'write', why: "TODOs stay proposals. Only the user marks them done." },
   set_session_summary: { kind: 'write', why: "Writes the summary of the session itself." },

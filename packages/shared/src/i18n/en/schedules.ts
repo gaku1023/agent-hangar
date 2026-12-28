@@ -10,7 +10,6 @@ export const schedulesEn: AreaDictionary<typeof schedulesKeys> = {
   'schedules.error.target': 'The target is not valid',
   'schedules.error.promptRequired': 'Enter a prompt',
   'schedules.error.promptTooLong': 'A prompt can have up to {max} characters',
-  'schedules.error.tooMany': 'You can have up to {max} schedules',
   'schedules.error.notFound': 'Schedule {id} was not found',
   'schedules.error.idRequired': 'Specify schedule_id',
   'schedules.error.optionNotForClaude': '{option} cannot be set for Claude Code schedules',

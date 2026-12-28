@@ -106,7 +106,7 @@ export function buildMcpServer(deps: ToolDeps, ctx: ToolContext): McpServer {
     mode: z.string().optional().describe(tr('mcp.createSession.modeParam')), auto_approve: z.boolean().optional().describe(tr('mcp.schedule.autoApproveParam')),
     scratch: z.boolean().optional().describe(tr('mcp.schedule.scratchParam')),
   };
-  reg('list_schedules', D(tr('mcp.tool.listSchedules')), { project_id: z.string().optional() });
+  reg('list_schedules', D(tr('mcp.tool.listSchedules')), { project_id: z.string().optional(), include_ended: z.boolean().optional().describe(tr('mcp.schedule.includeEndedParam')) });
   reg('create_schedule', D(tr('mcp.tool.createSchedule')), scheduleArgs);
   reg('update_schedule', D(tr('mcp.tool.updateSchedule')), { schedule_id: z.string(), enabled: z.boolean().optional().describe(tr('mcp.schedule.enabledParam')), ...scheduleArgs, kind: scheduleArgs.kind.optional(), prompt: z.string().optional() });
   reg('get_settings', D(tr('mcp.tool.getSettings')), {});
