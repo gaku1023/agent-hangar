@@ -1,4 +1,4 @@
-import type { LiveSessionDto } from '@agent-hangar/shared';
+import { turnPhaseOf, type LiveSessionDto } from '@agent-hangar/shared';
 import type { Db } from '../db/open.ts';
 import { touchRow } from '../db/notify.ts';
 import type { NoticeEvent } from '../events/publisher.ts';
@@ -29,6 +29,9 @@ export function createLiveChangeHandler(deps: LiveChangeDeps): { prime(live: rea
   let liveIds = new Set<string>();
   // 会話ごとの直前の動き。動きが変わった印付きのセッションを配り直すために持つ。
   let liveStatus = new Map<string, LiveSessionDto['status']>();
+  // 裏だけが動いていた（aside）会話。登録の status は busy のままなので、本体が動き出したことは liveStatus の差では分からない。
+  let asideIds = new Set<string>();
+  const asideOf = (live: readonly LiveSessionDto[]): Set<string> => new Set(live.filter((l) => turnPhaseOf(l) === 'aside').map((l) => l.sessionId));
   // 会話ごとのエージェント。抜けた会話の行も引けるように、前の一覧の分も持つ。agent の無い行は Claude である。
   let agentOf = new Map<string, string>();
   const noteAgents = (live: readonly LiveSessionDto[]): void => {
@@ -42,6 +45,7 @@ export function createLiveChangeHandler(deps: LiveChangeDeps): { prime(live: rea
       liveIds = new Set(live.map((l) => l.sessionId));
       // 起動のときに動いていた会話の動きも覚えておく。
       liveStatus = new Map(live.map((l) => [l.sessionId, l.status]));
+      asideIds = asideOf(live);
     },
     onChange(live) {
       hub.broadcast({ type: 'live.update', live });
@@ -67,16 +71,20 @@ export function createLiveChangeHandler(deps: LiveChangeDeps): { prime(live: rea
       // 区切りを付けたセッションは、動きが変わると実行中に数えるか（parked）も変わる。
       // UI は live.update から動きしか直せないので、印の付いたものだけ行ごと配り直す。
       const at = Date.now();
-      for (const providerSessionId of statusChanged(liveStatus, live)) {
+      const asideNow = asideOf(live);
+      // 裏だけの間から、本体の作業中か入力待ちへ移った会話。休みへ移ったものは、裏が終わっただけなので動き出しではない。
+      const fromAside = new Set(live.filter((l) => asideIds.has(l.sessionId) && !asideNow.has(l.sessionId) && l.status !== 'idle').map((l) => l.sessionId));
+      for (const providerSessionId of new Set([...statusChanged(liveStatus, live), ...fromAside])) {
         const sessionId = sessionIdOf(providerSessionId);
         if (!sessionId) continue;
         // 動きが変わったら、休みの数え直しにする。
         deps.resetPark(sessionId);
-        // 休みから動き出したら覚える。状態を付けた後なら、知らせを止めない（wake.ts）。
-        if (liveStatus.get(providerSessionId) === 'idle') noteWake(db, sessionId, at);
+        // 休みか裏だけの間から動き出したら覚える。状態を付けた後なら、知らせを止めない（wake.ts）。
+        if (liveStatus.get(providerSessionId) === 'idle' || fromAside.has(providerSessionId)) noteWake(db, sessionId, at);
         if (getSessionState(db, sessionId)?.status) touchRow(db, 'sessions', sessionId);
       }
       liveStatus = new Map(live.map((l) => [l.sessionId, l.status]));
+      asideIds = asideNow;
       // 実行中の数はどのプロジェクトでも変わりうるので、全部を名指しする。組むのは配る層で、受け手がいなければ組まない。
       for (const p of db.prepare('select id from projects where deleted_at is null').all() as { id: string }[]) touchRow(db, 'projects', p.id);
       deps.linkRegistry(live);

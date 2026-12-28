@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { LiveSessionDto, ServerEvent } from '@agent-hangar/shared';
 import { openDb, type Db } from '../db/open.ts';
+import { getSession } from '../db/queries.ts';
 import { insertProject } from '../projects/registry.ts';
 import { Publisher } from '../events/publisher.ts';
 import { IndexerService } from '../indexer/service.ts';
@@ -145,6 +146,30 @@ describe('実行中の一覧の変化', () => {
     setSessionState(db, 'd', alpha, { status: 'paused', note: '明日見る', setBy: 'conversation', now: Date.now() + 1 });
     publisher.flush();
     expect(upserts().at(-1)!.session.woke).toBe(false);
+  });
+
+  it('裏だけが動いている間に本体が動き出したときも woke を立てる。登録の status は busy のまま変わらない', () => {
+    setSessionState(db, 'd', alpha, { status: 'paused', note: 'CI を待つ', setBy: 'conversation' });
+    publisher.flush();
+    const h = handler();
+    // 付けたターンが終わり、裏のシェルだけが残った。まだ動き出しではない。
+    change(h, [entry('busy', { aside: { shell: true, agents: 0 } })]);
+    expect(getSession(db, live, alpha)!.woke).toBe(false);
+    // 裏の数が変わっただけでも動き出しではない。
+    change(h, [entry('busy', { aside: { shell: false, agents: 1 } })]);
+    expect(getSession(db, live, alpha)!.woke).toBe(false);
+    // 監視の終わりで本体が動き出した。
+    sent.length = 0;
+    change(h, [entry('busy')]);
+    expect(upserts().at(-1)!.session.woke).toBe(true);
+  });
+
+  it('起動のときに裏だけだった会話も prime で覚え、本体が動き出したら woke を立てる', () => {
+    setSessionState(db, 'd', alpha, { status: 'paused', note: 'CI を待つ', setBy: 'conversation' });
+    live = [entry('busy', { aside: { shell: true, agents: 0 } })];
+    const h = handler();
+    change(h, [entry('waiting', { waitingFor: 'question' })]);
+    expect(upserts().at(-1)!.session.woke).toBe(true);
   });
 
   it('印の無いセッションは、動きが変わっても行を配り直さない。動きは live.update が運ぶ', () => {

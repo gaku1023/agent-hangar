@@ -702,7 +702,8 @@ export function outsideOpenOf(store: Store, session: SessionDto): 'attach' | 'ad
 /**
  * Paused にして、サイドバーから一旦外すセッションか（2026-10-31 の利用者の決定）。
  * Done と Archived は止めて終了に数える（parked）が、Paused は戻ってくる会話なので止めず、監視（CI の待ちなど）を生かしたまま外すだけにする。
- * 作業中のもの、付けた後に動き出して問いで待っているもの（quietLive が waiting のまま返す）、未読のあるものは載せる。動き出した結果を見落とさないためである。
+ * 裏の作業だけが動いているもの（asideOf）は、登録の status が busy でも休みと同じに外す（2026-12-28）。残した監視そのものだからである。
+ * 本体が作業中のもの、付けた後に動き出して問いで待っているもの（quietLive が waiting のまま返す）、未読のあるものは載せる。動き出した結果を見落とさないためである。
  */
 function tucked(s: SessionDto): boolean {
   // ミュートした会話（静かな会話）は、動いていても入力待ちでもサイドバーに載せない（2026-11-21）。
@@ -711,7 +712,7 @@ function tucked(s: SessionDto): boolean {
   if ((s.snoozedAt ?? null) !== null) return true;
   if (s.state?.status !== 'paused' || (s.unread?.count ?? 0) > 0) return false;
   const live = quietLive(liveWithLimit(s.live, s.limit), s.state.status, s.woke);
-  return live !== 'busy' && live !== 'waiting';
+  return live !== 'waiting' && (live !== 'busy' || asideOf(live, s.liveAside) !== null);
 }
 
 /**
