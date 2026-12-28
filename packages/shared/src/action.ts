@@ -180,6 +180,8 @@ export type UiAction =
   // place があるときは、先にそのフォルダをプロジェクトに登録し（新しいセッションの起動と同じ道筋）、その id を新しい会話の送り先の projectId にして送る。
   | { type: 'schedule.create'; input: ScheduleInput; place?: ProjectPlace } | { type: 'schedule.update'; id: string; patch: SchedulePatch; place?: ProjectPlace }
   | { type: 'schedule.delete'; id: string } | { type: 'schedule.run'; id: string }
+  // confirm は届かなかった予定を確認済みにする。loadEnded は終わった予定をその月（YYYY-MM）だけ読む。deleteEnded は読んだものをまとめて消す。
+  | { type: 'schedule.confirm'; ids: string[] } | { type: 'schedule.loadEnded'; month: string } | { type: 'schedule.deleteEnded'; ids: string[] }
   // 予定の画面のイベント（#563）。
   // 一覧は開くときと一定の間隔で読み直す。
   // 作成、承認、削除、PR の印の承認と却下のあとも読み直す。

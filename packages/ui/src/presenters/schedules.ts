@@ -7,8 +7,17 @@ import { presentLaunchChoice, type LaunchChoiceData } from './newSession.ts';
 export type ScheduleRunRow = { id: string; result: ScheduleRunResult; label: string; sessionId: string | null; title: string | null; took: string | null; at: string };
 /** 保存した起動設定の 1 項目（読み取り専用の項目）。danger は確認なしに動く設定（Bypass permissions、full-access、自動承認）。 */
 export type ScheduleLaunchChip = { name: string; value: string; danger?: boolean; suffix?: string };
+export type ScheduleLink = { id: string; title: string };
 export type ScheduleRow = {
-  id: string; prompt: string; when: string; next: string; enabled: boolean; dest: string;
+  id: string; prompt: string; when: string; enabled: boolean;
+  /** 左に出す日と時刻。実行中の回があればその始まり、停止中で次が無ければ null。 */
+  at: { day: string; time: string } | null;
+  /** 並べ替えに使う次の時刻。 */
+  nextAt: number | null;
+  /** 作った会話と送り先。同じ会話なら back だけになる。 */
+  route: { back: ScheduleLink | null; from: ScheduleLink | null; to: string | ScheduleLink | null };
+  /** 届かなかった理由。 */
+  reason: string;
   spec: ScheduleSpec; target: ScheduleTarget; runs: ScheduleRunRow[];
   /** 新しい会話の予定が保存している起動設定。未指定の項目は含めない。 */
   chips: ScheduleLaunchChip[];
@@ -71,8 +80,16 @@ export type EventsProps = {
   /** 一覧が変わった読み直しと、操作が済むたびに増える番号（repo のチップが状態を取り直す合図）。 */
   rev: number;
 };
+/** 終わった予定のひと月。rows は読むまで null。 */
+export type ScheduleMonthRow = { month: string; label: string; count: number; rows: ScheduleRow[] | null };
 export type SchedulesProps = {
-  rows: ScheduleRow[];
+  /** 指示が会話に渡らなかった予定。確認済みにするまで先頭に出す。新しい順。 */
+  undelivered: ScheduleRow[];
+  /** 実行中と、これから動く予定。近い順。 */
+  upcoming: ScheduleRow[];
+  /** 停止中で、まだ再開できる予定。 */
+  stopped: ScheduleRow[];
+  ended: ScheduleMonthRow[];
   /**
    * イベントの節。
    * クラウドを設定していない、Worker の版が足りないなど、使えないときは null で、画面は節ごと出さない。
@@ -133,13 +150,9 @@ export function whenLabel(t: Translate, spec: ScheduleSpec): string {
   }
 }
 
-/** 次の時刻。今日、明日、それより先で言い分ける。 */
-export function nextLabel(t: Translate, at: number | null, now: number): string {
-  if (at === null) return '';
-  if (sameDay(at, now)) return t('schedules.next.today', { time: hm(at) });
-  if (sameDay(at, now + 86_400_000)) return t('schedules.next.tomorrow', { time: hm(at) });
-  return `${monthDay(t, at)} ${hm(at)}`;
-}
+/** 日の言い方。今日、明日、それより先で言い分ける。 */
+export const dayLabel = (t: Translate, at: number, now: number): string =>
+  (sameDay(at, now) ? t('schedules.day.today') : sameDay(at, now + 86_400_000) ? t('schedules.day.tomorrow') : monthDay(t, at));
 
 function runRow(t: Translate, r: ScheduleDto['runs'][number], now: number): ScheduleRunRow {
   return {
@@ -222,17 +235,49 @@ function presentEvents(store: Store, t: Translate, now: number): EventsProps | n
   };
 }
 
-export function presentSchedules(store: Store, t: Translate, now: number): SchedulesProps {
-  const rows = store.schedules.map((s): ScheduleRow => ({
-    id: s.id, prompt: s.prompt, when: whenLabel(t, s.spec), next: nextLabel(t, s.nextAt, now), enabled: s.enabled,
-    // クイックセッションの予定はプロジェクトを持たないので、プロジェクト名の代わりにその名前を出す。
-    dest: s.target.kind === 'session' ? s.sessionTitle ?? '' : [s.target.projectId === null ? t('schedules.list.quick') : s.projectName, s.target.agent ? agentLabel(s.target.agent) : null].filter(Boolean).join(' · '),
+/** 作った会話と送り先。自分に送る予定（いちばん多い）は、1 つの会話だけを出す。 */
+function routeOf(t: Translate, s: ScheduleDto): ScheduleRow['route'] {
+  if (s.target.kind === 'session') {
+    const to = s.sessionTitle === null ? null : { id: s.target.sessionId, title: s.sessionTitle };
+    return s.from?.id === s.target.sessionId ? { back: to, from: null, to: null } : { back: null, from: s.from, to };
+  }
+  // クイックセッションの予定はプロジェクトを持たないので、プロジェクト名の代わりにその名前を出す。
+  const to = [t('schedules.form.dest.new'), s.target.projectId === null ? t('schedules.list.quick') : s.projectName, s.target.agent ? agentLabel(s.target.agent) : null].filter(Boolean).join(' · ');
+  return { back: null, from: s.from, to };
+}
+
+function scheduleRow(t: Translate, s: ScheduleDto, now: number): ScheduleRow {
+  const last = s.runs[0];
+  const at = last?.result === 'running' ? { day: t('schedules.result.running'), time: hm(last.startedAt) }
+    : s.nextAt !== null ? { day: dayLabel(t, s.nextAt, now), time: hm(s.nextAt) }
+      : s.spec.kind === 'once' ? { day: dayLabel(t, s.spec.at, now), time: hm(s.spec.at) } : null;
+  return {
+    id: s.id, prompt: s.prompt, when: whenLabel(t, s.spec), at, nextAt: s.nextAt, enabled: s.enabled, route: routeOf(t, s),
+    reason: last?.result === 'skipped' ? t('schedules.undelivered.busy') : last?.error ?? t('schedules.result.failed'),
     spec: s.spec, target: s.target, runs: s.runs.map((r) => runRow(t, r, now)),
     chips: s.target.kind === 'new' ? launchChips(t, s.target, s.accountName) : [],
     spent: s.spec.kind === 'once' && s.spec.at <= now,
-  }));
+  };
+}
+
+const running = (s: ScheduleDto): boolean => s.runs[0]?.result === 'running';
+const ranAt = (s: ScheduleDto): number => s.runs[0]?.startedAt ?? 0;
+
+export function presentSchedules(store: Store, t: Translate, now: number): SchedulesProps {
+  const row = (s: ScheduleDto) => scheduleRow(t, s, now);
+  const rest = store.schedules.filter((s) => !s.undelivered);
+  const upcoming = rest.filter((s) => s.enabled || running(s));
+  const year = String(new Date(now).getFullYear());
   return {
-    rows, events: presentEvents(store, t, now),
+    undelivered: store.schedules.filter((s) => s.undelivered).sort((a, b) => ranAt(b) - ranAt(a)).map(row),
+    upcoming: upcoming.sort((a, b) => Number(running(b)) - Number(running(a)) || (a.nextAt ?? 0) - (b.nextAt ?? 0)).map(row),
+    stopped: rest.filter((s) => !s.enabled && !running(s)).map(row),
+    ended: store.scheduleMonths.map((m) => {
+      const [y, mo] = m.month.split('-') as [string, string];
+      const month = Number(mo);
+      return { month: m.month, count: m.count, label: y === year ? t('schedules.ended.month', { month }) : t('schedules.ended.monthOfYear', { year: y, month }), rows: store.scheduleEnded[m.month]?.map(row) ?? null };
+    }),
+    events: presentEvents(store, t, now),
     sessions: Object.values(store.sessions).filter((s) => s.projectId !== null).sort((a, b) => (b.lastTurnAt ?? 0) - (a.lastTurnAt ?? 0)).slice(0, 50).map((s) => ({ id: s.id, name: s.name || s.summary?.title || s.id })),
     launch: presentLaunchChoice(store, now, {}, null),
   };

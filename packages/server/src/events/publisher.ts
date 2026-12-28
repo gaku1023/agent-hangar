@@ -6,7 +6,7 @@ import { getProject, getSession, listDevices } from '../db/queries.ts';
 import { listTodos } from '../projects/todos.ts';
 import { listDeleteApprovals } from '../sessions/deleteApprovals.ts';
 import { listLaunchApprovals } from '../sessions/launchApprovals.ts';
-import { listSchedules, type AccountNamer } from '../schedule/store.ts';
+import { scheduleFeed, type AccountNamer } from '../schedule/store.ts';
 import { sessionCounts } from '../sessions/counts.ts';
 
 /**
@@ -55,7 +55,7 @@ const KINDS = {
   devices: (ctx) => ({ type: 'devices.update', devices: listDevices(ctx.db, ctx.deviceId) }),
   deleteApprovals: (ctx) => ({ type: 'deleteApprovals.update', approvals: listDeleteApprovals(ctx.db) }),
   launchApprovals: (ctx) => ({ type: 'launchApprovals.update', approvals: listLaunchApprovals(ctx.db) }),
-  schedules: (ctx) => ({ type: 'schedules.update', schedules: listSchedules(ctx.db, ctx.deviceId, undefined, ctx.accountName) }),
+  schedules: (ctx) => ({ type: 'schedules.update', ...scheduleFeed(ctx.db, ctx.deviceId, ctx.accountName) }),
   artifact: (ctx, id) => { const a = getArtifact(ctx.db, id); return a ? { type: 'artifact.upsert', artifact: a } : null; },
   // TODO はプロジェクトの一覧ごと配るので、ID はプロジェクトのものである。
   todos: (ctx, id) => ({ type: 'todos.update', projectId: id, todos: listTodos(ctx.db, id) }),

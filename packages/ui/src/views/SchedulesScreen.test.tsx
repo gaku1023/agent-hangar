@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { translator, type CodexOptionsDto, type EventBindingDto, type PrClaimDto, type ScheduleDto } from '@agent-hangar/shared';
 import { ActionRoot } from '../action/chain.tsx';
 import type { LaunchChoiceData } from '../presenters/newSession.ts';
-import { eventMarker, nextLabel, presentSchedules, whenLabel, type SchedulesProps } from '../presenters/schedules.ts';
+import { dayLabel, eventMarker, presentSchedules, whenLabel, type SchedulesProps } from '../presenters/schedules.ts';
 import { initialStore } from '../store/store.ts';
 import { accountsFixture, codexAccountsFixture } from '../test/accounts.ts';
 import { pick } from '../test/pick.ts';
@@ -14,7 +14,7 @@ const t = translator('ja');
 const NOW = new Date(2026, 10, 2, 8, 0).getTime();
 const dto = (o: Partial<ScheduleDto> = {}): ScheduleDto => ({
   id: 'a', prompt: '依存を点検して', spec: { kind: 'weekly', days: [1, 2, 3, 4, 5], time: '09:00' }, target: { kind: 'new', projectId: 'p' },
-  projectId: 'p', projectName: 'alpha', accountName: null, sessionTitle: null, enabled: true, nextAt: new Date(2026, 10, 2, 9, 0).getTime(),
+  projectId: 'p', projectName: 'alpha', accountName: null, sessionTitle: null, from: null, undelivered: false, enabled: true, nextAt: new Date(2026, 10, 2, 9, 0).getTime(),
   runs: [
     { id: 'r2', plannedAt: 2, startedAt: NOW - 60_000, endedAt: null, result: 'running', sessionId: 's2', sessionTitle: '点検 2', error: null },
     { id: 'r1', plannedAt: 1, startedAt: NOW - 3_600_000, endedAt: NOW - 3_600_000, result: 'skipped', sessionId: null, sessionTitle: null, error: null },
@@ -46,19 +46,48 @@ describe('予定の言い方', () => {
     expect(whenLabel(t, { kind: 'weekly', days: [0, 1, 2, 3, 4, 5, 6], time: '18:30' })).toBe('毎日 18:30');
     expect(whenLabel(t, { kind: 'weekly', days: [0, 1], time: '08:00' })).toBe('月・日 8:00');
     expect(whenLabel(t, { kind: 'every', minutes: 30 })).toBe('30 分おき');
-    expect(nextLabel(t, new Date(2026, 10, 2, 9, 5).getTime(), NOW)).toBe('今日 9:05');
-    expect(nextLabel(t, new Date(2026, 10, 3, 9, 5).getTime(), NOW)).toBe('明日 9:05');
-    expect(nextLabel(t, null, NOW)).toBe('');
+    expect(dayLabel(t, new Date(2026, 10, 2, 9, 5).getTime(), NOW)).toBe('今日');
+    expect(dayLabel(t, new Date(2026, 10, 3, 9, 5).getTime(), NOW)).toBe('明日');
   });
 });
 
 describe('予定の画面', () => {
-  it('行に指示、繰り返し、次の時刻、直近の丸を出す', () => {
-    mount([dto()]);
+  it('行に次の日と時刻、指示、繰り返し、直近の丸を出す', () => {
+    mount([dto({ runs: dto().runs.slice(1) })]);
     expect(screen.getByRole('button', { name: '依存を点検して' })).toBeInTheDocument();
     expect(screen.getByText('平日 9:00')).toBeInTheDocument();
-    expect(screen.getByText('今日 9:00')).toBeInTheDocument();
-    expect(document.querySelectorAll('.sch-dots .sch-dot')).toHaveLength(2);
+    expect(screen.getByText('今日')).toBeInTheDocument();
+    expect(screen.getByText('9:00')).toBeInTheDocument();
+    expect(document.querySelectorAll('.sch-dots .sch-dot')).toHaveLength(1);
+  });
+
+  it('実行中を先頭に、次の時刻の近い順に並べる。停止中は閉じた枠に入れる', () => {
+    const once = (id: string, h: number) => dto({ id, prompt: id, nextAt: NOW + h * 3_600_000, runs: [] });
+    mount([once('遠い', 50), once('近い', 1), dto({ id: 'r', prompt: '動いている', enabled: false, nextAt: null }), dto({ id: 'x', prompt: '止めた', enabled: false, nextAt: null, runs: [] })]);
+    expect([...document.querySelectorAll('.sch-title')].map((e) => e.textContent)).toEqual(['動いている', '近い', '遠い']);
+    expect(screen.getByText(t('schedules.result.running'))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^停止中/ }));
+    expect(screen.getByRole('button', { name: '止めた' })).toBeInTheDocument();
+  });
+
+  it('この画面で停止した予定は、元の場所に残す', () => {
+    const list = [dto({ id: 'a', prompt: 'あ', nextAt: NOW + 1000, runs: [] }), dto({ id: 'b', prompt: 'い', nextAt: NOW + 2000, runs: [] })];
+    const store = { ...initialStore(), schedules: list };
+    const ui = (s: typeof store) => <LanguageRoot language="ja"><ActionRoot onAction={() => {}}><SchedulesScreen {...presentSchedules(s, t, NOW)} /></ActionRoot></LanguageRoot>;
+    const r = render(ui(store));
+    fireEvent.click(screen.getAllByRole('switch')[0]!);
+    r.rerender(ui({ ...store, schedules: [list[1]!, { ...list[0]!, enabled: false, nextAt: null }] }));
+    expect([...document.querySelectorAll('.sch-title')].map((e) => e.textContent)).toEqual(['あ', 'い']);
+    expect(screen.queryByRole('button', { name: /^停止中/ })).toBeNull();
+  });
+
+  it('作った会話と送り先を出す。同じ会話なら 1 つだけ', () => {
+    const from = { id: 's1', title: '親の会話' };
+    const onAction = mount([dto({ id: 'n', from, runs: [] }), dto({ id: 's', from, target: { kind: 'session', sessionId: 's1' }, sessionTitle: '親の会話', runs: [] })]);
+    expect([...document.querySelectorAll('.sch-route')].map((e) => e.textContent)).toEqual(['親の会話 → 新しい会話 · alpha', '↩ 親の会話']);
+    fireEvent.click(screen.getAllByRole('link', { name: '親の会話' })[0]!);
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'nav.go', to: { name: 'session', id: 's1' } }));
+    expect(document.querySelector('.sch-detail')).toBeNull();
   });
 
   it('予定が無ければ空の案内を出す', () => {
@@ -118,8 +147,58 @@ describe('予定の画面', () => {
   });
 
   it('流れ終わった 1 回だけの予定は再開できない', () => {
-    mount([dto({ spec: { kind: 'once', at: NOW - 1 }, enabled: false, nextAt: null, runs: [] })]);
+    mount([dto({ spec: { kind: 'once', at: NOW - 1 }, enabled: false, nextAt: null })]);
     expect(screen.getByRole('switch')).toBeDisabled();
+  });
+
+  describe('届かなかった予定', () => {
+    const lost = (n: number) => Array.from({ length: n }, (_, i) => dto({ id: `l${i}`, prompt: `届かない ${i}`, spec: { kind: 'once', at: NOW - 1 }, enabled: false, nextAt: null, undelivered: true, runs: [{ id: `r${i}`, plannedAt: 1, startedAt: NOW - i * 1000, endedAt: NOW, result: i % 2 ? 'failed' as const : 'skipped' as const, sessionId: null, sessionTitle: null, error: i % 2 ? '入力欄に文字が残っています' : null }] }));
+
+    it('新しい 3 件を理由つきで先に出し、残りは押すと出る', () => {
+      mount(lost(5));
+      expect(document.querySelectorAll('.sch-row')).toHaveLength(3);
+      expect(screen.getAllByText(t('schedules.undelivered.busy'))).toHaveLength(2);
+      expect(screen.getByText('入力欄に文字が残っています')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: t('schedules.undelivered.more', { n: 2 }) }));
+      expect(document.querySelectorAll('.sch-row')).toHaveLength(5);
+    });
+
+    it('流し直す、1 件を確認済みにする、すべて確認済みにする', async () => {
+      const onAction = mount(lost(4));
+      fireEvent.click(screen.getAllByRole('button', { name: t('schedules.action.run') })[1]!);
+      expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'schedule.run', id: 'l1' }));
+      fireEvent.click(screen.getAllByRole('button', { name: t('schedules.undelivered.confirm') })[0]!);
+      await vi.waitFor(() => expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'schedule.confirm', ids: ['l0'] })));
+      fireEvent.click(screen.getByRole('button', { name: t('schedules.undelivered.confirmAll') }));
+      await vi.waitFor(() => expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'schedule.confirm', ids: ['l0', 'l1', 'l2', 'l3'] })));
+    });
+  });
+
+  describe('終わった予定', () => {
+    const past = (id: string) => dto({ id, prompt: id, spec: { kind: 'once', at: NOW - 1 }, enabled: false, nextAt: null, runs: [] });
+    const store = { scheduleMonths: [{ month: '2026-11', count: 2 }, { month: '2025-12', count: 1 }], scheduleEnded: { '2026-11': [past('p1'), past('p2')] } };
+    const openAll = () => fireEvent.click(screen.getByRole('button', { name: /^終了した予定/ }));
+
+    it('閉じている間は読まず、開くと最新の月だけを読んで開く。前の年は年も付ける', () => {
+      const onAction = mount([], { store });
+      expect(screen.getByRole('button', { name: /^終了した予定/ })).toHaveTextContent('3');
+      const loads = () => onAction.mock.calls.map((c) => c[0]).filter((a) => a.type === 'schedule.loadEnded').map((a) => a.month);
+      expect(loads()).toEqual([]);
+      openAll();
+      expect(loads()).toEqual(['2026-11']);
+      expect(screen.getByRole('button', { name: 'p1' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /^2025 年 12 月/ }));
+      expect(loads()).toEqual(['2026-11', '2025-12']);
+    });
+
+    it('月の分をまとめて消すのは、件数を見せて確かめてから', async () => {
+      const onAction = mount([], { store });
+      openAll();
+      fireEvent.click(screen.getByRole('button', { name: t('schedules.ended.deleteAll') }));
+      expect(onAction).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'schedule.deleteEnded' }));
+      fireEvent.click(screen.getByRole('button', { name: t('schedules.ended.deleteConfirm', { n: 2 }) }));
+      await vi.waitFor(() => expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'schedule.deleteEnded', ids: ['p1', 'p2'] })));
+    });
   });
 });
 
@@ -327,7 +406,7 @@ describe('予定の起動設定（新しいセッションと同じチップ）'
     mount([dto({ target: { kind: 'new', projectId: null, scratch: true }, projectId: null, projectName: null })]);
     fireEvent.click(screen.getByRole('button', { name: '依存を点検して' }));
     expect(document.querySelector('.sch-chips')).toBeNull();
-    expect(screen.getByText(t('schedules.list.quick'))).toBeInTheDocument();
+    expect(document.querySelector('.sch-route')).toHaveTextContent('→ 新しい会話 · クイックセッション');
   });
 
   it('Bypass permissions の予定を編集すると、保存のボタンが赤い文言になる', () => {

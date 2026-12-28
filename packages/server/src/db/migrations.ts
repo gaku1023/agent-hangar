@@ -1198,6 +1198,15 @@ create table provider_session_aliases (provider text not null, alias_id text not
 `;
 
 /**
+ * 版 85。schedules に、届かなかった予定を利用者が確認済みにした時刻（confirmed_at）を足す（予定の画面の作り直し）。
+ * すでに停止中の 1 回だけの予定は確認済みにする。更新した直後に、過去の分が並ぶのを避けるためである。
+ */
+const V85_SCHEDULE_CONFIRMED_SQL = `
+alter table schedules add column confirmed_at integer;
+update schedules set confirmed_at = updated_at where enabled = 0 and json_extract(spec, '$.kind') = 'once';
+`;
+
+/**
  * 版 82。session_states に、リマインダーの時刻が来たときの動き（on_reminder と candidate_on_reminder）を足す（2026-12-01、Paused の自動再開）。
  * 値は resume（時刻が来たら hangar が自動で再開する）か notify（行を出すだけ）で、Paused の状態と提案だけが持つ。同期する列で、事実の単位は状態と提案のそれぞれに含める（sessions/stateFacts.ts）。
  * 既存の Paused と提案は notify にする。古い会話が、更新の後にいきなり動き出さないようにするためである。
@@ -1481,4 +1490,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 82, sql: V82_ON_REMINDER_SQL },
   { version: 83, sql: V83_SESSION_HIDDEN_SQL },
   { version: 84, sql: V84_PROVIDER_SESSION_ALIASES_SQL },
+  { version: 85, sql: V85_SCHEDULE_CONFIRMED_SQL },
 ];

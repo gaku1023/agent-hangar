@@ -1,7 +1,7 @@
-import { SCHEDULE_MAX_EVERY_MINUTES, SCHEDULE_MIN_EVERY_MINUTES, SCHEDULE_PROMPT_MAX, type ScheduleInput, type ScheduleSpec, type ScheduleTarget } from '@agent-hangar/shared';
+import { formatRoute, SCHEDULE_MAX_EVERY_MINUTES, SCHEDULE_MIN_EVERY_MINUTES, SCHEDULE_PROMPT_MAX, type ScheduleInput, type ScheduleSpec, type ScheduleTarget, type UiAction } from '@agent-hangar/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useEmit } from '../action/chain.tsx';
-import type { ScheduleRow, SchedulesProps } from '../presenters/schedules.ts';
+import type { ScheduleLink, ScheduleMonthRow, ScheduleRow, SchedulesProps } from '../presenters/schedules.ts';
 import { EventBindingForm } from './EventBindingForm.tsx';
 import { EventList } from './EventRows.tsx';
 import { PageHeading } from './PageHeading.tsx';
@@ -126,7 +126,26 @@ function ScheduleForm(props: SchedulesProps & { row: ScheduleRow | null; onClose
   );
 }
 
-function ScheduleRowView(props: SchedulesProps & { row: ScheduleRow; open: boolean; onOpen: (id: string | null) => void; rowRef: (el: HTMLElement | null) => void }) {
+function SessionLink(props: { to: ScheduleLink }) {
+  const emit = useEmit();
+  const to = { name: 'session' as const, id: props.to.id };
+  return <a href={formatRoute(to)} onClick={(e) => { e.preventDefault(); e.stopPropagation(); emit({ type: 'nav.go', to }); }}>{props.to.title}</a>;
+}
+
+/** 作った会話から送り先へ。矢印だけで向きを示し、ラベルは付けない。 */
+function RouteLine({ route }: { route: ScheduleRow['route'] }) {
+  if (route.back) return <span className="sch-route">↩ <SessionLink to={route.back} /></span>;
+  if (!route.from && !route.to) return null;
+  return <span className="sch-route">{route.from && <SessionLink to={route.from} />}{route.to && <> → {typeof route.to === 'string' ? route.to : <SessionLink to={route.to} />}</>}</span>;
+}
+
+type RowProps = SchedulesProps & { row: ScheduleRow; open: boolean; onOpen: (id: string | null) => void; rowRef?: (el: HTMLElement | null) => void };
+
+/**
+ * 行の外枠と、開いた中身（指示の全文、起動の設定、履歴、操作）。頭の並びは置き場所ごとに違うので head で受ける。
+ * leave は、畳んでから知らせる（確認済みにする、削除）。
+ */
+function RowShell(props: RowProps & { kind: 'live' | 'undelivered' | 'ended'; off?: boolean; head: (leave: (a: UiAction) => void) => React.ReactNode }) {
   const emit = useEmit();
   const t = useT();
   const r = props.row;
@@ -135,27 +154,19 @@ function ScheduleRowView(props: SchedulesProps & { row: ScheduleRow; open: boole
   const [gone, setGone] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => { if (!props.open) { setEditing(false); setAskDelete(false); } }, [props.open]);
-  const remove = () => {
+  const leave = (a: UiAction) => {
     setGone(true);
     const el = box.current;
-    void (el ? collapseOut(el) : Promise.resolve()).then(() => emit({ type: 'schedule.delete', id: r.id }));
+    void (el ? collapseOut(el) : Promise.resolve()).then(() => emit(a));
   };
   return (
-    <div className="sch-row" data-off={r.enabled ? undefined : 'true'} data-open={props.open ? 'true' : undefined} data-gone={gone ? 'true' : undefined} ref={(el) => { box.current = el; props.rowRef(el); }}>
-      <div className="sch-head" onClick={() => props.onOpen(props.open ? null : r.id)}>
-        <button type="button" className="switch" role="switch" aria-checked={r.enabled} disabled={r.spent && !r.enabled} aria-label={t(r.enabled ? 'schedules.action.pause' : 'schedules.action.resume')}
-          onClick={(e) => { e.stopPropagation(); emit({ type: 'schedule.update', id: r.id, patch: { enabled: !r.enabled } }); }} />
-        <button type="button" className="sch-title" aria-expanded={props.open}>{r.prompt}</button>
-        <span className="sch-when">{r.when}</span>
-        <span className="sch-next num">{r.next}</span>
-        <RunDots runs={r.runs} />
-      </div>
+    <div className="sch-row" data-kind={props.kind} data-off={props.off ? 'true' : undefined} data-open={props.open ? 'true' : undefined} data-gone={gone ? 'true' : undefined} ref={(el) => { box.current = el; props.rowRef?.(el); }}>
+      <div className="sch-head" onClick={() => props.onOpen(props.open ? null : r.id)}>{props.head(leave)}</div>
       <Grow open={props.open}>
         {() => editing
           ? <ScheduleForm {...props} row={r} onClose={() => setEditing(false)} />
           : (
             <div className="sch-detail">
-              <div className="faint">{r.dest}</div>
               {r.chips.length > 0 && (
                 <div className="sch-chips">
                   {r.chips.map((c) => <span key={c.name} className="set-chip sch-chip" data-tone={c.danger ? 'danger' : 'default'}><span className="set-chip-name">{c.name}</span><span className="set-chip-value">{c.value}</span>{c.suffix && <span className="wt-suffix" aria-hidden="true">{c.suffix}</span>}</span>)}
@@ -168,11 +179,173 @@ function ScheduleRowView(props: SchedulesProps & { row: ScheduleRow; open: boole
                 <button type="button" className="btn btn-ghost" onClick={() => setEditing(true)}>{t('schedules.action.edit')}</button>
                 <span className="spacer" />
                 {askDelete
-                  ? <><button type="button" className="btn btn-ghost" onClick={() => setAskDelete(false)}>{t('common.button.cancel')}</button><button type="button" className="btn btn-danger-fill" onClick={remove}>{t('schedules.action.deleteConfirm')}</button></>
+                  ? <><button type="button" className="btn btn-ghost" onClick={() => setAskDelete(false)}>{t('common.button.cancel')}</button><button type="button" className="btn btn-danger-fill" onClick={() => leave({ type: 'schedule.delete', id: r.id })}>{t('schedules.action.deleteConfirm')}</button></>
                   : <button type="button" className="btn btn-ghost btn-danger" onClick={() => setAskDelete(true)}>{t('schedules.action.delete')}</button>}
               </div>
             </div>
           )}
+      </Grow>
+    </div>
+  );
+}
+
+const RowTime = ({ at }: { at: ScheduleRow['at'] }) => <span className="sch-at num">{at && <><b>{at.day}</b><span>{at.time}</span></>}</span>;
+
+/** これから動く予定と、停止中の予定の行。 */
+function ScheduleRowView(props: RowProps & { onPause?: (row: ScheduleRow) => void }) {
+  const emit = useEmit();
+  const t = useT();
+  const r = props.row;
+  const live = r.enabled || r.runs[0]?.result === 'running';
+  return (
+    <RowShell {...props} kind="live" off={!live} head={() => (
+      <>
+        <RowTime at={r.at} />
+        <span className="sch-main">
+          <button type="button" className="sch-title" aria-expanded={props.open}>{r.prompt}</button>
+          <RouteLine route={r.route} />
+        </span>
+        {/* 1 回だけの予定の時刻は左に出ているので、繰り返すものだけに出す。 */}
+        <span className="sch-when">{r.spec.kind !== 'once' && r.when}</span>
+        <RunDots runs={r.runs} />
+        <button type="button" className="switch" role="switch" aria-checked={r.enabled} disabled={r.spent && !r.enabled} aria-label={t(r.enabled ? 'schedules.action.pause' : 'schedules.action.resume')}
+          onClick={(e) => { e.stopPropagation(); if (r.enabled) props.onPause?.(r); emit({ type: 'schedule.update', id: r.id, patch: { enabled: !r.enabled } }); }} />
+      </>
+    )} />
+  );
+}
+
+/** collapseOut が残した畳んだ形を外す。 */
+const uncollapse = (el: HTMLElement | null) => el?.getAnimations?.().forEach((a) => a.cancel());
+
+/** 先に出す件数。残りは押して開く。 */
+const UNDELIVERED_SHOWN = 3;
+
+/** 届かなかった予定。確認済みにするか、流し直すまで先頭に残る。 */
+function UndeliveredSheet(props: SchedulesProps & { open: string | null; onOpen: (id: string | null) => void }) {
+  const emit = useEmit();
+  const t = useT();
+  const [all, setAll] = useState(false);
+  const box = useRef<HTMLDivElement | null>(null);
+  const list = props.undelivered;
+  // 畳んだ後に行が残っていれば（送れなかった、新しく増えた）、畳んだ形を外して見せる。
+  const ids = list.map((r) => r.id).join();
+  useEffect(() => { uncollapse(box.current); }, [ids]);
+  const rest = list.slice(UNDELIVERED_SHOWN);
+  const rowOf = (r: ScheduleRow) => (
+    <RowShell key={r.id} {...props} row={r} open={props.open === r.id} kind="undelivered" head={(leave) => (
+      <>
+        <RowTime at={r.at} />
+        <span className="sch-main">
+          <button type="button" className="sch-title" aria-expanded={props.open === r.id}>{r.prompt}</button>
+          <span className="sch-reason">{r.reason}</span>
+          <RouteLine route={r.route} />
+        </span>
+        <span className="sch-acts">
+          <button type="button" className="btn" onClick={(e) => { e.stopPropagation(); emit({ type: 'schedule.run', id: r.id }); }}>{t('schedules.action.run')}</button>
+          <button type="button" className="btn btn-ghost btn-icon" aria-label={t('schedules.undelivered.confirm')} title={t('schedules.undelivered.confirm')}
+            onClick={(e) => { e.stopPropagation(); leave({ type: 'schedule.confirm', ids: [r.id] }); }}><Icon name="check" /></button>
+        </span>
+      </>
+    )} />
+  );
+  return (
+    <div className="sch-list sch-undelivered" ref={box}>
+      {list.slice(0, UNDELIVERED_SHOWN).map(rowOf)}
+      <Grow open={all && rest.length > 0}>{() => rest.map(rowOf)}</Grow>
+      {list.length > 1 && (
+        <div className="sch-more">
+          {!all && rest.length > 0 && <button type="button" className="btn btn-ghost" onClick={() => setAll(true)}>{t('schedules.undelivered.more', { n: rest.length })}</button>}
+          <span className="spacer" />
+          <button type="button" className="btn btn-ghost" onClick={() => {
+            const ids = list.map((r) => r.id);
+            void (box.current ? collapseOut(box.current) : Promise.resolve()).then(() => emit({ type: 'schedule.confirm', ids }));
+          }}><Icon name="check" />{t('schedules.undelivered.confirmAll')}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FoldHead(props: { open: boolean; onToggle: () => void; label: string; count: number }) {
+  return (
+    <button type="button" className="sch-fold" aria-expanded={props.open} onClick={props.onToggle}>
+      <Icon name="chevron" /><span>{props.label}</span><span className="sch-count num">{props.count}</span>
+    </button>
+  );
+}
+
+function StoppedSheet(props: SchedulesProps & { rows: ScheduleRow[]; open: string | null; onOpen: (id: string | null) => void }) {
+  const t = useT();
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="sch-list">
+      <FoldHead open={shown} onToggle={() => setShown(!shown)} label={t('schedules.stopped.title')} count={props.rows.length} />
+      <Grow open={shown}>{() => props.rows.map((r) => <ScheduleRowView key={r.id} {...props} row={r} open={props.open === r.id} />)}</Grow>
+    </div>
+  );
+}
+
+/** 終わった予定のひと月。開いたときに読み、読めてから開く。 */
+function EndedMonth(props: SchedulesProps & { month: ScheduleMonthRow; shown: boolean; onToggle: () => void; open: string | null; onOpen: (id: string | null) => void }) {
+  const emit = useEmit();
+  const t = useT();
+  const { month, shown } = props;
+  const [ask, setAsk] = useState(false);
+  const box = useRef<HTMLDivElement | null>(null);
+  // 件数が変わったら（確認済みにした、1 件消した）、開いている月を読み直す。
+  useEffect(() => { if (shown) emit({ type: 'schedule.loadEnded', month: month.month }); else setAsk(false); }, [shown, month.month, month.count, emit]);
+  useEffect(() => { uncollapse(box.current); }, [month.count]);
+  const rows = month.rows;
+  return (
+    <div className="sch-month" ref={box}>
+      <FoldHead open={shown} onToggle={props.onToggle} label={month.label} count={month.count} />
+      <Grow open={shown && rows !== null}>
+        {() => (
+          <>
+            <div className="sch-month-rows">
+              {(rows ?? []).map((r) => {
+                const last = r.runs[0];
+                const to = last?.sessionId && last.title ? { id: last.sessionId, title: last.title } : r.route.back ?? r.route.from;
+                return (
+                  <RowShell key={r.id} {...props} row={r} open={props.open === r.id} kind="ended" head={() => (
+                    <>
+                      <span className="sch-at num">{r.at && `${r.at.day} ${r.at.time}`}</span>
+                      {last ? <i className="sch-dot" data-result={last.result} role="img" aria-label={last.label} title={last.label} /> : <i />}
+                      <button type="button" className="sch-title" aria-expanded={props.open === r.id}>{r.prompt}</button>
+                      <span className="sch-route">{to && <SessionLink to={to} />}</span>
+                    </>
+                  )} />
+                );
+              })}
+            </div>
+            <div className="sch-more">
+              <span className="spacer" />
+              {ask
+                ? <><button type="button" className="btn btn-ghost" onClick={() => setAsk(false)}>{t('common.button.cancel')}</button><button type="button" className="btn btn-danger-fill" onClick={() => {
+                  const ids = (rows ?? []).map((r) => r.id);
+                  void (box.current ? collapseOut(box.current) : Promise.resolve()).then(() => emit({ type: 'schedule.deleteEnded', ids }));
+                }}>{t('schedules.ended.deleteConfirm', { n: rows?.length ?? 0 })}</button></>
+                : <button type="button" className="btn btn-ghost btn-danger" onClick={() => setAsk(true)}>{t('schedules.ended.deleteAll')}</button>}
+            </div>
+          </>
+        )}
+      </Grow>
+    </div>
+  );
+}
+
+/** 終わった予定。開くと、いちばん新しい月も開く。 */
+function EndedSheet(props: SchedulesProps & { open: string | null; onOpen: (id: string | null) => void }) {
+  const t = useT();
+  const [shown, setShown] = useState(false);
+  const [months, setMonths] = useState<readonly string[]>([]);
+  const toggle = () => { setShown(!shown); setMonths(shown ? [] : [props.ended[0]!.month]); };
+  return (
+    <div className="sch-list">
+      <FoldHead open={shown} onToggle={toggle} label={t('schedules.ended.title')} count={props.ended.reduce((n, m) => n + m.count, 0)} />
+      <Grow open={shown}>
+        {() => props.ended.map((m) => <EndedMonth key={m.month} {...props} month={m} shown={months.includes(m.month)} onToggle={() => setMonths(months.includes(m.month) ? months.filter((x) => x !== m.month) : [...months, m.month])} />)}
       </Grow>
     </div>
   );
@@ -215,7 +388,13 @@ export function SchedulesScreen(props: SchedulesProps) {
   const emit = useEmit();
   const [open, setOpen] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const flip = useFlip(props.rows.map((r) => r.id));
+  // この画面で停止した予定は、画面を離れるまで元の場所に薄く残す。押し間違えても、すぐ戻せるようにするためである。
+  const [pausedHere, setPausedHere] = useState<ReadonlyMap<string, number>>(new Map());
+  const held = props.stopped.filter((r) => pausedHere.has(r.id));
+  const stopped = props.stopped.filter((r) => !pausedHere.has(r.id));
+  const orderOf = (r: ScheduleRow) => (r.runs[0]?.result === 'running' ? 0 : r.nextAt ?? pausedHere.get(r.id) ?? 0);
+  const upcoming = held.length === 0 ? props.upcoming : [...props.upcoming, ...held].sort((a, b) => orderOf(a) - orderOf(b));
+  const flip = useFlip(upcoming.map((r) => r.id));
   const ev = props.events;
   // イベントは開いたときに読み、開いている間は一定の間隔で読み直す。
   // 使えない PC では読みに行かない。
@@ -232,7 +411,8 @@ export function SchedulesScreen(props: SchedulesProps) {
   const showEvents = ev !== null && (eventCount > 0 || ev.error !== null);
   // イベントの節が出るとき（行か失敗の一文があるとき）は、空の案内で隠さない。
   // 予定も行も無いまま読み込みが失敗した一文を出すため。
-  const empty = props.rows.length === 0 && eventCount === 0 && !showEvents;
+  const none = props.undelivered.length + props.upcoming.length + props.stopped.length + props.ended.length === 0;
+  const empty = none && eventCount === 0 && !showEvents;
   return (
     <div className="screen schedules-screen">
       <PageHeading title={t('schedules.heading.title')}>
@@ -240,11 +420,12 @@ export function SchedulesScreen(props: SchedulesProps) {
         <button type="button" className="btn btn-primary" onClick={() => { setCreating(true); setOpen(null); }}><Icon name="add" /><span className="btn-label">{t('schedules.action.new')}</span></button>
       </PageHeading>
       {empty && !creating && <div className="empty">{t('schedules.list.empty')}</div>}
-      {(!empty || creating) && (
+      {props.undelivered.length > 0 && <UndeliveredSheet {...props} open={open} onOpen={setOpen} />}
+      {(creating || upcoming.length > 0 || showEvents) && (
         <div className="sch-list">
           <Grow open={creating}>{() => <CreateFlow {...props} onClose={() => setCreating(false)} />}</Grow>
-          {showEvents && props.rows.length > 0 && <h2 className="sch-sec">{t('schedules.section.time')}</h2>}
-          {props.rows.map((row) => <ScheduleRowView key={row.id} {...props} row={row} open={open === row.id} onOpen={setOpen} rowRef={flip(row.id)} />)}
+          {showEvents && upcoming.length > 0 && <h2 className="sch-sec">{t('schedules.section.time')}</h2>}
+          {upcoming.map((row) => <ScheduleRowView key={row.id} {...props} row={row} open={open === row.id} onOpen={setOpen} rowRef={flip(row.id)} onPause={(r) => setPausedHere(new Map(pausedHere).set(r.id, r.nextAt ?? 0))} />)}
           {ev && showEvents && (
             <section className="sch-events" aria-label={t('schedules.section.event')}>
               <h2 className="sch-sec"><Icon name="bolt" />{t('schedules.section.event')}</h2>
@@ -254,6 +435,8 @@ export function SchedulesScreen(props: SchedulesProps) {
           )}
         </div>
       )}
+      {stopped.length > 0 && <StoppedSheet {...props} rows={stopped} open={open} onOpen={setOpen} />}
+      {props.ended.length > 0 && <EndedSheet {...props} open={open} onOpen={setOpen} />}
     </div>
   );
 }

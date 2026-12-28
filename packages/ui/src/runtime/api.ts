@@ -1,4 +1,4 @@
-import type { RemoteTabDto, AutoApprovalDto, OrchestratorOrigin, OrchestratorStateDto, PeerChatOpIn, PeerChatOpResult, PeerChatViewDto, ScheduleInput, SchedulePatch, PeerDeviceDto, PeerLaunchBody, PeerLaunchOutcomeDto } from '@agent-hangar/shared';
+import type { RemoteTabDto, AutoApprovalDto, OrchestratorOrigin, OrchestratorStateDto, PeerChatOpIn, PeerChatOpResult, PeerChatViewDto, ScheduleDto, ScheduleInput, SchedulePatch, PeerDeviceDto, PeerLaunchBody, PeerLaunchOutcomeDto } from '@agent-hangar/shared';
 import type { RamSnapshot, TranslateResultDto, TranslateSetupDto, AwayDto, HeldAskDto, HeldResolveBody } from '@agent-hangar/shared';
 import { LAUNCH_PREP_ASK_CODE, LAUNCH_PREP_CANCELLED_CODE } from '@agent-hangar/shared';
 import type { AccountLinkConflictDto, LinkConflictsDto, EditorMissingDto, EditorsDto, EditorTestDto, JoinApproverState, KnownEditorId, RecoveryKeyDraftDto, SetupGuideDto } from '@agent-hangar/shared';
@@ -245,6 +245,9 @@ export type ApiClient = {
   createSchedule(input: ScheduleInput): Promise<unknown>;
   updateSchedule(id: string, patch: SchedulePatch): Promise<unknown>;
   deleteSchedule(id: string): Promise<unknown>;
+  confirmSchedules(ids: string[]): Promise<unknown>;
+  endedSchedules(month: string): Promise<{ schedules: ScheduleDto[] }>;
+  deleteEndedSchedules(ids: string[]): Promise<unknown>;
   runSchedule(id: string): Promise<unknown>;
   /**
    * 予定の画面のイベント（#563）。
@@ -558,6 +561,9 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): ApiCli
     createSchedule: (input) => post('/api/schedules', input),
     updateSchedule: (id, patch) => call(`/api/schedules/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
     deleteSchedule: (id) => call(`/api/schedules/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    confirmSchedules: (ids) => post('/api/schedules/confirm', { ids }),
+    endedSchedules: (month) => call(`/api/schedules/ended?month=${encodeURIComponent(month)}`),
+    deleteEndedSchedules: (ids) => post('/api/schedules/ended/delete', { ids }),
     runSchedule: (id) => post(`/api/schedules/${encodeURIComponent(id)}/run`),
     eventBindings: () => call('/api/events/bindings'),
     prClaims: () => call('/api/events/pr-claims'),

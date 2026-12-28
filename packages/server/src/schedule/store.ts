@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { DEFAULT_AGENT_KIND, SCHEDULE_PROMPT_MAX, SCHEDULE_RUNS_KEPT, type AgentKind, type ScheduleDto, type ScheduleRunDto, type ScheduleRunResult, type ScheduleSpec, type ScheduleTarget } from '@agent-hangar/shared';
+import { DEFAULT_AGENT_KIND, SCHEDULE_PROMPT_MAX, SCHEDULE_RUNS_KEPT, scheduleEnded, type AgentKind, type ScheduleDto, type ScheduleFeed, type ScheduleMonth, type ScheduleRunDto, type ScheduleRunResult, type ScheduleSpec, type ScheduleTarget } from '@agent-hangar/shared';
 import type { AccountStore } from '../config/accounts.ts';
 import { touchRow } from '../db/notify.ts';
 import type { Db } from '../db/open.ts';
@@ -13,7 +13,7 @@ import { nextOccurrence } from './timing.ts';
  */
 export type ScheduleRow = {
   id: string; device_id: string; project_id: string | null; prompt: string; spec: string; target: string;
-  enabled: number; next_at: number | null; anchor_at: number; from_session_id: string | null; created_at: number; updated_at: number;
+  enabled: number; next_at: number | null; anchor_at: number; from_session_id: string | null; created_at: number; updated_at: number; confirmed_at: number | null;
 };
 type RunRow = { id: string; schedule_id: string; planned_at: number; started_at: number; ended_at: number | null; result: ScheduleRunResult; session_id: string | null; error: string | null };
 
@@ -37,16 +37,60 @@ export type AccountNamer = (agent: AgentKind, accountId: string) => string | nul
 export const accountNamerOf = (a: { store: Pick<AccountStore, 'get'>; codex?: { store: Pick<AccountStore, 'get'> } }): AccountNamer =>
   (agent, id) => (agent === 'codex' ? a.codex?.store : agent === DEFAULT_AGENT_KIND ? a.store : undefined)?.get(id)?.name ?? null;
 
-function dto(db: Db, r: ScheduleRow, names?: AccountNamer): ScheduleDto {
+function dto(db: Db, r: ScheduleRow, names?: AccountNamer, now = Date.now()): ScheduleDto {
   const target = targetOf(r);
   const runs = db.prepare('select * from schedule_runs where schedule_id = ? order by started_at desc, rowid desc').all(r.id) as RunRow[];
   const accountName = target.kind === 'new' && target.account ? names?.(target.agent ?? DEFAULT_AGENT_KIND, target.account) ?? null : null;
   const project = r.project_id ? db.prepare('select name from projects where id = ?').get(r.project_id) as { name: string } | undefined : undefined;
-  return {
+  const fromTitle = r.from_session_id ? sessionTitleOf(db, r.from_session_id) : null;
+  const base = {
     id: r.id, prompt: r.prompt, spec: specOf(r), target, projectId: r.project_id, projectName: project?.name ?? null, accountName,
     sessionTitle: target.kind === 'session' ? sessionTitleOf(db, target.sessionId) : null,
     enabled: r.enabled === 1, nextAt: r.next_at, runs: runs.map((x) => runDto(db, x)),
+    from: r.from_session_id && fromTitle !== null ? { id: r.from_session_id, title: fromTitle } : null,
   };
+  const last = runs[0];
+  const lost = last !== undefined && last.session_id === null && (last.result === 'failed' || last.result === 'skipped');
+  return { ...base, undelivered: lost && r.confirmed_at === null && scheduleEnded(base, now) };
+}
+
+/** 終わった予定（shared の scheduleEnded と同じ条件）。引数は今の時刻。 */
+const ENDED = `(json_extract(s.spec, '$.kind') = 'once' and s.enabled = 0 and json_extract(s.spec, '$.at') <= ?
+  and not exists (select 1 from schedule_runs r where r.schedule_id = s.id and r.result = 'running'))`;
+/** 最後の回が会話に渡らず、確認済みにもなっていない（dto の undelivered と同じ条件）。 */
+const LOST = `(s.confirmed_at is null and coalesce((select r.session_id is null and r.result in ('failed', 'skipped')
+  from schedule_runs r where r.schedule_id = s.id order by r.started_at desc, r.rowid desc limit 1), 0))`;
+/** 終わった予定の一覧に入るもの。届かなかったものは、確認済みにするまで入らない。 */
+const HISTORY = `(${ENDED} and not ${LOST})`;
+
+/** 画面に配る予定。終わった予定は溜まり続けるので、月ごとの件数だけにする。 */
+export function scheduleFeed(db: Db, deviceId: string, names?: AccountNamer, now = Date.now()): ScheduleFeed {
+  const rows = db.prepare(`select s.* from schedules s where s.device_id = ? and not ${HISTORY} order by s.enabled desc, s.created_at desc, s.rowid desc`).all(deviceId, now) as ScheduleRow[];
+  const endedMonths = db.prepare(`select strftime('%Y-%m', json_extract(s.spec, '$.at') / 1000, 'unixepoch', 'localtime') month, count(*) count
+    from schedules s where s.device_id = ? and ${HISTORY} group by month order by month desc`).all(deviceId, now) as ScheduleMonth[];
+  return { schedules: rows.map((r) => dto(db, r, names, now)), endedMonths };
+}
+
+/** その月（YYYY-MM）の終わった予定。実行の時刻の新しい順。 */
+export function endedSchedules(db: Db, deviceId: string, month: string, names?: AccountNamer, now = Date.now()): ScheduleDto[] {
+  const rows = db.prepare(`select s.* from schedules s where s.device_id = ? and ${HISTORY}
+    and strftime('%Y-%m', json_extract(s.spec, '$.at') / 1000, 'unixepoch', 'localtime') = ? order by json_extract(s.spec, '$.at') desc, s.rowid desc`).all(deviceId, now, month) as ScheduleRow[];
+  return rows.map((r) => dto(db, r, names, now));
+}
+
+/** 届かなかった予定を確認済みにする。 */
+export function confirmSchedules(db: Db, deviceId: string, ids: readonly string[], now = Date.now()): void {
+  const set = db.prepare('update schedules set confirmed_at = ? where id = ? and device_id = ?');
+  const done = db.transaction(() => ids.filter((id) => set.run(now, id, deviceId).changes > 0))();
+  for (const id of done) touchRow(db, 'schedules', id);
+}
+
+/** 終わった予定をまとめて消す。頼まれた後に再開したものや実行中のものは、終わっていないので残す。 */
+export function deleteEndedSchedules(db: Db, deviceId: string, ids: readonly string[], now = Date.now()): number {
+  const ended = db.prepare(`select 1 from schedules s where s.id = ? and s.device_id = ? and ${HISTORY}`);
+  let n = 0;
+  db.transaction(() => { for (const id of ids) if (ended.get(id, deviceId, now) && deleteSchedule(db, id)) n += 1; })();
+  return n;
 }
 
 export const scheduleRow = (db: Db, id: string): ScheduleRow | undefined => db.prepare('select * from schedules where id = ?').get(id) as ScheduleRow | undefined;
@@ -84,8 +128,8 @@ export function updateSchedule(db: Db, id: string, p: { prompt?: string; spec?: 
   const next = !enabled ? null : reset ? nextOccurrence(spec, now, now) : r.next_at;
   // 1 回だけの予定で、その時刻が過ぎたものは再開できない。
   if (enabled && next === null) throw new MessageError(msg('schedules.error.oncePast'));
-  db.prepare('update schedules set prompt = ?, spec = ?, target = ?, project_id = ?, enabled = ?, next_at = ?, anchor_at = ?, updated_at = ? where id = ?')
-    .run(p.prompt ?? r.prompt, JSON.stringify(spec), p.target ? JSON.stringify(p.target) : r.target, p.projectId !== undefined ? p.projectId : r.project_id, enabled ? 1 : 0, next, anchor, now, id);
+  db.prepare('update schedules set prompt = ?, spec = ?, target = ?, project_id = ?, enabled = ?, next_at = ?, anchor_at = ?, updated_at = ?, confirmed_at = ? where id = ?')
+    .run(p.prompt ?? r.prompt, JSON.stringify(spec), p.target ? JSON.stringify(p.target) : r.target, p.projectId !== undefined ? p.projectId : r.project_id, enabled ? 1 : 0, next, anchor, now, reset ? null : r.confirmed_at, id);
   touchRow(db, 'schedules', id);
   return dto(db, scheduleRow(db, id)!, names);
 }
@@ -109,6 +153,8 @@ export function addRun(db: Db, o: { scheduleId: string; plannedAt: number; now: 
   const id = randomUUID();
   db.prepare('insert into schedule_runs (id, schedule_id, planned_at, started_at, ended_at, result) values (?, ?, ?, ?, ?, ?)')
     .run(id, o.scheduleId, o.plannedAt, o.now, o.result === 'running' ? null : o.now, o.result);
+  // 流し直した回がまた届かなければ、もう一度知らせる。
+  db.prepare('update schedules set confirmed_at = null where id = ?').run(o.scheduleId);
   prune(db, o.scheduleId);
   touchRow(db, 'schedules', o.scheduleId);
   return id;

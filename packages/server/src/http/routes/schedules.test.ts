@@ -3,7 +3,7 @@ import type { ScheduleDto } from '@agent-hangar/shared';
 import { issueMcpSecret } from '../../runs/secrets.ts';
 import { callTool, TOOL_NAMES, type ToolDeps } from '../../mcp/tools.ts';
 import { PRIMARY_ACCOUNT_ID } from '../../config/accounts.ts';
-import { addRun, listSchedules } from '../../schedule/store.ts';
+import { addRun, createSchedule, listSchedules, scheduleFeed, setRunSession } from '../../schedule/store.ts';
 import { TOOL_CLASSES, toolsNeedingApproval } from '../../mcp/toolClasses.ts';
 import { createApp } from '../app.ts';
 import { H, testDeps, type TestWorld } from '../testing.ts';
@@ -142,6 +142,65 @@ describe('POST /api/sessions/:id/try-now の最後に動いた PC', () => {
     const { wake } = setup('woken-remote', { name: 'Mac' });
     expect((await send('POST', `/api/sessions/${sessionId}/try-now`)).status).toBe(409);
     expect(wake).not.toHaveBeenCalled();
+  });
+});
+
+describe('終わった予定と届かなかった予定', () => {
+  const HOUR = 3_600_000;
+  const add = (at: number, o: { enabled?: 0 | 1; run?: 'finished' | 'failed' | 'skipped' | 'running'; ran?: string; from?: string } = {}) => {
+    const s = createSchedule(t.db, { deviceId: t.deps.deviceId, prompt: 'p', spec: { kind: 'once', at: Date.now() + HOUR }, target: { kind: 'new', projectId }, projectId, fromSessionId: o.from ?? null, now: Date.now() });
+    t.db.prepare('update schedules set spec = ?, enabled = ? where id = ?').run(JSON.stringify({ kind: 'once', at }), o.enabled ?? 0, s.id);
+    if (o.run) {
+      const run = addRun(t.db, { scheduleId: s.id, plannedAt: at, now: at, result: o.run });
+      if (o.ran) setRunSession(t.db, run, o.ran);
+    }
+    return s.id;
+  };
+  const feed = () => scheduleFeed(t.db, t.deps.deviceId);
+  const live = () => feed().schedules.map((s) => s.id).sort();
+  const oct = new Date(2026, 9, 5, 9, 0).getTime();
+  const sep = new Date(2026, 8, 30, 23, 30).getTime();
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 20) }); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('配る一覧に終わった予定の中身は入れず、月ごとの件数にする。中身は月で読む', async () => {
+    const a = add(oct, { run: 'finished', ran: sessionId });
+    const b = add(oct + HOUR, { run: 'finished', ran: sessionId });
+    add(sep);
+    const waiting = add(oct, { enabled: 1 });
+    const running = add(oct, { run: 'running' });
+    expect(live()).toEqual([waiting, running].sort());
+    expect(feed().endedMonths).toEqual([{ month: '2026-10', count: 2 }, { month: '2026-09', count: 1 }]);
+    const got = await (await send('GET', '/api/schedules/ended?month=2026-10')).json() as { schedules: ScheduleDto[] };
+    expect(got.schedules.map((s) => s.id)).toEqual([b, a]);
+  });
+
+  it('会話に渡らなかった予定は、確認済みにするまで一覧に残る。会話の中で失敗した回は含めない', async () => {
+    const lost = [add(oct, { run: 'skipped' }), add(oct, { run: 'failed' })];
+    add(oct, { run: 'failed', ran: sessionId });
+    expect(feed().schedules.map((s) => [s.id, s.undelivered]).sort()).toEqual(lost.map((id) => [id, true]).sort());
+    await send('POST', '/api/schedules/confirm', { ids: lost });
+    expect(live()).toEqual([]);
+    expect(feed().endedMonths).toEqual([{ month: '2026-10', count: 3 }]);
+    // 流し直して、また届かなければ知らせ直す。
+    addRun(t.db, { scheduleId: lost[0]!, plannedAt: 1, now: Date.now(), result: 'skipped' });
+    expect(live()).toEqual([lost[0]]);
+  });
+
+  it('まとめて消すのは、終わった予定だけ', async () => {
+    const done = add(oct, { run: 'finished', ran: sessionId });
+    const keep = [add(oct, { enabled: 1 }), add(oct, { run: 'running' }), add(oct, { run: 'skipped' })];
+    const r = await send('POST', '/api/schedules/ended/delete', { ids: [done, ...keep, 'nope'] });
+    expect(await r.json()).toEqual({ deleted: 1 });
+    expect(live()).toEqual([...keep].sort());
+    expect(feed().endedMonths).toEqual([]);
+  });
+
+  it('作成元の会話を返す。会話が消えていれば null', () => {
+    add(oct, { enabled: 1, from: sessionId });
+    expect(feed().schedules[0]!.from).toMatchObject({ id: sessionId });
+    add(oct + 1, { enabled: 1, from: 'gone' });
+    expect(feed().schedules.map((s) => s.from?.id ?? null).sort()).toEqual([sessionId, null].sort());
   });
 });
 
