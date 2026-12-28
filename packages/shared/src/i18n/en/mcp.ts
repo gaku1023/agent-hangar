@@ -2,9 +2,10 @@ import type { mcpKeys } from '../keys/mcp.ts';
 import type { AreaDictionary } from '../messageSpec.ts';
 
 export const mcpEn: AreaDictionary<typeof mcpKeys> = {
-  'mcp.tool.listSchedules': 'Returns the schedules in Hangar on this computer, with the next time and recent runs.',
+  'mcp.tool.listSchedules': 'Returns the schedules in Hangar on this computer, with the next time and recent runs. One-time schedules that are over are left out.',
   'mcp.tool.createSchedule': 'Creates a schedule that sends a prompt at set times. It runs only on this computer. Runs missed while Hangar was closed collapse into the latest one at the next launch. A run is skipped if the previous one is still going. With session_id it sends to that session; otherwise it starts a new session in project_id. For a new session, agent, name, account, model, effort, permission_mode, worktree, add_dirs, mode, and auto_approve mean the same as in create_session. Options that do not fit the agent are rejected.',
   'mcp.tool.updateSchedule': 'Changes a schedule. enabled: false stops it and true resumes it. Only the given fields change, including the launch options of a new session (model, effort, and so on). An empty string resets that option to its default. To change the time, pass it starting from kind. Schedules cannot be deleted here; the user deletes them on the screen.',
+  'mcp.schedule.includeEndedParam': 'true also returns one-time schedules that are over. Use it to check how a run went',
   'mcp.schedule.kindParam': 'once is one time, weekly is days of the week, every is every N minutes',
   'mcp.schedule.atParam': 'The time for once, in ISO 8601',
   'mcp.schedule.daysParam': 'The days for weekly. 0 is Sunday and 6 is Saturday',

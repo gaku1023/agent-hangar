@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { DEFAULT_AGENT_KIND, SCHEDULE_PROMPT_MAX, SCHEDULE_RUNS_KEPT, SCHEDULES_MAX, type AgentKind, type ScheduleDto, type ScheduleRunDto, type ScheduleRunResult, type ScheduleSpec, type ScheduleTarget } from '@agent-hangar/shared';
+import { DEFAULT_AGENT_KIND, SCHEDULE_PROMPT_MAX, SCHEDULE_RUNS_KEPT, type AgentKind, type ScheduleDto, type ScheduleRunDto, type ScheduleRunResult, type ScheduleSpec, type ScheduleTarget } from '@agent-hangar/shared';
 import type { AccountStore } from '../config/accounts.ts';
 import { touchRow } from '../db/notify.ts';
 import type { Db } from '../db/open.ts';
@@ -65,8 +65,6 @@ export function getSchedule(db: Db, deviceId: string, id: string, names?: Accoun
 
 export function createSchedule(db: Db, o: { deviceId: string; prompt: string; spec: ScheduleSpec; target: ScheduleTarget; projectId: string | null; fromSessionId: string | null; now: number; names?: AccountNamer }): ScheduleDto {
   checkPrompt(o.prompt);
-  const count = (db.prepare('select count(*) c from schedules where device_id = ?').get(o.deviceId) as { c: number }).c;
-  if (count >= SCHEDULES_MAX) throw new MessageError(msg('schedules.error.tooMany', { max: SCHEDULES_MAX }));
   const id = randomUUID();
   db.prepare('insert into schedules (id, device_id, project_id, prompt, spec, target, enabled, next_at, anchor_at, from_session_id, created_at, updated_at) values (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)')
     .run(id, o.deviceId, o.projectId, o.prompt, JSON.stringify(o.spec), JSON.stringify(o.target), nextOccurrence(o.spec, o.now, o.now), o.now, o.fromSessionId, o.now, o.now);

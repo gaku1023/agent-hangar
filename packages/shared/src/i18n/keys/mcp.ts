@@ -4,6 +4,7 @@ export const mcpKeys = {
   'mcp.tool.listSchedules': [],
   'mcp.tool.createSchedule': [],
   'mcp.tool.updateSchedule': [],
+  'mcp.schedule.includeEndedParam': [],
   'mcp.schedule.kindParam': [],
   'mcp.schedule.atParam': [],
   'mcp.schedule.daysParam': [],

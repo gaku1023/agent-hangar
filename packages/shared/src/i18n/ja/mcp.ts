@@ -2,9 +2,10 @@ import type { mcpKeys } from '../keys/mcp.ts';
 import type { AreaDictionary } from '../messageSpec.ts';
 
 export const mcpJa: AreaDictionary<typeof mcpKeys> = {
-  'mcp.tool.listSchedules': 'この PC の hangar の予定を、次の時刻と直近の履歴つきで返す。',
+  'mcp.tool.listSchedules': 'この PC の hangar の予定を、次の時刻と直近の履歴つきで返す。時刻が過ぎて終わった 1 回だけの予定は省く。',
   'mcp.tool.createSchedule': '決まった時刻に指示を送信する予定を作成する。予定はこの PC でだけ動く。hangar が終了していた間の回は、次の起動で最新の 1 回だけ実行する。前の回が実行中なら次の回をスキップする。session_id があれば既存の会話へ送り、無ければ project_id に新しい会話を作成する。新しい会話では agent、name、account、model、effort、permission_mode、worktree、add_dirs、mode、auto_approve も create_session と同じ意味で渡せる。エージェントに合わない項目は拒否する。',
   'mcp.tool.updateSchedule': '予定を変更する。enabled を false にすると一時停止し、true で再開する。渡した項目だけ変更される。新しい会話の起動の項目（model、effort など）も同様に、渡したものだけ変更される。空の文字列を渡すと、その項目をデフォルトに戻す。時刻を変更するときは kind から渡す。予定を削除することはできない。削除はユーザーが画面で行う。',
+  'mcp.schedule.includeEndedParam': 'true で、終わった 1 回だけの予定も含める。実行の結果を確認するときに使う',
   'mcp.schedule.kindParam': 'once は 1 回だけ、weekly は曜日、every は N 分おき',
   'mcp.schedule.atParam': 'once の時刻。ISO 8601',
   'mcp.schedule.daysParam': 'weekly の曜日。0 が日曜、6 が土曜',

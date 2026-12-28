@@ -9,7 +9,6 @@ export const schedulesKeys = {
   'schedules.error.target': [],
   'schedules.error.promptRequired': [],
   'schedules.error.promptTooLong': ['max'],
-  'schedules.error.tooMany': ['max'],
   'schedules.error.notFound': ['id'],
   'schedules.error.idRequired': [],
   'schedules.error.optionNotForClaude': ['option'],

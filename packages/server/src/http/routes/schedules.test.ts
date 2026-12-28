@@ -3,7 +3,7 @@ import type { ScheduleDto } from '@agent-hangar/shared';
 import { issueMcpSecret } from '../../runs/secrets.ts';
 import { callTool, TOOL_NAMES, type ToolDeps } from '../../mcp/tools.ts';
 import { PRIMARY_ACCOUNT_ID } from '../../config/accounts.ts';
-import { listSchedules } from '../../schedule/store.ts';
+import { addRun, listSchedules } from '../../schedule/store.ts';
 import { TOOL_CLASSES, toolsNeedingApproval } from '../../mcp/toolClasses.ts';
 import { createApp } from '../app.ts';
 import { H, testDeps, type TestWorld } from '../testing.ts';
@@ -164,6 +164,35 @@ describe('予定の MCP のツール', () => {
     const changed = callTool(tools(), { sessionId: null }, 'update_schedule', { schedule_id: s.id, kind: 'once', at, enabled: true }) as ScheduleDto;
     expect(changed.spec.kind).toBe('once');
     expect((callTool(tools(), { sessionId: null }, 'list_schedules', {}) as { schedules: ScheduleDto[] }).schedules).toHaveLength(1);
+  });
+
+  it('件数の上限は無い', () => {
+    for (let i = 0; i < 60; i++) create({ sessionId: null });
+    expect(listSchedules(t.db, t.deps.deviceId)).toHaveLength(60);
+  });
+
+  it('一覧は終わった 1 回だけの予定を省き、include_ended で含める。省いた予定も変更できる', () => {
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+    const once = () => create({ sessionId: null }, { kind: 'once', at: at(3_600_000), every_minutes: undefined });
+    const past = (id: string, enabled: 0 | 1) => t.db.prepare('update schedules set spec = ?, enabled = ? where id = ?').run(JSON.stringify({ kind: 'once', at: Date.now() - 1000 }), enabled, id);
+    const list = (args = {}) => (callTool(tools(), { sessionId: null }, 'list_schedules', args) as { schedules: ScheduleDto[] }).schedules.map((x) => x.id).sort();
+    const ended = once();
+    past(ended.id, 0);
+    // 時刻が過ぎても、まだ流れていないもの（前の回を待っている）と、流した回が実行中のものは終わっていない。
+    const overdue = once();
+    past(overdue.id, 1);
+    const running = once();
+    past(running.id, 0);
+    addRun(t.db, { scheduleId: running.id, plannedAt: 1, now: 1, result: 'running' });
+    // 停止中でも、再開できるものは出す。
+    const pausedOnce = once();
+    const pausedEvery = create({ sessionId: null });
+    for (const x of [pausedOnce, pausedEvery]) callTool(tools(), { sessionId: null }, 'update_schedule', { schedule_id: x.id, enabled: false });
+    const rest = [overdue.id, running.id, pausedOnce.id, pausedEvery.id].sort();
+    expect(list()).toEqual(rest);
+    expect(list({ include_ended: true })).toEqual([...rest, ended.id].sort());
+    callTool(tools(), { sessionId: null }, 'update_schedule', { schedule_id: ended.id, kind: 'once', at: at(3_600_000), enabled: true });
+    expect(list()).toContain(ended.id);
   });
 
   it('既存の会話を宛先にできる。形の誤りはツールの断りになる', () => {

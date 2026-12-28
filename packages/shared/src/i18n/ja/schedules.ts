@@ -10,7 +10,6 @@ export const schedulesJa: AreaDictionary<typeof schedulesKeys> = {
   'schedules.error.target': '送り先の指定が正しくありません',
   'schedules.error.promptRequired': '指示を入力してください',
   'schedules.error.promptTooLong': '指示は {max} 字までです',
-  'schedules.error.tooMany': '予定は {max} 件までです',
   'schedules.error.notFound': '予定 {id} が見つかりません',
   'schedules.error.idRequired': 'schedule_id を指定してください',
   'schedules.error.optionNotForClaude': '{option} は Claude Code の予定では指定できません',

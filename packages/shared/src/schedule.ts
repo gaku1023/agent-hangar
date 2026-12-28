@@ -65,5 +65,10 @@ export const SCHEDULE_MIN_EVERY_MINUTES = 5;
 export const SCHEDULE_MAX_EVERY_MINUTES = 10_080;
 /** 指示の上限（文字数）。既存の会話へ送る口の上限（send_to_session）と同じ。 */
 export const SCHEDULE_PROMPT_MAX = 8000;
-/** 持てる予定の上限。インジェクションされたエージェントが作り続けても、ここで止まる。 */
-export const SCHEDULES_MAX = 50;
+
+/**
+ * 終わった予定か。1 回だけの予定で、流した（または止めたまま時刻が過ぎた）もの。
+ * 時刻だけでは決めない。時刻が過ぎても有効なものは前の回を待っていて、これから流れる。
+ */
+export const scheduleEnded = (s: Pick<ScheduleDto, 'spec' | 'enabled' | 'runs'>, now: number): boolean =>
+  s.spec.kind === 'once' && !s.enabled && s.spec.at <= now && !s.runs.some((r) => r.result === 'running');
