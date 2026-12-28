@@ -21,6 +21,7 @@ const BODY_JA = [
   '別の会話を起動するときは create_session を使ってください。',
   'silent: true（ミュート）は、結果を読むのが起動した会話だけで、ユーザーが画面を見ることも操作することもない会話（監視、調査、試験）にだけ付けます。',
   'ユーザーがログインや承認で関わる会話、進みを見たい会話には付けません。迷ったら付けないでください。',
+  'silent: true で起動した会話は、結果を読み終えて使わなくなったら、ユーザーに確認せずに stop_session で停止してください。',
   'サブエージェントに起動を頼むときも、同じ指示を渡してください。',
 ];
 /** 区切りの問いの段（launch.injection.status）。フォームで聞くのは、利用者が終わりを告げたとき、外の待ちを言ったとき、このセッションでやることが残っていないと自分で判断したとき。 */
@@ -315,6 +316,7 @@ describe('renderOpencodeInjectionEntries（opencode に足す段）', () => {
       + '別の会話を起動するときは create_session を使ってください。\n'
       + 'silent: true（ミュート）は、結果を読むのが起動した会話だけで、ユーザーが画面を見ることも操作することもない会話（監視、調査、試験）にだけ付けます。\n'
       + 'ユーザーがログインや承認で関わる会話、進みを見たい会話には付けません。迷ったら付けないでください。\n'
+      + 'silent: true で起動した会話は、結果を読み終えて使わなくなったら、ユーザーに確認せずに stop_session で停止してください。\n'
       + 'サブエージェントに起動を頼むときも、同じ指示を渡してください。\n');
     expect(entries.find((e) => e.key === 'status')!.text).toBe(
       '頼まれたことが全部済んで次のステップが残っていないとき、ユーザーが終わりを告げたとき（「ありがとう」「ここまで」など）は、ターンの終わりに execute で `await tools.hangar.propose_session_status({ status: "done", note })` を confirmed なしで呼び、提案だけ出してください。ユーザーが外部の出来事（CI、レビュー、明日の確認など）を待つと言ったときは status: "paused" とリマインダーの日時（return_on の YYYY-MM-DD と return_time の HH:MM）を付けて同じようにします。\n'
@@ -559,6 +561,8 @@ describe('エージェントの直接起動の案内', () => {
         expect(text, language).toContain('create_session');
         expect(text, language).toContain('silent: true');
         expect(text, language).toContain('tmux');
+        // 自分が見るためだけに起動した会話は、済んだら自分で停止する（2026-12-28）。停止した会話は自動の Done が片付ける。
+        expect(text, language).toContain(language === 'ja' ? '確認せずに stop_session で停止してください' : 'stop it with stop_session without asking the user');
       }
     }
     // 基準は、ユーザーが関わる会話には付けないこと、迷ったら付けないこと（2026-12-03）。
