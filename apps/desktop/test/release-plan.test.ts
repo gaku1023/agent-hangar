@@ -362,6 +362,7 @@ describe('release.yml の配線', () => {
     // 手元の Mac の VM で回すか GitHub の実行機で回すかは、ci の desktop と同じ変数で決める。secret は渡さない。
     expect(job('macos-test')).toContain(`runs-on: \${{ vars.CI_RUNNER_MAC == 'self' && fromJSON('["self-hosted","macOS","hangar-vm"]') || 'macos-latest' }}`);
     expect(job('macos-test')).not.toContain('secrets.');
+    expect(job('macos')).toContain(`runs-on: \${{ vars.CI_RUNNER_MAC == 'self' && fromJSON('["self-hosted","macOS","hangar-vm"]') || 'macos-latest' }}`);
     // ビルドのジョブで同じ試験を重ねて回さない。
     const m = steps(job('macos'), 6);
     expect(m.some((s) => s.startsWith('run: npm test'))).toBe(false);
