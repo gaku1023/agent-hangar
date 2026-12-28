@@ -150,9 +150,13 @@ export function whenLabel(t: Translate, spec: ScheduleSpec): string {
   }
 }
 
-/** 日の言い方。今日、明日、それより先で言い分ける。 */
-export const dayLabel = (t: Translate, at: number, now: number): string =>
-  (sameDay(at, now) ? t('schedules.day.today') : sameDay(at, now + 86_400_000) ? t('schedules.day.tomorrow') : monthDay(t, at));
+/** 日の言い方。今日、明日、それより先で言い分ける。年が違えば、今年の日付と読み違えないように年を付ける。 */
+export function dayLabel(t: Translate, at: number, now: number): string {
+  if (sameDay(at, now)) return t('schedules.day.today');
+  if (sameDay(at, now + 86_400_000)) return t('schedules.day.tomorrow');
+  const d = new Date(at);
+  return d.getFullYear() === new Date(now).getFullYear() ? monthDay(t, at) : `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+}
 
 function runRow(t: Translate, r: ScheduleDto['runs'][number], now: number): ScheduleRunRow {
   return {

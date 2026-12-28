@@ -48,6 +48,8 @@ describe('予定の言い方', () => {
     expect(whenLabel(t, { kind: 'every', minutes: 30 })).toBe('30 分おき');
     expect(dayLabel(t, new Date(2026, 10, 2, 9, 5).getTime(), NOW)).toBe('今日');
     expect(dayLabel(t, new Date(2026, 10, 3, 9, 5).getTime(), NOW)).toBe('明日');
+    expect(dayLabel(t, new Date(2026, 11, 9).getTime(), NOW)).toBe('12/9 水');
+    expect(dayLabel(t, new Date(2027, 11, 9).getTime(), NOW)).toBe('2027/12/9');
   });
 });
 
