@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { inputEmptyFor, inputEmptyFromCapture, inputReadyFor, inputReadyFromCapture } from './inputBox.ts';
 import { CODEX_EMPTY_AFTER_TURNS, CODEX_TYPED } from './inputBox.codex.fixtures.ts';
 import { OPENCODE_EMPTY_AFTER_TURN, OPENCODE_TYPED } from './inputBox.opencode.fixtures.ts';
-import { MAC_DRAFT, MAC_GHOST, SYNTHETIC_FAINT_CHIP, WIN_CHIP_IMAGE, WIN_CHIP_PASTE, WIN_BUSY_WITH_DRAFT, WIN_DRAFT, WIN_EMPTY_AFTER_TURN, WIN_GHOST_FRESH, WIN_MULTILINE, WIN_NAMED_DRAFT, WIN_NAMED_EMPTY } from './inputBox.fixtures.ts';
+import { MAC_DRAFT, MAC_GHOST, MAC_LONG_NAME_DRAFT, MAC_LONG_NAME_EMPTY, SYNTHETIC_FAINT_CHIP, WIN_CHIP_IMAGE, WIN_CHIP_PASTE, WIN_BUSY_WITH_DRAFT, WIN_DRAFT, WIN_EMPTY_AFTER_TURN, WIN_GHOST_FRESH, WIN_MULTILINE, WIN_NAMED_DRAFT, WIN_NAMED_EMPTY } from './inputBox.fixtures.ts';
 
 const RULE = '─'.repeat(40);
 
@@ -74,6 +74,22 @@ describe('inputEmptyFromCapture（作り込んだ場面）', () => {
   it('名前の付いた会話（上の区切り線に名前が入る）でも箱を見つける', () => {
     expect(inputEmptyFromCapture(WIN_NAMED_EMPTY)).toBe(true);
     expect(inputEmptyFromCapture(WIN_NAMED_DRAFT)).toBe(false);
+  });
+
+  it('長い名前が上の区切り線を埋めた会話でも箱を見つける。打ちかけは空でない', () => {
+    expect(inputEmptyFromCapture(MAC_LONG_NAME_EMPTY)).toBe(true);
+    expect(inputReadyFromCapture(MAC_LONG_NAME_EMPTY)).toBe(true);
+    expect(inputEmptyFromCapture(MAC_LONG_NAME_DRAFT)).toBe(false);
+  });
+
+  it('名前の前に ─ が数個だけ残っていても箱を見つける', () => {
+    expect(inputEmptyFromCapture(`─── name ─\n❯\n${RULE}\nfooter`)).toBe(true);
+    expect(inputEmptyFromCapture(`─── name ─\n❯ typed\n${RULE}\nfooter`)).toBe(false);
+  });
+
+  it('打ちかけの続きの行に ─ や ❯ があっても、そこを箱の上端と取り違えない', () => {
+    expect(inputEmptyFromCapture(`${RULE}\n❯ typed ─\n  ❯\n${RULE}\nfooter`)).toBe(false);
+    expect(inputEmptyFromCapture(` long name… ─\n❯ typed ─\n  ❯\n${RULE}\nfooter`)).toBe(false);
   });
 
   it('箱より上に区切り線があっても、最後の 2 本を箱とする', () => {
