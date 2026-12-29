@@ -7,7 +7,7 @@
  * 薄字は SGR の 2（faint）で描かれ、打った字には付かない。psmux（0;2）も tmux（2）も同じである。
  * だから色付きの画面で、薄くない字が箱の中にあるかを見る。
  *
- * 入力欄は、最後の 2 本の区切り線（─ の行。上の線には会話の名前が入ることがある）の間にある。
+ * 入力欄は、最後の 2 本の区切り線（─ の行。上の線には会話の名前が入り、長い名前は線を埋めることがある）の間にある。
  * 1 行目は ❯ で始まる。複数行の打ちかけは、箱が伸びて 2 行目以降に続く。
  * 箱が見つからない、1 行目が ❯ で始まらない（許可や質問の確認が出ている）画面は、空と言わない。
  * 薄字でも [ で始まる語は、貼り付けや画像の印かもしれないので、空でないとみなす。
@@ -22,6 +22,11 @@ import { parseDialog } from './answer.ts';
  * 名前は空白で挟まれ、線は ─ で終わる。
  */
 const RULE_LINE = /^─{8,}(?: \S.*? ─+)?$/;
+/**
+ * 名前が長い会話の、箱の上の線。名前が線を埋め、先頭に ─ がほとんど、または全く残らない（` 長い名前… ─`）。
+ * 本文の行とも一致しうるので、すぐ下の行が行頭の ❯ で始まるときだけ上の線とみなす（topRule）。打ちかけの続きの行は字下げされる。
+ */
+const FILLED_RULE_LINE = /\S ─+$/;
 const CSI = /\x1b\[([0-9;:]*)([ -/]*[@-~])/y;
 
 /** SGR を読んで薄字かどうかを返す。38、48、58 の拡張色の引数は読み飛ばす（38;2;r;g;b の 2 を薄字と取り違えない）。 */
@@ -42,16 +47,25 @@ function plain(line: string): string {
   return line.replace(/\x1b\[[0-9;:?]*[ -/]*[@-~]/g, '');
 }
 
+/** 箱の上の線の位置。下の線 bottom から上へ探す。無ければ -1。texts は飾りを外した行。 */
+function topRule(texts: readonly string[], bottom: number): number {
+  for (let i = bottom - 1; i >= 0; i--) {
+    const l = texts[i]!.trim();
+    if (RULE_LINE.test(l) || (FILLED_RULE_LINE.test(l) && texts[i + 1]!.startsWith('❯'))) return i;
+  }
+  return -1;
+}
+
 /** capture は capture-pane -p -e の出力。入力欄が空（薄字の提案だけの場合を含む）なら true。 */
 export function inputEmptyFromCapture(capture: string): boolean {
   const lines = capture.replace(/\r\n/g, '\n').split('\n');
-  const rules: number[] = [];
-  for (let i = 0; i < lines.length; i++) if (RULE_LINE.test(plain(lines[i]!).trim())) rules.push(i);
-  if (rules.length < 2) return false;
-  const top = rules[rules.length - 2]!;
-  const bottom = rules[rules.length - 1]!;
+  const texts = lines.map(plain);
+  let bottom = texts.length - 1;
+  while (bottom >= 0 && !RULE_LINE.test(texts[bottom]!.trim())) bottom--;
+  const top = topRule(texts, bottom);
+  if (top < 0) return false;
   const box = lines.slice(top + 1, bottom);
-  if (box.length === 0 || !plain(box[0]!).replace(/^\s+/, '').startsWith('❯')) return false;
+  if (box.length === 0 || !texts[top + 1]!.trimStart().startsWith('❯')) return false;
   return !hasTyped(box, '❯');
 }
 

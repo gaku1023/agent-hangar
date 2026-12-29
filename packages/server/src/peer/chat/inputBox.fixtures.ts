@@ -63,3 +63,11 @@ export const SYNTHETIC_FAINT_CHIP = ['\x1b[0m', RULE, `\x1b[0m❯${NB}\x1b[0;2m[
 const NAMED_RULE = `\x1b[0;38;5;244m${'─'.repeat(90)} peer-chat check (Windows) ─\x1b[0m`;
 export const WIN_NAMED_EMPTY = ['\x1b[0m', NAMED_RULE, '\x1b[0m❯\x1b[0m', RULE, FOOTER].join('\n');
 export const WIN_NAMED_DRAFT = ['\x1b[0m', NAMED_RULE, `\x1b[0m❯${NB}hello draft\x1b[0m`, RULE, FOOTER].join('\n');
+
+/**
+ * 名前が画面の幅より長い会話。名前は … で切られ、箱の上の区切り線を埋めるので、先頭に ─ が残らない。
+ * Claude Code 2.1.358、tmux（Mac）の実機の形。名前だけ作り物に替えた。
+ */
+const LONG_NAME_RULE = ' \x1b[38;5;244mThe whole first prompt became the name of this session and it is wider than the screen so it… ─';
+export const MAC_LONG_NAME_EMPTY = ['', LONG_NAME_RULE, `\x1b[39m❯${NB}`, `\x1b[38;5;244m${RULE}`, FOOTER].join('\n');
+export const MAC_LONG_NAME_DRAFT = ['', LONG_NAME_RULE, `\x1b[39m❯${NB}hello draft`, `\x1b[38;5;244m${RULE}`, FOOTER].join('\n');
