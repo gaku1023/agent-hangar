@@ -776,6 +776,26 @@ describe('MCP tools', () => {
     expect(JSON.stringify(out)).not.toContain('@');
     fs.rmSync(userHome, { recursive: true, force: true });
   });
+  it('get_usage は、呼んだ会話のアカウントに this_session を付ける。選択中のアカウント（current）とは別に決まる', () => {
+    const userHome = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-mcp-user-'));
+    const store = new AccountStore({ home, primaryDir: path.join(userHome, '.claude'), homeDir: userHome });
+    const other = store.add({ name: '別' });
+    const tracker = new UsageTracker(db, { accountOf: () => 'primary' });
+    deps = { ...deps, usage: () => tracker.current(), accounts: { store, usage: tracker } };
+    const marks = (ctx?: { sessionId: string }) => (call('get_usage', {}, ctx) as { accounts: { name: string; current: boolean; this_session: boolean | null }[] }).accounts.map((x) => [x.name, x.current, x.this_session]);
+    const addRun = (id: string, device: string, account: string, startedAt: number) => db.prepare("insert into runs (id, session_id, device_id, kind, tmux_name, launch_params, pid, started_at, ended_at, end_reason, heartbeat_at, updated_at, origin_device) values (?, ?, ?, 'start', 'h', ?, null, ?, null, null, 1, 1, ?)").run(id, alphaId, device, JSON.stringify({ account }), startedAt, device);
+    // この PC の run が無ければ分からない。ほかの PC の run のアカウントは、この PC の id と対応しないので見ない。
+    addRun('rPeer', 'other', other.id, 9_000_000_000_001);
+    expect(marks({ sessionId: alphaId })).toEqual([['メイン', true, null], ['別', false, null]]);
+    addRun('rHere', 'd', other.id, 9_000_000_000_000);
+    expect(marks({ sessionId: alphaId })).toEqual([['メイン', true, false], ['別', false, true]]);
+    // 共通の URL では、どの会話が呼んだか分からない。
+    expect(marks()).toEqual([['メイン', true, null], ['別', false, null]]);
+    // 登録を外したアカウントなら、どれでもないと言い切らずに null にする。
+    db.prepare('update runs set launch_params = ? where id = ?').run(JSON.stringify({ account: 'gone' }), 'rHere');
+    expect(marks({ sessionId: alphaId })).toEqual([['メイン', true, null], ['別', false, null]]);
+    fs.rmSync(userHome, { recursive: true, force: true });
+  });
   it('get_usage、open_in_hangar。セッションのノート（set_session_memo）はツールごと無い', () => {
     expect(TOOL_NAMES).not.toContain('set_session_memo');
     expect(() => call('set_session_memo', { session_id: alphaId, text: 'メモ' })).toThrow(ToolError);
