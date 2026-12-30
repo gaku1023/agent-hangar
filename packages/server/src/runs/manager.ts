@@ -1566,7 +1566,8 @@ export class RunManager {
     if (!l?.background) throw new RunError(409, msg('run.attach.notBackground'));
     const bin = this.claudeBin();
     const jobId = l.background.jobId;
-    return this.launch({ sessionId: s.id, cwd: s.cwd, kind: 'resume', plan: (env) => this.claude.attachPlan(bin, jobId, env, this.attachRespawn(s, s.cwd, jobId, env)), params: { projectId: s.project_id ?? undefined }, account: this.accounts.lastUsed(s.id) });
+    const { path: cwd, createsFolder: createFolder } = this.cwdFor(s);
+    return this.launch({ sessionId: s.id, cwd, kind: 'resume', plan: (env) => this.claude.attachPlan(bin, jobId, env, this.attachRespawn(s, cwd, jobId, env)), params: { projectId: s.project_id ?? undefined }, account: this.accounts.lastUsed(s.id), createFolder });
   }
 
   /**
@@ -1591,7 +1592,8 @@ export class RunManager {
     if (isTurnWorking(turnPhaseOf(l))) throw new RunError(409, msg('run.adopt.busy'));
     if (l.entrypoint !== 'cli') throw new RunError(409, msg('run.adopt.notCli'));
     if (this.adopting.has(s.id)) throw new RunError(409, msg('run.adopt.inProgress'));
-    this.precheck(s.cwd);
+    const target = this.cwdFor(s);
+    this.precheck(target.path, { mayCreate: target.createsFolder });
     // 止めた後で再開できないと、会話はあるのに claude が居ない状態で終わる。本文の有無は止める前に確かめる。
     if (!this.db.prepare('select 1 from transcript_files where session_id = ? and agent_id is null limit 1').get(s.id)) throw new RunError(400, msg('run.adopt.noTranscript'));
     const started = this.procs().startTimeOf(l.pid);
@@ -1866,9 +1868,9 @@ export class RunManager {
       const registered = new Set(this.deps.claude.live.current().map((l) => l.sessionId));
       for (const run of alive) {
         if (this.trustWatches.has(run.id) || !names.has(run.tmuxName) || this.providerOf(run.sessionId) !== DEFAULT_AGENT) continue;
-        const s = this.db.prepare('select provider_session_id, cwd from sessions where id = ?').get(run.sessionId) as { provider_session_id: string; cwd: string } | undefined;
+        const s = this.db.prepare('select id, provider_session_id, cwd, project_id from sessions where id = ?').get(run.sessionId) as { id: string; provider_session_id: string; cwd: string; project_id: string | null } | undefined;
         if (!s || registered.has(s.provider_session_id)) continue;
-        this.watchTrust(run.id, run.sessionId, s.cwd, run.tmuxName, panes);
+        this.watchTrust(run.id, run.sessionId, resumeTarget(this.db, this.deps.deviceId, s)?.path ?? s.cwd, run.tmuxName, panes);
       }
     }
     this.pruneMcpConfigs(alive.map((r) => r.sessionId));
@@ -2148,14 +2150,16 @@ export class RunManager {
     const run = getRun(this.db, runId);
     if (!run) throw new RunError(404, msg('run.error.notFound'));
     const s = this.session(run.sessionId);
-    const panes = this.precheck(s.cwd);
+    // ほかの PC で作った会話の sessions.cwd は、その PC のパスのままである。再開と同じ読み替えを通す。
+    const { path: cwd } = this.cwdFor(s);
+    const panes = this.precheck(cwd);
     // 番号は閉じた行も数えて振る。閉じたタブの番号は再利用しない。
     const n = (this.db.prepare('select count(*) c from run_tabs where run_id = ?').get(runId) as { c: number }).c + 1;
     const tmuxName = `${run.tmuxName}-t${n}`;
     // タブも tmux サーバの全体の環境を継ぐ。別のセッションの印を持ったシェルで claude を打たせない。
     const command = shellTabCommand({ shell: this.deps.shell, unset: RUN_DROPPED_ENV, then: opts.then });
     try {
-      panes.open({ name: tmuxName, cwd: s.cwd, command, env: withUtf8Locale() });
+      panes.open({ name: tmuxName, cwd, command, env: withUtf8Locale() });
     } catch (e) {
       throw new RunError(400, msg('run.tab.shellFailed', { reason: this.safeError(e) }));
     }

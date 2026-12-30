@@ -2649,6 +2649,32 @@ describe('ほかの PC で進めた会話の再開とフォーク（tmux 不要�
     expect((db.prepare('select cwd from sessions where id = ?').get(id) as { cwd: string }).cwd).toBe('D:\\src\\alpha\\pkg');
   });
 
+  it('openTab も前の PC のパスをこの PC の場所に読み替えて開く', () => {
+    const id = seedRemote();
+    const p = capturing();
+    const rm = make({ panes: p.panes });
+    const r = rm.resume(id);
+    rm.openTab(r.run.id);
+    expect(p.opened.map((o) => o.cwd)).toEqual([path.join(cwd, 'pkg'), path.join(cwd, 'pkg')]);
+  });
+
+  it('attach も前の PC のパスをこの PC の場所に読み替えて開く', () => {
+    const id = seedRemote();
+    const p = capturing();
+    make({ panes: p.panes, live: () => [liveEntry({ sessionId: 'u-win', status: 'idle', background: { jobId: 'abcd1234' } })] }).attach(id);
+    expect(p.opened[0]!.cwd).toBe(path.join(cwd, 'pkg'));
+  });
+
+  it('引き取りも前の PC のパスで断らず、この PC の場所で再開する', async () => {
+    const id = seedRemote();
+    const p = capturing();
+    const live = [liveEntry({ sessionId: 'u-win' })];
+    const f = fakeProcs(live);
+    await make({ panes: p.panes, live: () => live, isLive: (u) => live.some((l) => l.sessionId === u), procs: f.procs, sleep: async () => {} }).adopt(id);
+    expect(f.calls.terminate).toEqual([4242]);
+    expect(p.opened[0]!.cwd).toBe(path.join(cwd, 'pkg'));
+  });
+
   it('この PC で 1 度動いた後の resume には、引き継ぎの段を足さない', () => {
     const id = seedRemote();
     const first = capturing();
