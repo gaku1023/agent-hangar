@@ -17,6 +17,7 @@ import { forgetSpawn } from '../../sessions/spawns.ts';
 import { dismissOverlap } from '../../sessions/overlap.ts';
 import { markSeen, markUnread } from '../../live/unread.ts';
 import { noteViewing } from '../../live/viewing.ts';
+import { resumeCwd } from '../../runs/handover.ts';
 import { launchSettingsOf } from '../../runs/launchSettings.ts';
 import { parkedSessionIds } from '../../sessions/park.ts';
 import { stopReasonsOf } from '../../sessions/stopReasons.ts';
@@ -178,7 +179,7 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     return c.json(extra.length > 0 ? { ...result, sessions: extra } : result);
   });
 
-  // 本文を送らなければ作業ディレクトリを開く。
+  // 本文を送らなければ作業ディレクトリを開く。ほかの PC で作った会話は、再開と同じく、この PC の場所に読み替える。
   // file を送ると、そのセッションが編集系のツールで変えたファイル（event_index に残る綴りそのまま）だけを開く。
   // 画面の右欄の「変更したファイル」から来る道で、任意のパスを code に渡させないために、索引に無いパスは断る。
   api.post('/sessions/:id/open-editor', async (c) => {
@@ -189,7 +190,7 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     const file = (b.value as { file?: unknown } | undefined)?.file;
     const opts = editorOptsOf(b.value, file !== undefined);
     if (opts === null) return c.json({ error: tr('session.file.badOptions') }, 400);
-    if (file === undefined) return external(c, () => deps.external.openEditor({ target: s.cwd, sessionId: s.id, ...opts }), true);
+    if (file === undefined) return external(c, () => deps.external.openEditor({ target: resumeCwd(db, deviceId, { id: s.id, cwd: s.cwd, project_id: s.projectId }) ?? s.cwd, sessionId: s.id, ...opts }), true);
     if (typeof file !== 'string' || !path.isAbsolute(file)) return c.json({ error: tr('session.file.mustBeAbsolute') }, 400);
     const marks = EDIT_TOOLS.map(() => '?').join(',');
     const known = db.prepare(`select 1 from event_index where session_id = ? and tool_name in (${marks}) and file_path = ? limit 1`).get(s.id, ...EDIT_TOOLS, file);

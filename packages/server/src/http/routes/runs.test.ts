@@ -182,6 +182,12 @@ describe('routes', () => {
     expect((await post(`/api/sessions/${alpha.id}/open-editor`)).status).toBe(204);
     expect(external.openEditor).toHaveBeenCalledWith({ target: path.join(ws, 'alpha'), sessionId: alpha.id });
     expect((await post('/api/sessions/nope/open-editor')).status).toBe(404);
+    // ほかの PC で作った会話は、前の PC のパスではなく、この PC の場所を開く。
+    upsertShared(db, 'project_roots', { id: 'pr-win', project_id: alpha.projectId, device_id: 'win', path: 'D:\\src\\alpha', resolved: 1 }, 'win');
+    db.prepare('update sessions set cwd = ? where id = ?').run('D:\\src\\alpha', alpha.id);
+    expect((await post(`/api/sessions/${alpha.id}/open-editor`)).status).toBe(204);
+    expect(external.openEditor).toHaveBeenLastCalledWith({ target: path.join(ws, 'alpha'), sessionId: alpha.id });
+    db.prepare('update sessions set cwd = ? where id = ?').run(path.join(ws, 'alpha'), alpha.id);
     const { body: list } = await json(await get('/api/projects'));
     expect((await post(`/api/projects/${list[0].id}/open-editor`)).status).toBe(204);
     expect(await (await post(`/api/projects/${list[0].id}/open-terminal`)).json()).toEqual({ app: 'iterm', fellBack: true });

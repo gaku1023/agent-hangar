@@ -21,6 +21,7 @@ import type { LiveDigester } from '../live/digest.ts';
 import { aliveRunForSession } from '../runs/queries.ts';
 import type { RunManager } from '../runs/manager.ts';
 import type { Db } from '../db/open.ts';
+import { resumeCwd } from '../runs/handover.ts';
 import { createAskWatch, watchesAsk, type AskWatch, type SessionAskEvent } from './askWatch.ts';
 import type { HomeParts } from './home.ts';
 import { createAgentScreenAnswer } from '../peer/chat/agentScreen.ts';
@@ -110,7 +111,8 @@ export function bootPeerChat(p: {
     deviceName: (id) => (deviceName.get(id) as { name: string } | undefined)?.name ?? id.slice(0, 8),
     session: (sessionId): HostSession | null => {
       const s = sessionOf(sessionId);
-      return s ? { provider: s.provider, live: s.live, aside: s.liveAside !== null, liveAside: s.liveAside, limit: s.limit, waitingFor: s.waitingFor, permission: s.permission, activity: s.activity, cwd: s.cwd, lock: s.lock !== null, newerElsewhere: s.newerElsewhere, remoteOnly: s.remoteOnly, takenOver: s.takenOver !== null } : null;
+      // ほかの PC で作った会話の cwd は、その PC のパスのままである。この PC の場所に読み替えて使う。
+      return s ? { provider: s.provider, live: s.live, aside: s.liveAside !== null, liveAside: s.liveAside, limit: s.limit, waitingFor: s.waitingFor, permission: s.permission, activity: s.activity, cwd: resumeCwd(db, deviceId, { id: s.id, cwd: s.cwd, project_id: s.projectId }) ?? s.cwd, lock: s.lock !== null, newerElsewhere: s.newerElsewhere, remoteOnly: s.remoteOnly, takenOver: s.takenOver !== null } : null;
     },
     run: (sessionId) => {
       const run = aliveRunForSession(db, sessionId, deviceId, now());

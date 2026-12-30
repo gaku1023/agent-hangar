@@ -1,6 +1,10 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { deriveEpochKeys, openPeerChatReply, peerChatExpiresAt, randomEpochKey, sealPeerChat, type LiveSessionDto, type PeerChatOp, type PeerChatReply, type PeerKeyring } from '@agent-hangar/shared';
 import { openDb, type Db } from '../db/open.ts';
+import { upsertShared } from '../db/shared.ts';
 import { ensureSession } from '../indexer/write.ts';
 import { accountNameOf, agentAskOf, bootPeerChat, interruptApiOf, switchAccountOf, type PeerChatParts } from './peerChat.ts';
 
@@ -53,6 +57,21 @@ describe('bootPeerChat', () => {
   it('実際の登録と run から、状態を答える', async () => {
     const r = await ask({ t: 'tail', after: null, waitMs: 0 });
     expect(r).toMatchObject({ ok: true, state: { sessionId: session, status: 'busy', items: [], queued: [] } });
+  });
+
+  it('ほかの PC で作った会話のファイルの候補は、この PC の場所から探す', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-peer-files-'));
+    try {
+      fs.writeFileSync(path.join(root, 'notes.md'), 'x');
+      upsertShared(db, 'projects', { id: 'p1', name: 'alpha', status: 'active' }, ME);
+      upsertShared(db, 'project_roots', { id: 'r-me', project_id: 'p1', device_id: ME, path: root, resolved: 1 }, ME);
+      upsertShared(db, 'project_roots', { id: 'r-peer', project_id: 'p1', device_id: PEER, path: 'D:\\src\\alpha', resolved: 1 }, PEER);
+      db.prepare('update sessions set cwd = ?, project_id = ? where id = ?').run('D:\\src\\alpha', 'p1', session);
+      const r = await ask({ t: 'files', query: 'notes' });
+      expect(r.ok && JSON.stringify(r.files)).toContain('notes.md');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('止まった会話（run が無い）は stopped', async () => {
