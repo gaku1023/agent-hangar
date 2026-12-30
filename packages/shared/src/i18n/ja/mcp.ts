@@ -152,7 +152,7 @@ export const mcpJa: AreaDictionary<typeof mcpKeys> = {
   'mcp.snooze.snoozedParam': '省くと true。false にすると、すぐにスヌーズを解除する',
   'mcp.snooze.notWorking': '作業中の会話だけスヌーズできます。アイドル、入力待ち、終了した会話は作業の完了が発生しないため、スヌーズから戻りません',
   'mcp.tool.proposeSessionStatus': 'このセッション（session_id を渡せば他のセッション）のステータス（Done か Paused）を提案する。ユーザーが会話の中で選んだときだけ confirmed を true にする。ユーザーに聞かずに true にしてはいけない。confirmed なしの提案は、会話が終了した時点で hangar が確定する（リマインダーの日付が過ぎた Paused の提案は破棄する）。PC の再起動などで中断した会話では確定しない。',
-  'mcp.tool.getUsage': 'Claude の 5 時間と 7 日の使用制限の使用率と最終更新時刻。ステータスラインから受信した最新の値。上の 3 項目はメインアカウントの値で、accounts にアカウントごとの値（名前、現在使っているか、同じ 3 項目）が含まれる。',
+  'mcp.tool.getUsage': 'Claude の 5 時間と 7 日の使用制限の使用率と最終更新時刻。ステータスラインから受信した最新の値。上の 3 項目はメインアカウントの値で、accounts にアカウントごとの値（名前、this_session、current、同じ 3 項目）が含まれる。this_session は、このセッションを実行しているアカウントなら true（不明なら全アカウントが null）。current は、この PC で現在選択中のアカウントなら true で、このセッションのアカウントとは限らない。このセッションの使用率は this_session が true の項目で確認し、null のときは current で代用しない。',
   'mcp.tool.openInHangar': 'ユーザーにその会話を確認してほしいときに呼ぶ（自分が create_session で起動した子の会話など、どの会話でも指せる）。hangar の画面に、その会話を開く通知カードが表示される（画面は切り替わらない）。URL とディープリンクも返す。プロジェクトを指定したときは通知カードを表示せず、URL とディープリンクだけ返す。',
   'mcp.tool.stopSession': '別のセッションを停止する（再開は resume_session）。この PC で実行中の会話の run を、画面の停止と同じ処理で停止する。自分自身は停止できない。他の PC で実行中の会話は、統括に限り、その PC へ停止を依頼する（status が requested。その PC が起動中のときだけ）。ユーザーに確認せずに使ってよい。',
   'mcp.tool.resumeSession': '停止中の会話を再開する。画面の再開と同じ処理で、Claude Code、Codex、opencode のどれも再開できる。account は Claude Code の会話のときだけ渡せる。ユーザーに確認せずに使ってよい。準備に時間がかかるとき（opencode の接続先の準備など）は、起動を待たずに preparing: true と session_id を返し、準備と起動はバックグラウンドで続行する。',

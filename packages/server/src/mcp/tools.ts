@@ -985,13 +985,16 @@ function usageBody(u: UsageDto) {
 
 /**
  * statusline から到着した最新の使用率。上の 3 項目は最初のアカウントの値のまま、accounts にアカウントごとの値を並べる。
+ * current はこの PC で選択中のアカウントで、呼んだ会話のアカウントとは限らない。会話のアカウントは this_session で示し、分からなければ全部 null にする。
  * メールアドレスなど認証の情報は入れない。
  */
-export function getUsageTool(deps: ToolDeps) {
+export function getUsageTool(deps: ToolDeps, ctx: ToolContext) {
   const top = usageBody(deps.usage());
   if (!deps.accounts) return top;
   const currentId = deps.accounts.store.current().id;
-  return { ...top, accounts: deps.accounts.store.list().map((a) => ({ name: a.name, current: a.id === currentId, ...usageBody(deps.accounts!.usage.of(a.id)) })) };
+  const used = ctx.sessionId ? accountOfSession(deps.db, ctx.sessionId, deps.deviceId) : null;
+  const own = used ? deps.accounts.store.get(used)?.id ?? null : null;
+  return { ...top, accounts: deps.accounts.store.list().map((a) => ({ name: a.name, this_session: own === null ? null : a.id === own, current: a.id === currentId, ...usageBody(deps.accounts!.usage.of(a.id)) })) };
 }
 
 export function openInHangarTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>) {
@@ -1055,7 +1058,7 @@ export function callTool(deps: ToolDeps, ctx: ToolContext, name: string, args: R
     case 'set_turn_intent': return setTurnIntentTool(deps, ctx, args);
     case 'notify_user': return notifyUserTool(deps, ctx, args);
     case 'set_notify_preference': return setNotifyPreferenceTool(deps, ctx, args);
-    case 'get_usage': return getUsageTool(deps);
+    case 'get_usage': return getUsageTool(deps, ctx);
     case 'open_in_hangar': return openInHangarTool(deps, ctx, args);
     case 'propose_session_status': return proposeSessionStatusTool(deps, ctx, args);
     case 'snooze_until_done': return snoozeUntilDoneTool(deps, ctx, args);
