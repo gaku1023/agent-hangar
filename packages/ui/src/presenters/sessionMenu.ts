@@ -20,6 +20,8 @@ export type SessionMenuPeerStop = { peer: true; working: boolean; aside: boolean
  * 削除は動いていない（stop が null の）ときだけ出す。動いている間は停止を出し、止めると削除に入れ替わる。
  */
 export type SessionMenuProps = { id: string; name: string; status: SessionStatus | null; resumeHere: { setLocation: string | null } | null;
+  /** いまの状態を選び直せるか（canSetAgain）。 */
+  again?: boolean;
   /** 起動元（SessionDto.spawnedBy）が store にあるか。あれば「起動元から外す」を出す。 */
   spawned?: boolean;
   stop: SessionMenuStop | SessionMenuPeerStop | 'external' | null; moveBlocked: string | null;
@@ -75,6 +77,17 @@ function snoozablePhase(s: SessionDto): boolean {
 }
 
 /**
+ * いまの Done・Archived を選び直したときに、もう一度送るか。送ると利用者の決定として新しい時刻で書き直され、休みになれば Claude が止まる（shared の isParked）。
+ * hangar が自動で付けたものと、付けた後に開き直して動いたまま残っているものがこれに当たる。終わった会話と、もう止める対象のもの（parked）では何も変わらないので送らない。
+ */
+export function canSetAgain(store: Store, s: SessionDto): boolean {
+  const status = s.state?.status ?? null;
+  if (status !== 'done' && status !== 'archived') return false;
+  const running = aliveRunOf(store, s.id) !== null || s.live !== null || (s.lock != null && !s.lock.stale);
+  return s.state!.setBy === 'import' || (running && !s.parked);
+}
+
+/**
  * 1 つのセッションのメニューの中身を、Store から作る。
  * 動いているかは、Claude が見えているか（live）か、hangar の run が生きているかで決める。
  * サーバの削除は、この PC で run が生きているか Claude が見えていれば 409 で断るので、削除を出すかどうかも同じ見方（stop の有無）にする。
@@ -95,6 +108,7 @@ export function presentSessionMenu(store: Store, s: SessionDto, t: Translate): S
     id: s.id,
     name: s.name ?? t('common.label.noName'),
     status: s.state?.status ?? null,
+    again: canSetAgain(store, s),
     resumeHere: here ? { setLocation: here.noRoot?.projectId ?? null } : null,
     stop,
     moveBlocked: moveTargetIds(store, s.projectId).length === 0 ? t('row.menu.moveNone') : null,
@@ -116,12 +130,12 @@ const STATES: { key: SessionMenuDot; kbd: string }[] = [{ key: 'active', kbd: 'u
  * メニューの項目を並べる（試作の 1A）。
  * 条件付きの「この PC で再開」、状態の 4 つ、区切り、分割の項目（木にあれば「表示中のペインへ移動」、「右に分割して開く」、「下に分割して開く」）、区切り、「プロジェクトを変更…」、「セッション ID をコピー」、区切り、「停止」（動いているとき）か「削除…」（動いていないとき）の順に置く。
  * 動いている間に押せない「削除…」を並べない。サイドバーは動いているものだけを並べるので、そこでは削除がいつも押せないまま出ることになるからである。
- * 状態はいまのものに ✓ を付ける。いまの状態を選び直したときは、Paused なら戻る日のダイアログを開き（日を変えるため）、ほかは何もしない。
+ * 状態はいまのものに ✓ を付ける。いまの状態を選び直したときは、Paused なら戻る日のダイアログを開き（日を変えるため）、again ならもう一度送り、ほかは何もしない。
  * 停止は確認の要否を Mediator に任せる（作業中やシェルタブがあれば確認を出す）。hangar の外で動いているものは押せない理由を添える。
  * 危険色は停止と削除だけにする。停止の補足の 1 行は出さない。
  */
 export function sessionMenuEntries(t: Translate, m: SessionMenuProps): SessionMenuEntry[] {
-  const states = statusEntries(m.id, m.status);
+  const states = statusEntries(m.id, m.status, m.again);
   const stop = m.stop;
   // 分割で開く 2 つ（画面の分割）は、状態の 4 つの後ろに、区切りを置いてまとめる。最初のフォーカスは今までどおり状態に置く。
   // 木にあるセッションなら、まとまりの先頭に「表示中のペインへ移動」を足す。
@@ -168,13 +182,13 @@ export function sessionMenuEntries(t: Translate, m: SessionMenuProps): SessionMe
 
 /**
  * 状態の 4 つ。セッションのメニューとペインの右クリックのサブメニューで同じものを出す。
- * いまの状態に ✓ を付ける。いまの状態を選び直したときは、Paused なら戻る日のダイアログを開き、ほかは何もしない。
+ * いまの状態に ✓ を付ける。いまの状態を選び直したときは、Paused なら戻る日のダイアログを開き、again（canSetAgain）ならもう一度送り、ほかは何もしない。
  */
-export function statusEntries(id: string, status: SessionStatus | null): SessionMenuEntry[] {
+export function statusEntries(id: string, status: SessionStatus | null, again = false): SessionMenuEntry[] {
   const current: SessionMenuDot = status ?? 'active';
   return STATES.map(({ key, kbd }): SessionMenuEntry => {
     const send: UiAction | null = key === 'paused' ? { type: 'session.pause.open', id, from: 'menu' }
-      : key === current ? null
+      : key === current && !again ? null
         : { type: 'session.state.set', id, status: key === 'active' ? null : key };
     return { key, label: key === 'active' ? ACTIVE_LABEL : STATUS_LABEL[key], dot: key, kbd, checked: key === current, send, disabled: null };
   });

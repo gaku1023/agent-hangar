@@ -24,6 +24,7 @@ import { interruptMark } from './interrupted.ts';
 import { presentOverlap, type OverlapProps } from './overlap.ts';
 import { projectDisplayName } from './projectName.ts';
 import { statusMark } from './row.ts';
+import { canSetAgain } from './sessionMenu.ts';
 import { phoneLabelOf } from './phoneLabel.ts';
 import { permissionLabel } from '../views/primitives/permissionModel.ts';
 import { AGENT_TEXT, type EndedLine } from './agentText.ts';
@@ -535,8 +536,8 @@ export function presentLeadCard(i: LeadInput, t: Translate): LeadCardProps {
   };
 }
 
-/** 見出しの状態のステータスの中身。value は ProjectStatus と同じ 4 つで、状態の無い会話は active。 */
-export type StatusPick = { value: 'active' | 'paused' | 'done' | 'archived'; auto: boolean; title: string };
+/** 見出しの状態のステータスの中身。value は ProjectStatus と同じ 4 つで、状態の無い会話は active。again はいまの状態を選び直せるか（canSetAgain）。 */
+export type StatusPick = { value: 'active' | 'paused' | 'done' | 'archived'; auto: boolean; title: string; again?: boolean };
 
 /** 見出しの名前の横に出すラベル。ロックと、トランスクリプトが他の PC にあること。どちらも操作できない理由なので、ポップオーバーには隠さない。 */
 export type BadgeProps = { kind: 'lock' | 'stale' | 'remote' | 'phone' | 'phoneBypass'; label: string; title: string | null };
@@ -714,7 +715,7 @@ export function presentSession(state: State, store: Store, now: number, id: stri
     oneLiner: s.summary?.oneLiner ? s.summary.oneLiner : null, hasTranscript: s.hasTranscript,
     items, total: slice?.total ?? 0, loaded: slice?.items.length ?? 0, loading: slice?.loading ?? false, hasMore: olderLeft, hasNewer: slice ? slice.nextSeq !== null : false, notFound: false,
     ctx: contextGaugeOf(s.stats, store.settings ?? {}), strip, overlap: alive ? presentOverlap(store, id, now) : null, lead, badges: presentSessionBadges(s, now, t),
-    statusPick: gone ? null : { value: s.state?.status ?? 'active', ...statusMark(t, s.state, s.stats, s.summary, s.lastActivityAt) },
+    statusPick: gone ? null : { value: s.state?.status ?? 'active', ...statusMark(t, s.state, s.stats, s.summary, s.lastActivityAt), ...(canSetAgain(store, s) ? { again: true } : {}) },
     // git の行は (i) の終わりに足す（ブランチ、worktree、作業ツリーの未コミット、このセッションの変更）。
     details: [...presentDetails(s, run, account, t, liveOf(store, s)?.address ?? null), ...gitDetailRows(t, store.git, id, store.sessions, store.gitChanges[id])],
     gitFix: gitUnsafeFix(store.git, id),

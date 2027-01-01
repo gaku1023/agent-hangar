@@ -19,7 +19,8 @@ import { orchestratorIdsSource } from '../orchestrator/peerLineage.ts';
 import { addTodo } from '../projects/todos.ts';
 import { assignSessions } from '../projects/registry.ts';
 import { listDeleteApprovals, rejectDeleteApproval } from '../sessions/deleteApprovals.ts';
-import { rejectSessionState, setSessionState } from '../sessions/states.ts';
+import { markAutoDone, rejectSessionState, setSessionState } from '../sessions/states.ts';
+import { parkedSessionIds } from '../sessions/park.ts';
 import { noteWake } from '../sessions/wake.ts';
 import { AccountStore } from '../config/accounts.ts';
 import { msg } from '../i18n/message.ts';
@@ -1299,6 +1300,29 @@ describe('propose_session_status', () => {
     expect(lastSeq()).toBe(before);
     // 戻る日が違えば会話で選び直したことになる。
     expect(call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-05', return_time: '15:00', confirmed: true }, scoped()).outcome).toBe('set');
+  });
+  it('自動で付いた Done（import）は、confirmed: true でユーザーの決定に書き直し、休みになれば停止の対象になる', () => {
+    const now = Date.now();
+    const idle = { ...live[0]!, status: 'idle' as const, procStart: undefined };
+    db.prepare("insert into runs (id, session_id, device_id, kind, tmux_name, launch_params, pid, started_at, ended_at, end_reason, heartbeat_at, updated_at, origin_device) values ('rOwn', ?, 'd', 'resume', 'hangar-rOwn', '{}', null, ?, null, null, ?, 1, 'd')").run(alphaId, now - 600_000, now);
+    markAutoDone(db, 'd', alphaId, now - 300_000);
+    expect(parkedSessionIds(db, [idle], 'd')).toEqual([]);
+    // 提案だけでは置き換えない。
+    expect(call('propose_session_status', { status: 'done', note: 'n' }, scoped()).outcome).toBe('already_set');
+    expect(parkedSessionIds(db, [idle], 'd')).toEqual([]);
+    const r = call('propose_session_status', { status: 'done', note: 'Done を選んだ', confirmed: true }, scoped());
+    expect(r).toMatchObject({ outcome: 'set', state: { status: 'done', note: 'Done を選んだ', setBy: 'conversation', setAt: now } });
+    expect(parkedSessionIds(db, [idle], 'd')).toEqual([alphaId]);
+    expect(call('propose_session_status', { status: 'done', note: 'n', confirmed: true }, scoped()).outcome).toBe('already_set');
+  });
+  it('Done の後に起動した run が動いていれば、confirmed: true で書き直す（前の時刻のままでは停止の対象にならない）', () => {
+    const now = Date.now();
+    const idle = { ...live[0]!, status: 'idle' as const, procStart: undefined };
+    setSessionState(db, 'd', alphaId, { status: 'done', setBy: 'user', now: now - 600_000 });
+    db.prepare("insert into runs (id, session_id, device_id, kind, tmux_name, launch_params, pid, started_at, ended_at, end_reason, heartbeat_at, updated_at, origin_device) values ('rOwn', ?, 'd', 'resume', 'hangar-rOwn', '{}', null, ?, null, null, ?, 1, 'd')").run(alphaId, now - 300_000, now);
+    expect(parkedSessionIds(db, [idle], 'd')).toEqual([]);
+    expect(call('propose_session_status', { status: 'done', note: 'n', confirmed: true }, scoped()).outcome).toBe('set');
+    expect(parkedSessionIds(db, [idle], 'd')).toEqual([alphaId]);
   });
   it('却下された後の提案は rejected_before。会話で選んだものは通る', () => {
     call('propose_session_status', { status: 'done', note: 'n' }, scoped());

@@ -15,6 +15,7 @@ import { addTodo, CANDIDATE_NOTE_MAX, listTodos, proposeTodoDone, setTodoDone, t
 import { defaultLanguage, type GetLanguage } from '../i18n/language.ts';
 import { errorText, MessageError, msg, render, type Message } from '../i18n/message.ts';
 import { agentEnabledLabel, type LaunchHooks, type LaunchResult } from '../runs/manager.ts';
+import { aliveRunForSession } from '../runs/queries.ts';
 import { searchSessions } from '../search/search.ts';
 import { requestDeleteApproval } from '../sessions/deleteApprovals.ts';
 import { holdLaunchApproval, LaunchPendingApproval, questionTextOf, sendLatePending } from './launchApprovalTools.ts';
@@ -868,6 +869,7 @@ export function setNotifyPreferenceTool(deps: ToolDeps, ctx: ToolContext, args: 
  * confirmed が true のときだけ状態にする。利用者が会話の中で選んだという申告で、hangar はそれを確かめられない。
  * その余地は利用者の決定（2026-10-01）として受け入れ、代わりに set_by を conversation にして後から分かるようにする。
  * 却下された提案は、そのセッションに新しい発言があるまで受け付けない（rejected_before）。
+ * confirmed が true でも、同じ状態がすでに付いていれば書かない（already_set）。ただし standsAsChosen が偽なら書き直す。
  * note と return_on の中身の検査は states.ts の validateStateInput に任せる。ここでは型と status だけを見て、StateInputError を ToolError に変える。
  * 検査は confirmed の有無によらず、already_set を比べる前に済ませる。どれかに落ちたら何も書かず、何も配らない。
  * 戻る時点は return_on（日付）と、任意の return_time（HH:MM）で受ける。どちらもこの PC の暦と時計で読み、返す状態にはオフセット付きの returnAt を添えて、どのゾーンで読んだかを残す。
@@ -892,6 +894,17 @@ function rejectPastReturn(returnOn: string | null, returnTime: string | null, no
   } else if (returnOn < today) {
     throw new ToolError(msg('mcp.sessionStatus.pastReturnOn', { returnOn, now: nowText }));
   }
+}
+
+/**
+ * いま付いている状態が、利用者の決定として働いているか。偽なら、同じ状態を選び直したときも書き直す。
+ * hangar が自動で付けたもの（set_by が import）は、利用者の決定に置き換える。置き換えないと、休みになっても止まらない（shared の isParked）。
+ * Done の後に起動した run が動いているものも、付けた時刻を新しくする。前の時刻のままでは、isParked が「印より後に起動した」と見て止めない。
+ */
+function standsAsChosen(deps: ToolDeps, id: string, cur: SessionStateDto): boolean {
+  if (cur.setBy === 'import') return false;
+  const run = cur.status === 'done' ? aliveRunForSession(deps.db, id, deps.deviceId) : null;
+  return run === null || cur.setAt === null || run.startedAt <= cur.setAt;
 }
 
 export function proposeSessionStatusTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>, now = Date.now()) {
@@ -926,7 +939,7 @@ export function proposeSessionStatusTool(deps: ToolDeps, ctx: ToolContext, args:
     let r: { outcome: ProposeStateOutcome; state: SessionStateDto };
     if (args.confirmed === true) {
       const cur = getSessionState(deps.db, id);
-      r = cur && cur.status === status && cur.returnOn === returnOn && cur.returnTime === returnTime && (status !== 'paused' || cur.onReminder === onReminder)
+      r = cur && cur.status === status && cur.returnOn === returnOn && cur.returnTime === returnTime && (status !== 'paused' || cur.onReminder === onReminder) && standsAsChosen(deps, id, cur)
         ? { outcome: 'already_set', state: cur }
         : { outcome: 'set', state: setSessionState(deps.db, deps.deviceId, id, { status, note: given, returnOn, returnTime, onReminder, setBy: 'conversation', requireNote: true, now }) };
     } else {
