@@ -35,11 +35,13 @@ export function PaneHeader(props: {
   /** 右クリックのメニューに要るもの。セッションの id と、いまの状態（Active は null）。 */
   sessionId: string;
   sessionStatus: SessionStatus | null;
+  /** いまの状態を右クリックのメニューで選び直せるか（canSetAgain）。 */
+  statusAgain?: boolean;
 }) {
   const emit = useEmit();
   const t = useT();
   const { pane } = props;
-  const rightClick = usePaneMenu({ pane: pane.id, sessionId: props.sessionId, status: props.sessionStatus, zoomed: pane.zoomed }, t('pane.menu.label', { name: props.title }));
+  const rightClick = usePaneMenu({ pane: pane.id, sessionId: props.sessionId, status: props.sessionStatus, again: props.statusAgain, zoomed: pane.zoomed }, t('pane.menu.label', { name: props.title }));
   const drag = usePaneHeaderDrag(pane.id, props.title);
   const tocLabel = pane.toc ? t('pane.toc.close') : t('pane.toc.open');
   return (

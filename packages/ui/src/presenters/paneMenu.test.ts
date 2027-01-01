@@ -39,6 +39,11 @@ describe('ペインの見出しの右クリック（paneMenuEntries）', () => {
     expect(status.sub!.map((e) => [e.label, e.checked])).toEqual([['Active', false], ['Paused', false], ['Done', true], ['Archived', false]]);
     expect(status.sub!.find((e) => e.key === 'archived')!.send).toEqual({ type: 'session.state.set', id: 's1', status: 'archived' });
   });
+  it('選び直せる Done（自動で付いたものなど）は、いまの状態でも送る', () => {
+    const sub = (over: Partial<PaneMenuProps>) => paneMenuEntries(ja, base({ status: 'done', ...over })).find((e) => e.key === 'status')!.sub!.find((e) => e.key === 'done')!;
+    expect(sub({ again: true }).send).toEqual({ type: 'session.state.set', id: 's1', status: 'done' });
+    expect(sub({}).send).toBeNull();
+  });
   it('最大化中は「最大化を解除」になる', () => {
     expect(paneMenuEntries(ja, base({ zoomed: true })).find((e) => e.key === 'zoom')!.label).toBe('最大化を解除');
     expect(paneMenuEntries(en, base({ zoomed: true })).find((e) => e.key === 'zoom')!.label).toBe('Restore');

@@ -1,8 +1,8 @@
 import type { PaneId, SessionStatus, Translate } from '@agent-hangar/shared';
 import { statusEntries, type SessionMenuEntry } from './sessionMenu.ts';
 
-/** ペインの見出しの右クリックに要るもの。空のペインは sessionId が null で、ステータスと ID のコピーを出さない。 */
-export type PaneMenuProps = { pane: PaneId; sessionId: string | null; status: SessionStatus | null; zoomed: boolean };
+/** ペインの見出しの右クリックに要るもの。空のペインは sessionId が null で、ステータスと ID のコピーを出さない。again はいまの状態を選び直せるか（canSetAgain）。 */
+export type PaneMenuProps = { pane: PaneId; sessionId: string | null; status: SessionStatus | null; again?: boolean; zoomed: boolean };
 
 /**
  * ペインの見出しの右クリックの項目（試作の paneMenu）。
@@ -13,7 +13,7 @@ export type PaneMenuProps = { pane: PaneId; sessionId: string | null; status: Se
 export function paneMenuEntries(t: Translate, m: PaneMenuProps): SessionMenuEntry[] {
   const out: SessionMenuEntry[] = [];
   if (m.sessionId) {
-    out.push({ key: 'status', label: t('pane.menu.status'), icon: 'chevron', disabled: null, send: null, sub: statusEntries(m.sessionId, m.status) });
+    out.push({ key: 'status', label: t('pane.menu.status'), icon: 'chevron', disabled: null, send: null, sub: statusEntries(m.sessionId, m.status, m.again) });
     out.push({ key: 'copyId', label: t('session.action.copyId'), icon: 'copy', disabled: null, send: { type: 'session.copyId', id: m.sessionId } });
   }
   out.push(

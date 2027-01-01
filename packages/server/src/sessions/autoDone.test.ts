@@ -131,10 +131,24 @@ describe('autoDoneCandidates：除くもの', () => {
     // 他の端末は新しい：生きているので除く。
     recordPeers(db, { selfDeviceId: 'd', peers: [{ id: 'd2', lastSeenAt: 1_000 }], workerNow: 1_000, localNow: NOW });
     expect(cands(db)).toEqual([]);
-    // 他の端末が古い：止まっているとみなす。had_run は 1 なので、使い捨てではなく長さで見る。
+    // 他の端末が古い：生きているとはみなさないが、止まったとも分からない。長く動いていないときだけ Done にする。
     recordPeers(db, { selfDeviceId: 'd', peers: [{ id: 'd2', lastSeenAt: 1_000 }], workerNow: 1_000 + PEER_STALE_MS + 1, localNow: NOW });
-    expect(cands(db, { idleDays: 0 })).toEqual([]);
+    expect(cands(db, { idleDays: 3 })).toEqual([]);
+    db.prepare("update sessions set last_activity_at = ? where id = 'peer'").run(NOW - 3 * DAY);
+    expect(cands(db, { idleDays: 3 })).toEqual([{ id: 'peer', reason: 'idle' }]);
+  });
+  it('他の端末で再開した run が終わっていないまま、その端末がスリープで古くなっても、前に書いた要約の完了では Done にしない（2027-01-01）', () => {
+    const db = seed();
+    session(db, 'peer', { turns: 40 });
+    const peer = (id: string, startedAt: number, endedAt: number | null, endReason: string | null) =>
+      upsertShared(db, 'runs', { id, session_id: 'peer', device_id: 'd2', kind: 'resume', tmux_name: 't', pid: null, launch_params: '{}', started_at: startedAt, ended_at: endedAt, end_reason: endReason, heartbeat_at: startedAt }, 'd2');
+    peer('r1', NOW - 120 * MIN, NOW - 60 * MIN, 'parked');
     summary(db, 'peer', 'done');
+    peer('r2', NOW - 5 * MIN, null, null);
+    recordPeers(db, { selfDeviceId: 'd', peers: [{ id: 'd2', lastSeenAt: 1_000 }], workerNow: 1_000 + PEER_STALE_MS + 1, localNow: NOW });
+    expect(cands(db)).toEqual([]);
+    // その run が終わったと届けば、今までどおり要約で決める。
+    peer('r2', NOW - 5 * MIN, NOW - MIN, 'parked');
     expect(cands(db)).toEqual([{ id: 'peer', reason: 'summary' }]);
   });
   it('状態が付いているもの、Paused の提案があるもの、却下したものは除く', () => {

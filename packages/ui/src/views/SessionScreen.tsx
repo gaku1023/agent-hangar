@@ -182,7 +182,8 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
     if (status === 'paused') emit({ type: 'session.pause.open', id, from: 'menu' });
     else emit({ type: 'session.state.set', id, status: status === 'active' ? null : status });
   };
-  const reselectStatus = (status: NonNullable<typeof statusPick>['value']) => { if (status === 'paused') setStatus(status); };
+  // 自動で付いた Done と、付けた後に開き直して動いたままの Done・Archived も、選び直しで送る（canSetAgain）。
+  const reselectStatus = (status: NonNullable<typeof statusPick>['value']) => { if (status === 'paused' || statusPick?.again) setStatus(status); };
   // 要約のカード（S5）。書かれた要約か、作成中と失敗の知らせがあるときだけ描く（SummaryCard が自分で決める）。
   const summaryCard = props.lead ? <SummaryCard sessionId={id} {...props.lead} ctx={props.ctx ?? null} /> : null;
   // 見出しの下の押せない理由の行など。大きな見出しの below と同じものを、ペインの見出しの下にも出す。
@@ -217,7 +218,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
         // 試作どおり、主の操作の次に「詳細（ID、モデル、ブランチ）」を置き、押すとそのペインの ⓘ と同じ中身を出す。
         menu={pv.tiny ? [item(primary), { key: 'details', label: t('pane.menu.details'), icon: 'info', onSelect: () => setInfoNonce((n) => n + 1) }, ...props.actions.menu.map(item)] : props.actions.menu.map(item)}
         info={pv.tiny ? (infoNonce > 0 ? <span className="pane-head-anchor"><InfoPopover key={infoNonce} defaultOpen rows={detailRows} width={360}>{props.gitFix ? <GitUnsafeNote command={props.gitFix} /> : null}</InfoPopover></span> : null) : <InfoPopover rows={detailRows} width={360}>{props.gitFix ? <GitUnsafeNote command={props.gitFix} /> : null}</InfoPopover>}
-        sessionId={id} sessionStatus={statusPick && statusPick.value !== 'active' ? statusPick.value : null} />
+        sessionId={id} sessionStatus={statusPick && statusPick.value !== 'active' ? statusPick.value : null} statusAgain={statusPick?.again} />
       {(facts || noRoot || props.takenOver || props.spawnedFrom || (props.spawned?.length ?? 0) > 0) && <div className="pane-below"><SpawnedFrom from={props.spawnedFrom} />{belowLines}</div>}
     </>
   ) : null;

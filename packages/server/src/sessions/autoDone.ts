@@ -17,9 +17,11 @@ import { peerRunAlive } from '../runs/queries.ts';
  * 除くのは、Paused の提案があるもの（利用者に聞いている最中）、却下したもの、「Active に戻す」の後に動きが無いもの。
  * 最後の run が lost（PC の再起動や異常で切れた）か taken_over（ほかの PC へ移った）の会話は、使い捨てと要約では Done にしない（2026-11-30 の利用者の決定）。
  * 止まり方が中断なので、要約が完了でも続きがあるかもしれないためである。長く動いていないものは、中断でも日数で Done にする。中断の会話が Active に残り続けないためである。
+ * 最後の run が終わっていないまま、その run の PC が古くなった（スリープ、通信の途絶）会話も、中断と同じに扱う（2027-01-01）。
+ * 止まったのではなく、様子が分からないだけである。要約は再開する前に書いたものかもしれず、PC が戻れば会話は続く。
  *
  * 同じ見回りで、止まった会話の提案を 1 回だけ精算する（settleCandidates、2026-11-30 の利用者の決定）。
- * 他の端末のセッションはその端末に任せる。どの端末の run も生きていないことも見る。他の端末の run は、その端末が古ければ生きているとみなさない（aliveRunForSession と同じ、#553）。
+ * 他の端末のセッションはその端末に任せる。どの端末の run も生きていないことも見る。他の端末の run は、その端末が古ければ生きているとみなさない（aliveRunForSession と同じ、#553）。ただし、上のとおり日数でだけ Done にする。
  * 書いた後に resume して発言すれば、今までどおり状態は外れる（states.ts の stateClears）。
  */
 
@@ -81,7 +83,9 @@ export function autoDoneCandidates(db: Db, deviceId: string, o: { liveProviderId
   const out: AutoDoneCandidate[] = [];
   for (const r of activeRows(db, deviceId)) {
     if ((r.last_run !== null && o.held?.has(r.last_run)) || !stopped(db, deviceId, o.now, r, o.liveProviderIds) || o.pending.has(r.id)) continue;
-    const interrupted = r.last_end !== null && INTERRUPTED.has(r.last_end);
+    // 最後の run が終わっていないのにここへ来るのは、その run の PC が古いときだけである（stopped が、この PC の run と新しい PC の run を除いている）。
+    const unknown = r.last_run !== null && r.last_end === null;
+    const interrupted = unknown || (r.last_end !== null && INTERRUPTED.has(r.last_end));
     if (interrupted) {
       if (o.idleDays > 0 && r.last !== null && o.now - r.last >= o.idleDays * DAY_MS) out.push({ id: r.id, reason: 'idle' });
       continue;

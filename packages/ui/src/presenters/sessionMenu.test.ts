@@ -173,6 +173,17 @@ describe('セッションのメニューの項目（sessionMenuEntries）', () =
     expect(sessionMenuEntries(ja, base({ status: 'archived' })).find((x) => x.key === 'archived')!.send).toBeNull();
     expect(sessionMenuEntries(ja, base({ status: null })).find((x) => x.key === 'active')!.send).toBeNull();
   });
+  it('自動で付いた Done と、動いたまま残っている Done・Archived は、選び直すとその状態を送る', () => {
+    const st = (status: 'done' | 'archived' | 'paused', setBy: 'user' | 'import') => ({ status, setBy, setAt: NOW, note: null, returnOn: null, returnTime: null, candidate: null }) as SessionDto['state'];
+    const doneOf = (s: SessionDto, key = 'done') => entry(presentSessionMenu(storeWith(s), s, ja), key).send;
+    const set = { type: 'session.state.set', id: 's1', status: 'done' };
+    expect(doneOf(session({ state: st('done', 'import') }))).toEqual(set);
+    expect(doneOf(session({ state: st('done', 'user'), live: 'idle' }))).toEqual(set);
+    expect(doneOf(session({ state: st('archived', 'user'), live: 'idle' }), 'archived')).toEqual({ ...set, status: 'archived' });
+    // 終わった会話と、もう停止の対象になっているもの（parked）では何もしない。
+    expect(doneOf(session({ state: st('done', 'user') }))).toBeNull();
+    expect(doneOf(session({ state: st('done', 'user'), live: 'idle', parked: true }))).toBeNull();
+  });
   it('プロジェクトを変更（m）の前と、停止の前に区切りを置く。動いている間は削除を出さず、危険色は停止だけ', () => {
     const e = sessionMenuEntries(ja, base({ stop: { runId: 'r1', working: false, aside: false, shellTabs: 0 } }));
     const move = e.find((x) => x.key === 'move')!;

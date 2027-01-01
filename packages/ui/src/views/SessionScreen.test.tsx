@@ -1114,6 +1114,18 @@ describe('見出しのステータス（4A）', () => {
     pick(LABEL, 'Active');
     expect(back).toHaveBeenCalledWith({ type: 'session.state.set', id: 's1', status: null });
   });
+  it('選び直せる Done（自動で付いたものなど）は、Done を選び直すと session.state.set を出す', () => {
+    const done = { ...active, value: 'done' as const };
+    const again = vi.fn();
+    render(<ActionRoot onAction={again}><SS {...base} statusPick={{ ...done, auto: true, again: true }} /></ActionRoot>);
+    pick(LABEL, 'Done');
+    expect(again).toHaveBeenCalledWith({ type: 'session.state.set', id: 's1', status: 'done' });
+    cleanup();
+    const plain = vi.fn();
+    render(<ActionRoot onAction={plain}><SS {...base} statusPick={done} /></ActionRoot>);
+    pick(LABEL, 'Done');
+    expect(plain).not.toHaveBeenCalled();
+  });
   it('Paused は戻る日のダイアログを開く（その場では付けない）', () => {
     const onAction = vi.fn();
     render(<ActionRoot onAction={onAction}><SS {...base} statusPick={active} /></ActionRoot>);
